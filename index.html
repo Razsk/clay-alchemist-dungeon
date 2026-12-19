@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clay Alchemist Dungeon</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><circle cx=%2216%22 cy=%2216%22 r=%2214%22 fill=%22%23ff8c24%22/></svg>" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Loading Overlay -->
+    <div id="loading-screen" class="overlay-card">
+      <div class="clay-badge">STOP-MOTION WORKSHOP</div>
+      <h1>Clay Alchemist Dungeon</h1>
+      <p class="subtitle">Sculpting figurines, kilns &amp; volatile masonry...</p>
+      <div class="progress-track">
+        <div id="loading-bar" class="progress-fill"></div>
+      </div>
+      <div id="loading-status" class="loading-status">Initializing...</div>
+    </div>
+
+    <!-- Title / Play Start Overlay -->
+    <div id="title-overlay" class="overlay-card title-card hidden">
+      <div class="clay-badge">HAND-MOLDED CLAY • WFC DUNGEON</div>
+      <h1>Clay Alchemist Dungeon</h1>
+      <p class="subtitle">Blast goblins, bank flasks off stone walls, outwit the Lone Thief &amp; demolish unstable rooms.</p>
+
+      <div id="title-records" class="records-strip hidden" aria-label="Personal Bests">
+        <span>Best Floor <b id="rec-title-floor">1</b></span>
+        <span>Best Gold <b id="rec-title-gold">0</b></span>
+        <span>Best Rooms <b id="rec-title-rooms">0</b></span>
+      </div>
+
+      <div class="seed-row">
+        <label class="seed-label" for="seed-input">SEED</label>
+        <input id="seed-input" class="clay-input" type="text" placeholder="Random seed" maxlength="24" autocomplete="off" spellcheck="false" />
+        <button id="btn-random-seed" class="clay-btn secondary small" type="button" title="Roll a random dungeon seed">🎲</button>
+      </div>
+
+      <button id="start-btn" class="clay-btn primary wide" type="button">Enter Dungeon</button>
+
+      <div class="title-secondary-row">
+        <button id="btn-title-help" class="clay-btn secondary" type="button">Field Guide</button>
+        <button id="btn-title-settings" class="clay-btn secondary" type="button">Settings</button>
+      </div>
+
+      <div class="title-footer-row">
+        <a id="link-watch-trailer" class="clay-btn secondary small trailer-link" href="./trailer.html" target="_blank" rel="noopener">Watch Trailer</a>
+        <button id="btn-title-exit" class="clay-btn ghost small exit-link" type="button">Exit to Desktop</button>
+      </div>
+
+      <label class="clay-toggle-row" for="chk-skip-intro">
+        <input id="chk-skip-intro" type="checkbox" />
+        <span class="clay-toggle-track"><span class="clay-toggle-thumb"></span></span>
+        <span>Skip Intro</span>
+      </label>
+    </div>
+
+    <!-- Workshop Closed / Exit Overlay -->
+    <div id="exit-overlay" class="overlay-card exit-card hidden">
+      <div class="clay-badge">SAFE SHUTDOWN</div>
+      <h2>Workshop Closed</h2>
+      <p class="subtitle">All clay figurines packed away safely. You may close this window or tab.</p>
+      <button id="btn-reopen-workshop" class="clay-btn primary wide" type="button">Reopen Workshop</button>
+    </div>
+
+    <!-- Skipable Cinematic Intro Overlay -->
+    <div id="intro-overlay" class="intro-overlay hidden">
+      <div class="letterbox-bar top"></div>
+      <div class="letterbox-bar bottom"></div>
+
+      <div class="intro-card">
+        <div class="intro-card-head">
+          <span id="intro-chapter" class="clay-badge intro-badge">CHAPTER I</span>
+          <div id="intro-vo-indicator" class="vo-indicator" aria-label="Voice over active">
+            <span class="vo-bar"></span>
+            <span class="vo-bar"></span>
+            <span class="vo-bar"></span>
+            <span class="vo-label">VO</span>
+          </div>
+        </div>
+        <p id="intro-text" class="intro-text"></p>
+        <div class="intro-card-foot">
+          <div id="intro-dots" class="intro-dots" aria-label="Story progress"></div>
+          <div class="intro-actions">
+            <button id="btn-intro-next" class="clay-btn secondary small" type="button">Next Beat</button>
+            <button id="btn-intro-skip" class="clay-btn primary small" type="button">Skip Intro [Space / Esc]</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Minimal Tactile Clay HUD (completely hidden in body.clean-capture mode!) -->
+    <div id="hud" class="hud hidden">
+      <div id="damage-vignette" class="damage-vignette" aria-hidden="true"></div>
+      <div id="entity-hp-bars" class="entity-hp-bars" aria-hidden="true"></div>
+
+      <div class="hud-top-left">
+        <div class="clay-pill health-pill">
+          <span class="pill-label">VIT</span>
+          <div id="hp-vials" class="hp-vials"></div>
+        </div>
+        <div class="clay-pill stat-pill">
+          <span class="coin-dot"></span>
+          <span id="hud-coins">0</span>
+        </div>
+        <div class="clay-pill stat-pill">
+          <span class="pill-label">FLOOR</span>
+          <span id="hud-floor">1</span>
+        </div>
+        <div class="clay-pill stat-pill alert-accent">
+          <span class="pill-label">ROOMS</span>
+          <span id="hud-rooms">0</span>
+        </div>
+        <div class="clay-pill reagent-pouch" title="Crafting Reagents: Sulfur • Glow-Moss • Iron Scrap • Aether Shard">
+          <span class="rp-item" title="Brimstone Sulfur"><img class="reagent-icon" src="./icons/reagent_sulfur.png" alt="Sulfur" /><span id="hud-sulfur">0</span></span>
+          <span class="rp-item" title="Glow-Moss"><img class="reagent-icon" src="./icons/reagent_moss.png" alt="Moss" /><span id="hud-moss">0</span></span>
+          <span class="rp-item" title="Iron Scrap"><img class="reagent-icon" src="./icons/reagent_iron.png" alt="Iron" /><span id="hud-iron">0</span></span>
+          <span class="rp-item" title="Aether Shard"><img class="reagent-icon" src="./icons/reagent_aether.png" alt="Aether" /><span id="hud-aether">0</span></span>
+        </div>
+        <div id="hud-overcharge" class="clay-pill stat-pill overcharge-pill hidden" title="Kiln Overcharge Active: +25% Blast Radius &amp; -25% Cooldowns">
+          <span class="oc-spark">✦</span>
+          <span>OVERCHARGED</span>
+        </div>
+        <span id="hud-seed" class="hidden">—</span>
+      </div>
+
+      <div class="hud-top-right">
+        <div class="clay-pill compass-pill" title="Q/E or Right-Drag to rotate camera • Cyan needle tracks discovered portal">
+          <div class="compass-dial">
+            <div id="portal-needle" class="portal-needle hidden" aria-hidden="true">◆</div>
+            <div id="compass-arrow" class="compass-arrow">▲</div>
+          </div>
+          <span class="compass-hint">Q/E</span>
+        </div>
+        <button id="btn-help" class="clay-icon-btn" type="button" title="Field Guide &amp; Recipes [H / ?]">?</button>
+        <button id="btn-mute" class="clay-icon-btn" type="button" title="Mute Audio">♪</button>
+        <button id="btn-pause" class="clay-icon-btn" type="button" title="Pause [Esc / P]">❚❚</button>
+      </div>
+
+      <div id="rooted-banner" class="rooted-banner hidden" role="status">
+        ✦ ROOTED! Aim, Throw, Elixir [5] &amp; Ward [6] Active
+      </div>
+
+      <div id="banner-toast" class="banner-toast hidden"></div>
+
+      <div class="hud-bottom-center">
+        <div class="potion-bar">
+          <button class="potion-slot active" data-potion="ember" type="button" title="Ember Flask [1] — 1.4s CD • Fast fire, crusts Goo, ignites Gas &amp; kegs">
+            <span class="cd-overlay"></span>
+            <span class="cd-text"></span>
+            <span class="charge-badge"></span>
+            <span class="hotkey">1</span>
+            <span class="orb ember"></span>
+            <span class="pname">Ember</span>
+          </button>
+          <button class="potion-slot" data-potion="cluster" type="button" title="Cluster Flask [2] — 3.2s CD • Splits into bouncing bomblets, disrupts Pentagrams">
+            <span class="cd-overlay"></span>
+            <span class="cd-text"></span>
+            <span class="charge-badge"></span>
+            <span class="hotkey">2</span>
+            <span class="orb cluster"></span>
+            <span class="pname">Cluster</span>
+          </button>
+          <button class="potion-slot" data-potion="breach" type="button" title="Breach Mortar [3] — 5.5s CD • Cracks secret walls, Keystones, Spikes &amp; Pentagrams">
+            <span class="cd-overlay"></span>
+            <span class="cd-text"></span>
+            <span id="breach-ammo" class="charge-badge"></span>
+            <span class="hotkey">3</span>
+            <span class="orb breach"></span>
+            <span class="pname">Breach</span>
+          </button>
+          <button class="potion-slot" data-potion="gas" type="button" title="Gas Cloud [4] — 4.2s CD • Toxic fog, snuffs Flame Vents, ignites from fire!">
+            <span class="cd-overlay"></span>
+            <span class="cd-text"></span>
+            <span class="charge-badge"></span>
+            <span class="hotkey">4</span>
+            <span class="orb gas"></span>
+            <span class="pname">Gas</span>
+          </button>
+          <button id="heal-slot" class="heal-slot" type="button" title="Drink pocketed Healing Elixir [5]">
+            <span class="hotkey">5</span>
+            <span class="orb heal"></span>
+            <span class="pname">Elixir</span>
+            <span id="heal-count" class="ammo-badge heal-badge">0</span>
+          </button>
+          <button id="ward-slot" class="ward-slot" type="button" title="Deploy Trap Ward Kit [6] — disarms nearby traps">
+            <span class="hotkey">6</span>
+            <span class="orb ward"></span>
+            <span class="pname">Ward</span>
+            <span id="ward-count" class="ammo-badge ward-badge">0</span>
+          </button>
+        </div>
+
+        <div id="dash-pill" class="dash-pill ready" title="Clay Roll Dash [Space / Shift] — dodges spikes &amp; self-blasts">
+          <div class="dash-pill-top">
+            <kbd>Space</kbd>
+            <span>Dash</span>
+          </div>
+          <div class="dash-track">
+            <div id="dash-fill" class="dash-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="minimap-wrap" class="minimap-wrap" title="Toggle Minimap [M]">
+        <canvas id="minimap-canvas" width="152" height="106"></canvas>
+        <span class="minimap-hint">M</span>
+      </div>
+
+      <div id="interact-prompt" class="interact-prompt hidden">
+        <kbd>F</kbd> <span>Open Chest</span>
+      </div>
+
+      <div id="speech-bubbles" class="speech-bubbles"></div>
+      <div id="floating-popups" class="floating-popups"></div>
+    </div>
+
+    <!-- Alchemy Station Crafting Modal -->
+    <div id="alchemy-modal" class="overlay-card modal-card alchemy-card hidden" role="dialog" aria-modal="true" aria-labelledby="alchemy-modal-title">
+      <div class="modal-head">
+        <div>
+          <div class="clay-badge compact">WORKBENCH &amp; STILL</div>
+          <h2 id="alchemy-modal-title">Alchemy Station</h2>
+        </div>
+        <button id="btn-close-alchemy" class="clay-icon-btn" type="button" aria-label="Close Alchemy Station">✕</button>
+      </div>
+
+      <div class="preview-split">
+        <div id="alchemy-3d-stage" class="preview-3d-stage" aria-label="3D recipe preview"></div>
+        <div class="preview-info">
+          <div id="alchemy-preview-title" class="preview-title">Ember Flask Pack</div>
+          <p id="alchemy-preview-desc" class="preview-desc">Hover or click any recipe to inspect the sculpted 3D flask or reagent.</p>
+        </div>
+      </div>
+
+      <div class="alchemy-inventory">
+        <span class="inv-chip" title="Brimstone Sulfur"><img class="reagent-icon" src="./icons/reagent_sulfur.png" alt="Sulfur" /> <b id="alchemy-sulfur">0</b></span>
+        <span class="inv-chip" title="Glow-Moss"><img class="reagent-icon" src="./icons/reagent_moss.png" alt="Moss" /> <b id="alchemy-moss">0</b></span>
+        <span class="inv-chip" title="Iron Scrap"><img class="reagent-icon" src="./icons/reagent_iron.png" alt="Iron" /> <b id="alchemy-iron">0</b></span>
+        <span class="inv-chip" title="Aether Shard"><img class="reagent-icon" src="./icons/reagent_aether.png" alt="Aether" /> <b id="alchemy-aether">0</b></span>
+        <span class="inv-chip gold" title="Gold Coins"><span class="coin-dot sm"></span> <b id="alchemy-gold">0</b></span>
+      </div>
+
+      <button id="btn-craft-refresh" class="clay-btn primary wide refresh-btn" type="button">
+        <span>Refresh All Potion Cooldowns</span>
+        <span id="refresh-cost-label" class="refresh-cost">Free</span>
+      </button>
+
+      <div class="craft-section-label">COMPETING RECIPES — 8 ALCHEMICAL FORMULAS</div>
+      <div class="craft-grid">
+        <button class="clay-btn secondary craft-btn" data-recipe="ember_pack" data-preview-slug="potion_ember" title="Requires: 2 Brimstone Sulfur" type="button">
+          <span class="orb ember sm"></span>
+          <span class="craft-meta">
+            <b>+2 Ember Charges</b>
+            <small class="cost-row"><img class="cost-icon" src="./icons/reagent_sulfur.png" alt="Sulfur" />2 Sulfur</small>
+          </span>
+        </button>
+        <button class="clay-btn secondary craft-btn" data-recipe="cluster_pack" data-preview-slug="potion_cluster" title="Requires: 1 Brimstone Sulfur, 1 Iron Scrap" type="button">
+          <span class="orb cluster sm"></span>
+          <span class="craft-meta">
+            <b>+2 Cluster Charges</b>
+            <small class="cost-row"><img class="cost-icon" src="./icons/reagent_sulfur.png" alt="Sulfur" />1 Sul <img class="cost-icon" src="./icons/reagent_iron.png" alt="Iron" />1 Irn</small>
+          </span>
+        </button>
+        <button class="clay-btn secondary craft-btn" data-recipe="breach_charge" data-preview-slug="potion_breach" title="Requires: 1 Brimstone Sulfur, 1 Iron Scrap, 1 Aether Shard" type="button">
+          <span class="orb breach sm"></span>
+          <span class="craft-meta">
+            <b>+1 Breach Charge</b>
+            <small class="cost-row"><img class="cost-icon" src="./icons/reagent_sulfur.png" alt="Sulfur" />1 <img class="cost-icon" src="./icons/reagent_iron.png" alt="Iron" />1 <img class="cost-icon" src="./icons/reagent_aether.png" alt="Aether" />1 (Sul/Irn/Aet)</small>
+          </span>
+        </button>
+        <button class="clay-btn secondary craft-btn" data-recipe="gas_pack" data-preview-slug="potion_gas" title="Requires: 2 Glow-Moss" type="button">
+          <span class="orb gas sm"></span>
+          <span class="craft-meta">
+            <b>+2 Gas Charges</b>
+            <small class="cost-row"><img class="cost-icon" src="./icons/reagent_moss.png" alt="Moss" />2 Moss</small>
+          </span>
+        </button>
+        <button class="clay-btn secondary craft-btn" data-recipe="ward_kit" data-preview-slug="trap_spikes" title="Requires: 1 Iron Scrap, 1 Aether Shard" type="button">
+          <span class="orb ward sm"></span>
+          <span class="craft-meta">
+            <b>+1 Ward Kit [6]</b>
+            <small class="cost-row"><img class="cost-icon" src="./icons/reagent_iron.png" alt="Iron" />1 Irn <img class="cost-icon" src="./icons/reagent_aether.png" alt="Aether" />1 Aet</small>
+          </span>
+        </button>
+        <button class="clay-btn secondary craft-btn" data-recipe="heal_elixir" data-preview-slug="potion_heal" title="Requires: 2 Glow-Moss, 1 Aether Shard" type="button">
+          <span class="orb heal sm"></span>
+          <span class="craft-meta">
+            <b>+1 Healing Elixir [5]</b>
+            <small class="cost-row"><img class="cost-icon" src="./icons/reagent_moss.png" alt="Moss" />2 Mos <img class="cost-icon" src="./icons/reagent_aether.png" alt="Aether" />1 Aet</small>
+          </span>
+        </button>
+        <button class="clay-btn secondary craft-btn highlight-gold" data-recipe="overcharge" data-preview-slug="brazier" title="Requires: 1 Sulfur, 1 Glow-Moss, 1 Iron Scrap, 1 Aether Shard" type="button">
+          <span class="orb oc sm"></span>
+          <span class="craft-meta">
+            <b>Kiln Overcharge</b>
+            <small class="cost-row"><img class="cost-icon" src="./icons/reagent_sulfur.png" alt="Sulfur" />1 <img class="cost-icon" src="./icons/reagent_moss.png" alt="Moss" />1 <img class="cost-icon" src="./icons/reagent_iron.png" alt="Iron" />1 <img class="cost-icon" src="./icons/reagent_aether.png" alt="Aether" />1 (All 4)</small>
+          </span>
+        </button>
+        <button class="clay-btn secondary craft-btn highlight-gold" data-recipe="transmute_gold" data-preview-slug="reagent_crystal" title="Requires: 25 Gold Coins — grants +1 scarcest reagent" type="button">
+          <span class="coin-dot sm"></span>
+          <span class="craft-meta">
+            <b>Transmute Reagent</b>
+            <small class="cost-row">25 Gold → +1 Scarce</small>
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Pause Menu Overlay -->
+    <div id="pause-overlay" class="overlay-card pause-card hidden">
+      <div class="clay-badge">WORKSHOP PAUSED</div>
+      <h2>Take a Breather</h2>
+      <div class="pause-seed-row">SEED: <span id="pause-seed">—</span></div>
+      <p class="subtitle">Your clay figurines are holding their poses.</p>
+      <div class="pause-actions">
+        <button id="btn-resume" class="clay-btn primary wide" type="button">Resume</button>
+        <div class="pause-grid">
+          <button id="btn-pause-help" class="clay-btn secondary" type="button">Field Guide</button>
+          <button id="btn-pause-settings" class="clay-btn secondary" type="button">Settings</button>
+          <button id="btn-replay-intro" class="clay-btn secondary" type="button">Replay Intro</button>
+          <button id="btn-pause-restart" class="clay-btn secondary danger-tint" type="button">Restart Run</button>
+          <button id="btn-pause-quit" class="clay-btn secondary" type="button">Quit to Title</button>
+          <button id="btn-pause-exit" class="clay-btn secondary danger-tint" type="button">Exit to Desktop</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabbed Field Guide / Help Modal -->
+    <div id="help-modal" class="overlay-card modal-card hidden" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+      <div class="modal-head">
+        <div>
+          <div class="clay-badge compact">ALCHEMIST’S COMPENDIUM</div>
+          <h2 id="help-modal-title">Field Guide</h2>
+        </div>
+        <button id="btn-close-help" class="clay-icon-btn" type="button" aria-label="Close Field Guide">✕</button>
+      </div>
+
+      <div class="help-tabs help-tabs-5" role="tablist">
+        <button class="help-tab active" data-tab="controls" type="button" role="tab" aria-selected="true">Controls</button>
+        <button class="help-tab" data-tab="alchemy" type="button" role="tab" aria-selected="false">Alchemy</button>
+        <button class="help-tab" data-tab="traps" type="button" role="tab" aria-selected="false">Traps</button>
+        <button class="help-tab" data-tab="bestiary" type="button" role="tab" aria-selected="false">Bestiary</button>
+        <button class="help-tab" data-tab="recipes" type="button" role="tab" aria-selected="false">Recipes</button>
+      </div>
+
+      <div class="help-panels">
+        <div id="help-panel-controls" class="help-panel active" data-panel="controls" role="tabpanel">
+          <div class="guide-grid">
+            <div class="guide-item"><kbd>WASD</kbd> / <kbd>L-Stick</kbd><span>Camera-relative move (blocks when rooted)</span></div>
+            <div class="guide-item"><kbd>Mouse</kbd> + <kbd>LMB</kbd><span>360° twin-stick aim &amp; throw (reflects off walls!)</span></div>
+            <div class="guide-item"><kbd>Arrows</kbd> / <kbd>R-Stick</kbd><span>Stick aim &amp; auto-throw</span></div>
+            <div class="guide-item"><kbd>Q</kbd><kbd>E</kbd> / <kbd>RMB Drag</kbd><span>Orbit diorama camera (walls auto-cutaway)</span></div>
+            <div class="guide-item"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> / <kbd>Tab</kbd><span>Select Ember, Cluster, Breach, or Gas flask</span></div>
+            <div class="guide-item"><kbd>5</kbd> / <kbd>6</kbd><span>Drink Healing Elixir [5] • Deploy Ward Kit [6]</span></div>
+            <div class="guide-item"><kbd>F</kbd><span>Open Chest • Alchemy Station • Disarm Trap</span></div>
+            <div class="guide-item"><kbd>Space</kbd> / <kbd>Shift</kbd><span>Clay roll dash (dodges spikes &amp; self-blasts!)</span></div>
+            <div class="guide-item"><kbd>R</kbd><span>Reset camera angle</span></div>
+            <div class="guide-item"><kbd>Esc</kbd> / <kbd>P</kbd><span>Pause &amp; workshop menu</span></div>
+            <div class="guide-item"><kbd>H</kbd> / <kbd>?</kbd><span>Toggle Field Guide</span></div>
+          </div>
+        </div>
+
+        <div id="help-panel-alchemy" class="help-panel hidden" data-panel="alchemy" role="tabpanel">
+          <ul class="guide-list">
+            <li><span class="dot-tag ember"></span><b>Ember [1] (1.4s CD):</b> Fast arc &amp; solid punch. Crusts Goo Basins &amp; ignites Gas Clouds and kegs. <i>Con:</i> 1 HP self-blast if too close.</li>
+            <li><span class="dot-tag cluster"></span><b>Cluster [2] (3.2s CD):</b> Splits into bouncing bomblets &amp; disrupts Pentagrams. <i>Con:</i> wide scatter causes friendly fire.</li>
+            <li><span class="dot-tag breach"></span><b>Breach [3] (5.5s CD):</b> Breaks cracked walls, Keystones, Spikes &amp; Pentagrams. <i>Con:</i> slow arc, shorter range &amp; 2 HP self-blast!</li>
+            <li><span class="dot-tag gas"></span><b>Gas Cloud [4] (4.2s CD):</b> 6.5s toxic fog (14 dmg/s, slows foes, snuffs Flame Vents) &amp; flash-ignites from Ember, Flame Vents, or Braziers! <i>Con:</i> hurts you inside too.</li>
+            <li><span class="dot-tag gold"></span><b>Cooldowns &amp; Charge Bypass:</b> Every flask has a free recharge timer. Gather 4 sculpted materials or craft charges at an <b>Alchemy Station [F]</b> to fire immediately during cooldown!</li>
+            <li><span class="dot-tag iron"></span><b>Friendly Fire, Wall Bounces &amp; Low Cover:</b> Tall walls ricochet flasks (watch the bounced aim arc!). <b>Sarcophagi, Braziers &amp; Tables</b> block footsteps but let you lob flasks clean over them! A <b>red reticle ring</b> warns you're inside your own blast radius.</li>
+            <li><span class="dot-tag heal"></span><b>Chests, Elixirs [5] &amp; Ward Kits [6]:</b> Open chests with <kbd>F</kbd> for 100% loot (blasting loses ~half). First cooldown refresh at each Workbench is free; repeat refreshes spend 1 Sulfur (or Iron).</li>
+          </ul>
+        </div>
+
+        <div id="help-panel-traps" class="help-panel hidden" data-panel="traps" role="tabpanel">
+          <ul class="guide-list">
+            <li><span class="dot-tag iron"></span><b>Spike Plate:</b> Clicks with a brief warning glow before snapping up. Roll dash across it — or jam it shut for 10s with a <b>Breach Mortar [3]</b>!</li>
+            <li><span class="dot-tag ember"></span><b>Flame Vent:</b> Timed kiln burst that ignites nearby kegs <i>and</i> <b>Gas Clouds</b>. Smother it for 8s with a <b>Gas Flask [4]</b>!</li>
+            <li><span class="dot-tag goo"></span><b>Goo Basin:</b> Slows footsteps to a crawl. Bake &amp; crust it solid for 8s with an <b>Ember Flask [1]</b>!</li>
+            <li><span class="dot-tag pentagram"></span><b>Pentagram Rune Trap:</b> Flares crimson-violet and <b>roots you in place for 5s</b>! You can still aim, throw flasks, drink Elixir [5], and pop Ward Kit [6]. Disrupt it with <b>Breach [3]</b> or <b>Cluster [2]</b>!</li>
+            <li><span class="dot-tag ward"></span><b>Trap Ward Kit [6]:</b> Press <kbd>6</kbd> to permanently disarm all traps nearby — or press <kbd>F</kbd> next to an armed trap to spend a kit cleanly.</li>
+          </ul>
+        </div>
+
+        <div id="help-panel-bestiary" class="help-panel hidden" data-panel="bestiary" role="tabpanel">
+          <ul class="guide-list">
+            <li><span class="dot-tag goblin"></span><b>Goblin Grunt:</b> Scrappy clay raider that chases you down once alerted.</li>
+            <li><span class="dot-tag cluster"></span><b>Goblin Bomber:</b> Shrill saboteur lobbing volatile flasks — watch for friendly fire hurting his own squad!</li>
+            <li><span class="dot-tag brute"></span><b>Keg Brute:</b> Lumbering deep-voiced heavy hauling explosive kegs. Pop him to trigger chain blasts!</li>
+            <li><span class="dot-tag iron"></span><b>Patrol AI:</b> Goblins patrol calmly until they spot you, hear a blast, or take damage — then chain-alert nearby allies.</li>
+            <li><span class="dot-tag thief"></span><b>Lone Goblin Thief:</b> One nimble bandit prowls each floor stealing loose gold into his growing loot sack. Defeat him to recover <b>EVERY coin he stole</b> plus a bonus gem!</li>
+          </ul>
+        </div>
+
+        <div id="help-panel-recipes" class="help-panel hidden" data-panel="recipes" role="tabpanel">
+          <div class="preview-split compact">
+            <div id="recipe-3d-stage" class="preview-3d-stage sm" aria-label="3D material preview"></div>
+            <div class="preview-info">
+              <div id="recipe-preview-title" class="preview-title">Brimstone Sulfur</div>
+              <p id="recipe-preview-desc" class="preview-desc">Click any material card below to spin the 3D sculpted specimen.</p>
+            </div>
+          </div>
+
+          <div class="material-cards">
+            <button class="mat-card" data-preview-slug="reagent_sulfur" type="button">
+              <img src="./icons/reagent_sulfur.png" alt="Brimstone Sulfur" />
+              <span>Sulfur</span>
+            </button>
+            <button class="mat-card" data-preview-slug="reagent_moss" type="button">
+              <img src="./icons/reagent_moss.png" alt="Glow-Moss" />
+              <span>Glow-Moss</span>
+            </button>
+            <button class="mat-card" data-preview-slug="reagent_iron" type="button">
+              <img src="./icons/reagent_iron.png" alt="Iron Scrap" />
+              <span>Iron Scrap</span>
+            </button>
+            <button class="mat-card" data-preview-slug="reagent_aether" type="button">
+              <img src="./icons/reagent_aether.png" alt="Aether Shard" />
+              <span>Aether</span>
+            </button>
+          </div>
+
+          <div class="recipe-book-grid">
+            <div class="rb-item">
+              <div class="rb-head"><b>Ember Pack (+2)</b><span class="cost-row"><img class="cost-icon" src="./icons/reagent_sulfur.png" alt="" />2</span></div>
+              <small>Fast firespam &amp; gas ignition; burns Sulfur fast.</small>
+            </div>
+            <div class="rb-item">
+              <div class="rb-head"><b>Cluster Pack (+2)</b><span class="cost-row"><img class="cost-icon" src="./icons/reagent_sulfur.png" alt="" />1 <img class="cost-icon" src="./icons/reagent_iron.png" alt="" />1</span></div>
+              <small>Room-sweep crowd control; risky in tight halls.</small>
+            </div>
+            <div class="rb-item">
+              <div class="rb-head"><b>Breach Charge (+1)</b><span class="cost-row"><img class="cost-icon" src="./icons/reagent_sulfur.png" alt="" />1 <img class="cost-icon" src="./icons/reagent_iron.png" alt="" />1 <img class="cost-icon" src="./icons/reagent_aether.png" alt="" />1</span></div>
+              <small>Breaks walls &amp; Keystones; expensive &amp; high self-dmg.</small>
+            </div>
+            <div class="rb-item">
+              <div class="rb-head"><b>Gas Pack (+2)</b><span class="cost-row"><img class="cost-icon" src="./icons/reagent_moss.png" alt="" />2</span></div>
+              <small>Area denial &amp; snuffs Flame Vents; Ember ignites it.</small>
+            </div>
+            <div class="rb-item">
+              <div class="rb-head"><b>Ward Kit (+1)</b><span class="cost-row"><img class="cost-icon" src="./icons/reagent_iron.png" alt="" />1 <img class="cost-icon" src="./icons/reagent_aether.png" alt="" />1</span></div>
+              <small>Disarms traps cleanly [6]; competes with Breach.</small>
+            </div>
+            <div class="rb-item">
+              <div class="rb-head"><b>Healing Elixir (+1)</b><span class="cost-row"><img class="cost-icon" src="./icons/reagent_moss.png" alt="" />2 <img class="cost-icon" src="./icons/reagent_aether.png" alt="" />1</span></div>
+              <small>Restores +3 VIT or pockets [5]; competes with Gas.</small>
+            </div>
+            <div class="rb-item gold">
+              <div class="rb-head"><b>Kiln Overcharge</b><span class="cost-row"><img class="cost-icon" src="./icons/reagent_sulfur.png" alt="" />1 <img class="cost-icon" src="./icons/reagent_moss.png" alt="" />1 <img class="cost-icon" src="./icons/reagent_iron.png" alt="" />1 <img class="cost-icon" src="./icons/reagent_aether.png" alt="" />1</span></div>
+              <small>+25% blast radius &amp; -25% CDs for the whole floor!</small>
+            </div>
+            <div class="rb-item gold">
+              <div class="rb-head"><b>Transmute Gold</b><span class="cost-row">25 Gold</span></div>
+              <small>Turns spare loot into +1 of your scarcest reagent.</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="overlay-card modal-card settings-card hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+      <div class="modal-head">
+        <div>
+          <div class="clay-badge compact">AUDIO &amp; BANTER</div>
+          <h2 id="settings-modal-title">Settings</h2>
+        </div>
+        <button id="btn-close-settings" class="clay-icon-btn" type="button" aria-label="Close Settings">✕</button>
+      </div>
+
+      <div class="settings-list">
+        <div class="settings-row">
+          <label for="slider-sfx-vol">SFX Volume</label>
+          <div class="slider-wrap">
+            <input id="slider-sfx-vol" type="range" min="0" max="100" value="85" />
+            <span id="val-sfx-vol" class="slider-val">85%</span>
+          </div>
+        </div>
+        <div class="settings-row">
+          <label for="slider-music-vol">Portal &amp; Trap Music</label>
+          <div class="slider-wrap">
+            <input id="slider-music-vol" type="range" min="0" max="100" value="70" />
+            <span id="val-music-vol" class="slider-val">70%</span>
+          </div>
+        </div>
+        <div class="settings-row">
+          <label for="slider-voice-vol">Voice Volume</label>
+          <div class="slider-wrap">
+            <input id="slider-voice-vol" type="range" min="0" max="100" value="85" />
+            <span id="val-voice-vol" class="slider-val">85%</span>
+          </div>
+        </div>
+        <label class="settings-toggle-row" for="chk-voice-enabled">
+          <span>Voice Narration &amp; Character Mumbles</span>
+          <input id="chk-voice-enabled" type="checkbox" checked />
+        </label>
+        <label class="settings-toggle-row" for="chk-banter-enabled">
+          <span>Comic Speech Bubbles</span>
+          <input id="chk-banter-enabled" type="checkbox" checked />
+        </label>
+
+        <div class="voice-test-section">
+          <div class="craft-section-label compact">VOICE AUDITION (DISTINCT MALE CAST)</div>
+          <div class="voice-test-row">
+            <button id="btn-test-alchemist-voice" class="clay-btn secondary small" type="button">Test Alchemist</button>
+            <button id="btn-test-goblin-voice" class="clay-btn secondary small" type="button">Test Goblin</button>
+            <button id="btn-test-brute-voice" class="clay-btn secondary small" type="button">Test Brute</button>
+          </div>
+          <div id="voice-roster-list" class="voice-roster-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over / Victory Modal -->
+    <div id="end-overlay" class="overlay-card hidden">
+      <div id="end-badge" class="clay-badge">RUN COMPLETE</div>
+      <h2 id="end-title">Alchemist Toppled!</h2>
+      <div id="end-records" class="records-strip" aria-label="Personal Bests">
+        <span>Best Floor <b id="rec-end-floor">1</b></span>
+        <span>Best Gold <b id="rec-end-gold">0</b></span>
+        <span>Best Rooms <b id="rec-end-rooms">0</b></span>
+      </div>
+      <div id="end-stats" class="end-stats"></div>
+      <button id="restart-btn" class="clay-btn primary wide" type="button">Sculpt New Run</button>
+      <div class="title-secondary-row">
+        <button id="btn-end-quit" class="clay-btn secondary" type="button">Quit to Title</button>
+        <button id="btn-end-exit" class="clay-btn secondary danger-tint" type="button">Exit to Desktop</button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

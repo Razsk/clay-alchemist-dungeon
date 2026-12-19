@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clay Alchemist Dungeon — Official 30s Game Trailer</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><circle cx=%2216%22 cy=%2216%22 r=%2214%22 fill=%22%23ff8c24%22/></svg>" />
+  <style>
+    :root {
+      --bg: #110f17;
+      --card: #1b1724;
+      --border: rgba(245, 195, 120, 0.35);
+      --cream: #f6e7d0;
+      --muted: #b8aac4;
+      --accent: #ff942e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 20px;
+      background: radial-gradient(circle at top, #211a30, var(--bg) 60%);
+      color: var(--cream);
+      font-family: ui-rounded, 'Trebuchet MS', system-ui, sans-serif;
+    }
+    .theater {
+      width: min(1040px, 95vw);
+      padding: 24px;
+      border-radius: 24px;
+      background: linear-gradient(165deg, rgba(42, 34, 48, 0.94), rgba(22, 18, 28, 0.96));
+      border: 2px solid var(--border);
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65);
+      text-align: center;
+    }
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(255, 148, 46, 0.16);
+      border: 1px solid rgba(255, 178, 86, 0.45);
+      color: #ffcf8f;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      margin-bottom: 10px;
+    }
+    h1 {
+      font-size: clamp(24px, 3.6vw, 36px);
+      margin-bottom: 6px;
+      text-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+    }
+    p {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 18px;
+    }
+    .video-frame {
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid rgba(255, 210, 140, 0.25);
+      background: #09080d;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.6);
+      margin-bottom: 20px;
+    }
+    video {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+    a.btn {
+      display: inline-block;
+      padding: 11px 22px;
+      border-radius: 14px;
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 14px;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    a.btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    a.primary {
+      background: linear-gradient(180deg, #ffa43a, #dd6214);
+      color: #241309;
+      box-shadow: 0 4px 0 #7f3108;
+    }
+    a.secondary {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1.5px solid rgba(255, 224, 180, 0.28);
+      color: var(--cream);
+    }
+  </style>
+</head>
+<body>
+  <div class="theater">
+    <div class="badge">OFFICIAL 30-SECOND TRAILER • 1280×720 • VOICE-OVER &amp; SCORE</div>
+    <h1>Clay Alchemist Dungeon</h1>
+    <p>Hand-sculpted stop-motion claymation action — Sculpt. Brew. Detonate.</p>
+    <div class="video-frame">
+      <video controls preload="metadata" src="./trailer.mp4"></video>
+    </div>
+    <div class="actions">
+      <a class="btn primary" href="./">Play Game</a>
+      <a class="btn secondary" href="./trailer.mp4" download="clay_alchemist_trailer_30s.mp4">Download MP4</a>
+      <a class="btn secondary" href="./progress.html">Milestone Gallery</a>
+    </div>
+  </div>
+</body>
+</html>

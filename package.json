@@ -1,0 +1,39 @@
+{
+  "name": "clay-alchemist-dungeon",
+  "version": "1.0.0",
+  "description": "A 3D stop-motion claymation twin-stick dungeon crawler built with Three.js, Vite, and Blender.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Razsk",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Razsk/clay-alchemist-dungeon.git"
+  },
+  "homepage": "https://github.com/Razsk/clay-alchemist-dungeon#readme",
+  "bugs": {
+    "url": "https://github.com/Razsk/clay-alchemist-dungeon/issues"
+  },
+  "keywords": [
+    "threejs",
+    "webgl",
+    "claymation",
+    "dungeon-crawler",
+    "twin-stick",
+    "wave-function-collapse",
+    "wfc",
+    "blender",
+    "vite",
+    "indie-game"
+  ],
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 4173",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clay Alchemist Dungeon — Milestone Progress Gallery</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><circle cx=%2216%22 cy=%2216%22 r=%2214%22 fill=%22%23ff8c24%22/></svg>" />
+  <style>
+    :root {
+      --bg: #110f17;
+      --card: #1b1724;
+      --border: #2e283b;
+      --text: #f3ece2;
+      --muted: #b0a4ba;
+      --accent: #ff9838;
+      --teal: #4ad8c4;
+      --green: #58d675;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-rounded, system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #1d1829, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 40px 24px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: rgba(255, 152, 56, 0.12);
+      border: 1px solid rgba(255, 152, 56, 0.35);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    h1 { margin: 0; font-size: 2rem; }
+    .sub { margin: 6px 0 0; color: var(--muted); max-width: 720px; }
+    .play-btn {
+      background: linear-gradient(135deg, #ff9e38, #e05618);
+      color: #fff;
+      text-decoration: none;
+      font-weight: 700;
+      padding: 12px 22px;
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(224, 86, 24, 0.35);
+    }
+    main { max-width: 1220px; margin: 0 auto; padding: 28px 24px 64px; }
+    section { margin-bottom: 44px; }
+    h2 {
+      font-size: 1.35rem;
+      margin: 0 0 6px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: #282135;
+      color: var(--teal);
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+    .desc { color: var(--muted); margin: 0 0 16px; max-width: 820px; }
+    .scores {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .score-chip {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 0.9rem;
+    }
+    .score-chip.pass {
+      border-color: rgba(88, 214, 117, 0.5);
+      color: var(--green);
+      font-weight: 700;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    .grid.wide {
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    }
+    figure {
+      margin: 0;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    figure img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      background: #0d0b12;
+    }
+    figure.svg-box img {
+      aspect-ratio: auto;
+      object-fit: contain;
+      padding: 12px;
+      background: #14111c;
+    }
+    figcaption {
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    figcaption b { color: var(--text); }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      padding: 24px;
+      border-top: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="badge">Nano Banana 3D • Blender 5.2.3 LTS • Three.js • WFC</div>
+      <h1>Clay Alchemist Dungeon — Milestone Gallery</h1>
+      <p class="sub">Full autonomous build history from concept renders and spatial SVG grounding through <b>39 audited Blender claymation GLBs</b>, procedural WFC dungeon generation, traps, goblin thief &amp; healing elixir, voice banter, and <b>4 rounds of Nano Banana 3D visual target upgrades</b>.</p>
+    </div>
+    <a class="play-btn" href="/">Play Game &rarr;</a>
+  </header>
+
+  <main>
+    <section>
+      <h2><span class="step-num">1</span> Phase 1 — Concept Art Direction (Nano Banana)</h2>
+      <p class="desc">Locked stop-motion claymation palette, silhouettes, tabletop lighting, and destructible room spectacle before authoring any Blender or Three.js code.</p>
+      <div class="grid">
+        <figure><img src="./gallery/concept_dungeon_overview.jpg" alt="Dungeon overview concept" /><figcaption><b>Dungeon Overview</b> — Tabletop 3/4 diorama cutaway mood</figcaption></figure>
+        <figure><img src="./gallery/concept_hero_cast.jpg" alt="Hero and goblins concept" /><figcaption><b>Hero &amp; Goblin Cast</b> — Plasticine alchemist and goblin archetypes</figcaption></figure>
+        <figure><img src="./gallery/concept_room_explosion.jpg" alt="Room explosion concept" /><figcaption><b>Room Explosion</b> — Sculpted clay puffs &amp; collapsing dungeon chamber</figcaption></figure>
+      </div>
+    </section>
+
+    <section>
+      <h2><span class="step-num">2</span> Phase 2 — 2D Spatial Grounding &amp; Floorplan</h2>
+      <p class="desc">24&times;20 tile grid (2.0m per tile, walkable floor top strictly y=0.0m) mapping Rooms 1–6, cracked breach alcoves, secret vault, Volatile Keystone Chamber, and Exit Sanctum.</p>
+      <figure class="svg-box"><img src="./gallery/dungeon_floorplan.svg" alt="Dungeon floorplan SVG" /><figcaption><b>docs/dungeon_floorplan.svg</b> — Shared Coordinate Contract source of truth for Blender &amp; Three.js</figcaption></figure>
+    </section>
+
+    <section>
+      <h2><span class="step-num">3</span> Phase 3 — Round 1 Live Baseline (34 Audited Blender GLBs)</h2>
+      <p class="desc">First playable WebGL2 capture using all 34 Blender 4.0.2 GLBs (audited PNU attributes and world Y-bounds) plus 8 seamless Nano Banana clay PBR texture sets.</p>
+      <div class="grid">
+        <figure><img src="./gallery/r1_overview.png" alt="Round 1 overview" /><figcaption><b>R1 Overview</b> — Initial dungeon framing &amp; lighting</figcaption></figure>
+        <figure><img src="./gallery/r1_closeup.png" alt="Round 1 closeup" /><figcaption><b>R1 Closeup</b> — Early figurine proportions before polish</figcaption></figure>
+        <figure><img src="./gallery/r1_action.png" alt="Round 1 action" /><figcaption><b>R1 Action</b> — Early clay explosion pass</figcaption></figure>
+      </div>
+    </section>
+
+    <section>
+      <h2><span class="step-num">4</span> Phase 4 — Nano Banana Visual Target Upgrade Loop</h2>
+      <p class="desc">Clean HUD-free captures fed into Nano Banana 2K target renders, guiding real 3D geometry, PBR albedo/normal, contact AO, and lighting upgrades (never pasted as 2D backgrounds).</p>
+      <div class="grid">
+        <figure><img src="./gallery/target_r1_overview.jpg" alt="Target R1 overview" /><figcaption><b>Pass 1 Target — Overview</b></figcaption></figure>
+        <figure><img src="./gallery/target_r1_closeup.jpg" alt="Target R1 closeup" /><figcaption><b>Pass 1 Target — Closeup</b></figcaption></figure>
+        <figure><img src="./gallery/target_r1_action.jpg" alt="Target R1 action" /><figcaption><b>Pass 1 Target — Action</b></figcaption></figure>
+      </div>
+      <div class="grid wide" style="margin-top: 16px;">
+        <figure><img src="./gallery/r2_overview.png" alt="Round 2 overview" /><figcaption><b>R2 Real-3D Overview</b> — After Pass 1 upgrades</figcaption></figure>
+        <figure><img src="./gallery/r2_closeup.png" alt="Round 2 closeup" /><figcaption><b>R2 Real-3D Closeup</b> — After Pass 1 upgrades</figcaption></figure>
+      </div>
+      <div class="grid wide" style="margin-top: 16px;">
+        <figure><img src="./gallery/target_r2_overview.jpg" alt="Target R2 overview" /><figcaption><b>Pass 2 Target — Overview</b></figcaption></figure>
+        <figure><img src="./gallery/target_r2_closeup.jpg" alt="Target R2 closeup" /><figcaption><b>Pass 2 Target — Closeup</b></figcaption></figure>
+      </div>
+    </section>
+
+    <section>
+      <h2><span class="step-num">5</span> Phase 5 — Adversarial Art Director Critic (4-View Approved)</h2>
+      <p class="desc">Read-only Critic subagent inspected overview, closeup, low-angle grounding, and wireframe views across 4 strict rounds, driving sculpted anatomy, neutral tint maps, 3D magma breach jambs/relief, blown-glass tabletop flasks with colored light puddles, crisp contact AO, and diorama skirt framing.</p>
+      <div class="scores">
+        <div class="score-chip">Round 1: 5.8 / 10</div>
+        <div class="score-chip">Round 2: 6.7 / 10</div>
+        <div class="score-chip">Round 3: 8.3 / 10</div>
+        <div class="score-chip pass">Round 4: 9.0 / 10 — APPROVED</div>
+      </div>
+      <div class="grid wide">
+        <figure><img src="./gallery/diag_1_overview.png" alt="Approved overview" /><figcaption><b>diag_1_overview.png</b> — Twilight diorama framing &amp; raised walnut border skirt</figcaption></figure>
+        <figure><img src="./gallery/diag_2_closeup.png" alt="Approved closeup" /><figcaption><b>diag_2_closeup.png</b> — Blown-glass flasks, 3D breach rubble &amp; clay rags</figcaption></figure>
+        <figure><img src="./gallery/diag_3_lowangle.png" alt="Approved lowangle" /><figcaption><b>diag_3_lowangle.png</b> — Flat grounded feet, contact AO &amp; cobble mortar</figcaption></figure>
+        <figure><img src="./gallery/diag_4_wireframe.png" alt="Approved wireframe" /><figcaption><b>diag_4_wireframe.png</b> — Translucent cyan topology &amp; clean quad/tri density</figcaption></figure>
+      </div>
+    </section>
+
+    <section>
+      <h2><span class="step-num">6</span> Final Gameplay — Action, Room Collapse &amp; HUD</h2>
+      <p class="desc">Live captures from the Critic-approved production build showing stop-motion clay explosion puffs, full Volatile Keystone Chamber detonation, and the minimal tactile HUD.</p>
+      <div class="grid">
+        <figure><img src="./gallery/final_action.png" alt="Final action explosion" /><figcaption><b>Potion Detonation</b> — Sculpted clay puffs &amp; dynamic flash lighting</figcaption></figure>
+        <figure><img src="./gallery/final_room_blast.png" alt="Final room collapse" /><figcaption><b>Room 3 Collapse</b> — Destructible dungeon chamber reduced to ruins</figcaption></figure>
+        <figure><img src="./gallery/final_gameplay_hud.png" alt="Final HUD" /><figcaption><b>Playable HUD</b> — Twin-stick potions, vitality vials, compass &amp; counters</figcaption></figure>
+      </div>
+    </section>
+
+    <section>
+      <h2><span class="step-num">7</span> Phase 7 — WFC Expansion &amp; Nano Banana 3D Iterations 3 &amp; 4 (39 GLBs)</h2>
+      <p class="desc">Added 5 new claymation GLBs (<b>potion_heal</b>, <b>goblin_thief</b>, <b>trap_spikes</b>, <b>trap_flame</b>, <b>trap_goo</b>) in Blender 5.2.3 LTS, upgraded all dungeon/prop/character silhouettes, processed a new seamless mossy slate Nano Banana PBR floor texture, and matched Target #3 across rich forest-olive moss, raised heart wax seal, shoulder-slung LootBag, carved kiln runes, bold padlock hardware, and toxic violet-emerald bubbling goo.</p>
+      <div class="scores">
+        <div class="score-chip pass">39 / 39 GLBs Audited — 0 Failures</div>
+        <div class="score-chip pass">Blender 5.2.3 LTS Verified</div>
+        <div class="score-chip">PointLight Breach Lag Fix (Fixed Pool)</div>
+        <div class="score-chip">Seeded WFC Dungeons + Traps + Thief</div>
+      </div>
+      <div class="grid wide">
+        <figure><img src="./progress/nano_banana_target_iter3.jpg" alt="Nano Banana Target Render #3" /><figcaption><b>Target Render #3 (Nano Banana)</b> — Hero cast, thief LootBag, heart elixir &amp; 3 traps</figcaption></figure>
+        <figure><img src="./progress/nano_banana_tex_floor_iter3.jpg" alt="Seamless mossy slate clay floor texture" /><figcaption><b>Seamless Mossy Slate PBR Texture</b> — Derived into albedo, Sobel normal &amp; roughness maps</figcaption></figure>
+        <figure><img src="./progress/iter3_assets_showcase.png" alt="Iteration 3 Blender showcase" /><figcaption><b>Round 3 Real-3D Showcase</b> — Upgraded chests, studded alchemist, thief &amp; traps</figcaption></figure>
+        <figure><img src="./progress/iter4_assets_showcase.png" alt="Iteration 4 Blender showcase" /><figcaption><b>Round 4 Final Real-3D Showcase</b> — Forest-olive moss, heart seal, shoulder LootBag &amp; violet goo</figcaption></figure>
+        <figure><img src="./progress/nano_banana_target_iter4.jpg" alt="Nano Banana Target Render #4" /><figcaption><b>Target Render #4 (Nano Banana)</b> — Final visual polish benchmark</figcaption></figure>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Clay Alchemist Dungeon &bull; 39 Blender 5.2.3 LTS GLBs &bull; WFC Dungeons &amp; Nano Banana 3D &bull; <a href="/" style="color: var(--accent);">Return to Game</a>
+  </footer>
+</body>
+</html>

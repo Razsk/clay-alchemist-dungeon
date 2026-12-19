@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 880" width="1120" height="880" font-family="ui-sans-serif, system-ui, sans-serif">
+  <rect width="1120" height="880" fill="#17161e"/>
+  <text x="560" y="38" text-anchor="middle" fill="#f3dfc1" font-size="22" font-weight="700">Floor 1: The Alchemist's Trial — 2D Spatial Grounding Floorplan (24 × 20 tiles, 1 tile = 2.0m = 48m × 40m)</text>
+  <text x="560" y="60" text-anchor="middle" fill="#a8a0b0" font-size="13">Grid origin (0,0) top-left tile → Three.js world centered: x = (tx - 12) * 2.0, z = (tz - 10) * 2.0, floor top y = 0.0m</text>
+
+  <defs>
+    <pattern id="tileGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <rect width="40" height="40" fill="none" stroke="#2c2a36" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <g transform="translate(80, 90)">
+    <rect x="0" y="0" width="960" height="800" fill="#1e1c27"/>
+    <rect x="0" y="0" width="960" height="800" fill="url(#tileGrid)"/>
+
+    <!-- Room 1: Entry Antechamber (tx 1..5, tz 7..12) -->
+    <rect x="40" y="280" width="200" height="240" fill="#3a3d49" stroke="#857b72" stroke-width="6" rx="4"/>
+    <text x="140" y="310" text-anchor="middle" fill="#f3dfc1" font-size="13" font-weight="700">ROOM 1: Entry Antechamber</text>
+    <text x="140" y="326" text-anchor="middle" fill="#b4b0bc" font-size="11">tx 1–5, tz 7–12 (10×12m)</text>
+
+    <!-- Corridor 1->2 (tx 6, tz 9..10) -->
+    <rect x="240" y="360" width="40" height="80" fill="#414552" stroke="#857b72" stroke-width="2"/>
+
+    <!-- Room 2: Goblin Brewery / Main Hall (tx 7..13, tz 6..13) -->
+    <rect x="280" y="240" width="280" height="320" fill="#3e4250" stroke="#857b72" stroke-width="6" rx="4"/>
+    <text x="420" y="268" text-anchor="middle" fill="#f3dfc1" font-size="13" font-weight="700">ROOM 2: Goblin Brewery (Main Hall)</text>
+    <text x="420" y="284" text-anchor="middle" fill="#b4b0bc" font-size="11">tx 7–13, tz 6–13 (14×16m)</text>
+
+    <!-- Corridor 2->5 (Cracked Breach Wall at tx 10, tz 5) -->
+    <rect x="400" y="200" width="40" height="40" fill="#4b3848" stroke="#ff9933" stroke-width="3" stroke-dasharray="6,4"/>
+
+    <!-- Room 5: Hidden Secret Vault (tx 8..12, tz 1..4) -->
+    <rect x="320" y="40" width="200" height="160" fill="#3c3448" stroke="#c07bff" stroke-width="5" rx="4"/>
+    <text x="420" y="68" text-anchor="middle" fill="#e9c4ff" font-size="13" font-weight="700">ROOM 5: Secret Vault</text>
+    <text x="420" y="84" text-anchor="middle" fill="#c7b5d8" font-size="11">Sealed by Cracked Breach Wall</text>
+
+    <!-- Corridor 2->3 (tx 14, tz 9..10) -->
+    <rect x="560" y="360" width="40" height="80" fill="#463a3d" stroke="#ff8822" stroke-width="2"/>
+
+    <!-- Room 3: Volatile Keystone Chamber (Destructible Room! tx 15..20, tz 5..11) -->
+    <rect x="600" y="200" width="240" height="280" fill="#4a3936" stroke="#ff7a1a" stroke-width="6" stroke-dasharray="10,5" rx="4"/>
+    <text x="720" y="226" text-anchor="middle" fill="#ffd29d" font-size="13" font-weight="700">ROOM 3: Volatile Chamber</text>
+    <text x="720" y="242" text-anchor="middle" fill="#ffad6b" font-size="11">DESTRUCTIBLE ROOM (2 Keystones!)</text>
+
+    <!-- Corridor 2->4 (tx 10, tz 14) -->
+    <rect x="400" y="560" width="40" height="40" fill="#414552" stroke="#857b72" stroke-width="2"/>
+
+    <!-- Room 4: Urn Gallery & Treasury (tx 7..13, tz 15..18) -->
+    <rect x="280" y="600" width="280" height="160" fill="#423e46" stroke="#857b72" stroke-width="6" rx="4"/>
+    <text x="420" y="628" text-anchor="middle" fill="#f3dfc1" font-size="13" font-weight="700">ROOM 4: Urn Gallery &amp; Treasury</text>
+    <text x="420" y="644" text-anchor="middle" fill="#b4b0bc" font-size="11">tx 7–13, tz 15–18 (14×8m)</text>
+
+    <!-- Cracked shortcut 4->3 (tx 14, tz 15? actually diagonal connector tx 14..16, tz 16 -> tz 12) -->
+    <rect x="560" y="640" width="80" height="40" fill="#4b3848" stroke="#ff9933" stroke-width="3" stroke-dasharray="6,4"/>
+    <rect x="640" y="480" width="40" height="200" fill="#414552" stroke="#857b72" stroke-width="2"/>
+
+    <!-- Room 6: Alchemical Sanctum & Exit (tx 16..22, tz 13..18) -->
+    <rect x="680" y="520" width="240" height="240" fill="#323d46" stroke="#4fd1c5" stroke-width="6" rx="4"/>
+    <text x="800" y="548" text-anchor="middle" fill="#9ff5eb" font-size="13" font-weight="700">ROOM 6: Sanctum &amp; Exit</text>
+    <text x="800" y="564" text-anchor="middle" fill="#89c4c0" font-size="11">DESTRUCTIBLE RIM (1 Keystone)</text>
+
+    <!-- Player Start -->
+    <circle cx="100" cy="400" r="14" fill="#5e57b5" stroke="#ffffff" stroke-width="3"/>
+    <text x="100" y="405" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">P</text>
+
+    <!-- Pillars & Keystones -->
+    <rect x="330" y="330" width="20" height="20" fill="#706660" stroke="#aaa"/>
+    <rect x="490" y="330" width="20" height="20" fill="#706660" stroke="#aaa"/>
+    <rect x="330" y="450" width="20" height="20" fill="#706660" stroke="#aaa"/>
+    <rect x="490" y="450" width="20" height="20" fill="#706660" stroke="#aaa"/>
+
+    <!-- Keystone Pillars in Room 3 -->
+    <rect x="648" y="288" width="24" height="24" fill="#c04dff" stroke="#ffae33" stroke-width="3"/>
+    <text x="660" y="304" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">K</text>
+    <rect x="768" y="388" width="24" height="24" fill="#c04dff" stroke="#ffae33" stroke-width="3"/>
+    <text x="780" y="404" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">K</text>
+
+    <!-- Keystone Pillar in Room 6 -->
+    <rect x="728" y="698" width="24" height="24" fill="#c04dff" stroke="#ffae33" stroke-width="3"/>
+    <text x="740" y="714" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">K</text>
+
+    <!-- Powder Kegs -->
+    <circle cx="710" cy="340" r="10" fill="#d93829" stroke="#ffd29d" stroke-width="2"/>
+    <circle cx="790" cy="270" r="10" fill="#d93829" stroke="#ffd29d" stroke-width="2"/>
+    <circle cx="420" cy="390" r="10" fill="#d93829" stroke="#ffd29d" stroke-width="2"/>
+
+    <!-- Chests -->
+    <rect x="170" y="456" width="26" height="18" fill="#c9962d" stroke="#2d1a0e" stroke-width="2" rx="2"/>
+    <rect x="387" y="496" width="26" height="18" fill="#c9962d" stroke="#2d1a0e" stroke-width="2" rx="2"/>
+    <rect x="447" y="296" width="26" height="18" fill="#e4b63f" stroke="#2d1a0e" stroke-width="2" rx="2"/>
+    <rect x="727" y="276" width="26" height="18" fill="#e4b63f" stroke="#2d1a0e" stroke-width="2" rx="2"/>
+    <rect x="387" y="106" width="26" height="18" fill="#e4b63f" stroke="#2d1a0e" stroke-width="2" rx="2"/>
+    <rect x="447" y="106" width="26" height="18" fill="#e4b63f" stroke="#2d1a0e" stroke-width="2" rx="2"/>
+    <rect x="330" y="696" width="26" height="18" fill="#e4b63f" stroke="#2d1a0e" stroke-width="2" rx="2"/>
+    <rect x="490" y="696" width="26" height="18" fill="#c9962d" stroke="#2d1a0e" stroke-width="2" rx="2"/>
+
+    <!-- Exit Stairs -->
+    <rect x="850" y="610" width="44" height="44" fill="#32b8aa" stroke="#e6fffa" stroke-width="3" rx="4"/>
+    <text x="872" y="636" text-anchor="middle" fill="#0d2624" font-size="11" font-weight="800">EXIT</text>
+
+    <!-- Goblins (green dots) -->
+    <circle cx="195" cy="360" r="8" fill="#7aa647"/>
+    <circle cx="205" cy="425" r="8" fill="#7aa647"/>
+    <circle cx="380" cy="380" r="8" fill="#7aa647"/>
+    <circle cx="465" cy="420" r="8" fill="#89bd50"/>
+    <circle cx="420" cy="340" r="10" fill="#5e8732" stroke="#ffd29d" stroke-width="1.5"/>
+    <circle cx="710" cy="300" r="8" fill="#7aa647"/>
+    <circle cx="760" cy="345" r="8" fill="#89bd50"/>
+    <circle cx="805" cy="410" r="8" fill="#7aa647"/>
+    <circle cx="360" cy="670" r="8" fill="#7aa647"/>
+    <circle cx="470" cy="670" r="8" fill="#89bd50"/>
+    <circle cx="780" cy="610" r="11" fill="#5e8732" stroke="#ffd29d" stroke-width="2"/>
+    <circle cx="810" cy="680" r="8" fill="#7aa647"/>
+    <circle cx="755" cy="595" r="8" fill="#89bd50"/>
+
+    <!-- Legend -->
+    <g transform="translate(10, 10)">
+      <rect width="236" height="190" fill="#121118" fill-opacity="0.92" stroke="#474252" rx="6"/>
+      <text x="14" y="24" fill="#f3dfc1" font-size="13" font-weight="700">Floorplan Legend</text>
+      <circle cx="24" cy="46" r="7" fill="#5e57b5" stroke="#fff" stroke-width="1.5"/>
+      <text x="40" y="50" fill="#dcd6e2" font-size="11">P = Alchemist Spawn (1.45m)</text>
+      <circle cx="24" cy="68" r="6" fill="#7aa647"/>
+      <text x="40" y="72" fill="#dcd6e2" font-size="11">Goblin Grunt / Bomber / Brute</text>
+      <rect x="17" y="84" width="14" height="14" fill="#c04dff" stroke="#ffae33" stroke-width="2"/>
+      <text x="40" y="95" fill="#dcd6e2" font-size="11">K = Volatile Keystone Pillar</text>
+      <circle cx="24" cy="114" r="6" fill="#d93829" stroke="#ffd29d" stroke-width="1.5"/>
+      <text x="40" y="118" fill="#dcd6e2" font-size="11">Powder Keg (chain blast)</text>
+      <rect x="16" y="130" width="16" height="11" fill="#e4b63f" stroke="#2d1a0e" rx="1"/>
+      <text x="40" y="139" fill="#dcd6e2" font-size="11">Treasure Chest (Wood / Gilded)</text>
+      <line x1="15" y1="157" x2="34" y2="157" stroke="#ff9933" stroke-width="3" stroke-dasharray="5,3"/>
+      <text x="40" y="161" fill="#dcd6e2" font-size="11">Cracked Breach Wall / Room</text>
+      <rect x="16" y="170" width="16" height="12" fill="#32b8aa" rx="2"/>
+      <text x="40" y="180" fill="#dcd6e2" font-size="11">EXIT = Descent Stairs Portal</text>
+    </g>
+  </g>
+</svg>

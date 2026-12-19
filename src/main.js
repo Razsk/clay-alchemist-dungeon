@@ -1,0 +1,1551 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+
+import { AssetStore } from './game/assets.js';
+import { ClayAudio } from './game/audio.js';
+import { VoiceManager } from './game/voice.js';
+import { BanterManager } from './game/banter.js';
+import { PortalMusicManager } from './game/music.js';
+import { RecipePreview3D } from './game/recipePreview3d.js';
+import { MinimapOverlay } from './game/minimap.js';
+import { createFloorLayout } from './game/dungeonLayouts.js';
+import { createLightingRig } from './game/lighting.js';
+import { TwinStickControls } from './game/controls.js';
+import { EffectsManager } from './game/effects.js';
+import { DungeonBuilder } from './game/dungeonBuilder.js';
+import { EntityManager, CRAFT_RECIPES } from './game/entities.js';
+import { attachDebugApi } from './game/debugApi.js';
+
+const INTRO_BEATS = [
+  {
+    chapter: 'CHAPTER I • THE STOLEN KILN',
+    text: 'Deep beneath the pottery quarter, Alchemist Barnaby fires his wildest elixirs—until goblin powder-raiders made off with his golden relics.',
+  },
+  {
+    chapter: 'CHAPTER II • VOLATILE MASONRY',
+    text: 'Hurl Breach Mortars at glowing cracked walls to uncover secret vaults, or shatter a room’s Keystone Pillar to bring the whole chamber crashing down!',
+  },
+  {
+    chapter: 'CHAPTER III • CAREFUL HANDS',
+    text: 'Slip up to treasure chests and press [F] to pop the brass latch for full loot. Blasting them open spills half the sparkle!',
+  },
+  {
+    chapter: 'CHAPTER IV • MIND THE TRAPS',
+    text: 'Dodge spike plates, bake goo with Ember, snuff flame vents with Gas [4], break Pentagrams with Ward Kits [6], and catch the Lone Goblin Thief!',
+  },
+];
+
+const MATERIAL_INFO = {
+  reagent_sulfur: {
+    title: 'Brimstone Sulfur',
+    desc: 'Fiery golden-amber crystal found in volatile rooms, powder kegs, bombers, and urns. Powers Ember, Cluster, Breach & Overcharge.',
+  },
+  reagent_moss: {
+    title: 'Glow-Moss',
+    desc: 'Plush bioluminescent emerald-teal moss tucked in damp alcoves, urns, and chests. Brews Gas Clouds, Healing Elixirs & Overcharge.',
+  },
+  reagent_iron: {
+    title: 'Iron Scrap',
+    desc: 'Hammered clay iron cogwheels & brass wire salvaged from grunts, brutes, and chests. Forges Cluster, Breach, Ward Kits & Overcharge.',
+  },
+  reagent_aether: {
+    title: 'Aether Shard',
+    desc: 'Rare crimson-violet runic prism guarded inside Secret Vaults, Keystone Chambers, gilded chests & the Thief’s pack!',
+  },
+};
+
+const SETTINGS_KEY = 'clay_alchemist_settings_v1';
+const RECORDS_KEY = 'clay_alchemist_records_v1';
+
+const SEED_WORDS = ['amber', 'kiln', 'clay', 'goblin', 'moss', 'vault', 'hearth', 'ember', 'ochre', 'plinth'];
+function makeRandomSeed() {
+  const w = SEED_WORDS[Math.floor(Math.random() * SEED_WORDS.length)];
+  const n = Math.floor(1000 + Math.random() * 9000);
+  return `${w}-${n}`;
+}
+
+function loadJsonStorage(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return { ...fallback };
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? { ...fallback, ...parsed } : { ...fallback };
+  } catch {
+    return { ...fallback };
+  }
+}
+
+function saveJsonStorage(key, obj) {
+  try {
+    localStorage.setItem(key, JSON.stringify(obj));
+  } catch {
+    // Ignore storage quota/privacy mode errors
+  }
+}
+
+const canvas = document.getElementById('game-canvas');
+const loadingScreen = document.getElementById('loading-screen');
+const loadingBar = document.getElementById('loading-bar');
+const loadingStatus = document.getElementById('loading-status');
+const titleOverlay = document.getElementById('title-overlay');
+const exitOverlay = document.getElementById('exit-overlay');
+const introOverlay = document.getElementById('intro-overlay');
+const introChapter = document.getElementById('intro-chapter');
+const introText = document.getElementById('intro-text');
+const introDots = document.getElementById('intro-dots');
+const introVoIndicator = document.getElementById('intro-vo-indicator');
+const pauseOverlay = document.getElementById('pause-overlay');
+const helpModal = document.getElementById('help-modal');
+const settingsModal = document.getElementById('settings-modal');
+const alchemyModal = document.getElementById('alchemy-modal');
+const hudEl = document.getElementById('hud');
+const endOverlay = document.getElementById('end-overlay');
+const endTitle = document.getElementById('end-title');
+const endStats = document.getElementById('end-stats');
+const bannerToast = document.getElementById('banner-toast');
+const rootedBanner = document.getElementById('rooted-banner');
+const compassArrow = document.getElementById('compass-arrow');
+const portalNeedle = document.getElementById('portal-needle');
+const interactPrompt = document.getElementById('interact-prompt');
+const speechBubblesEl = document.getElementById('speech-bubbles');
+const damageVignette = document.getElementById('damage-vignette');
+const entityHpBarsEl = document.getElementById('entity-hp-bars');
+const minimapCanvas = document.getElementById('minimap-canvas');
+const minimapWrap = document.getElementById('minimap-wrap');
+const dashPill = document.getElementById('dash-pill');
+const dashFill = document.getElementById('dash-fill');
+const pauseSeed = document.getElementById('pause-seed');
+const titleRecordsEl = document.getElementById('title-records');
+const recTitleFloor = document.getElementById('rec-title-floor');
+const recTitleGold = document.getElementById('rec-title-gold');
+const recTitleRooms = document.getElementById('rec-title-rooms');
+const recEndFloor = document.getElementById('rec-end-floor');
+const recEndGold = document.getElementById('rec-end-gold');
+const recEndRooms = document.getElementById('rec-end-rooms');
+const seedInput = document.getElementById('seed-input');
+const chkSkipIntro = document.getElementById('chk-skip-intro');
+const healSlot = document.getElementById('heal-slot');
+const healCount = document.getElementById('heal-count');
+const wardSlot = document.getElementById('ward-slot');
+const wardCount = document.getElementById('ward-count');
+const hudSeed = document.getElementById('hud-seed');
+const hudCoins = document.getElementById('hud-coins');
+const hudFloor = document.getElementById('hud-floor');
+const hudRooms = document.getElementById('hud-rooms');
+const hudSulfur = document.getElementById('hud-sulfur');
+const hudMoss = document.getElementById('hud-moss');
+const hudIron = document.getElementById('hud-iron');
+const hudAether = document.getElementById('hud-aether');
+const hudOvercharge = document.getElementById('hud-overcharge');
+const alchemy3dStage = document.getElementById('alchemy-3d-stage');
+const alchemyPreviewTitle = document.getElementById('alchemy-preview-title');
+const alchemyPreviewDesc = document.getElementById('alchemy-preview-desc');
+const alchemySulfur = document.getElementById('alchemy-sulfur');
+const alchemyMoss = document.getElementById('alchemy-moss');
+const alchemyIron = document.getElementById('alchemy-iron');
+const alchemyAether = document.getElementById('alchemy-aether');
+const alchemyGold = document.getElementById('alchemy-gold');
+const refreshCostLabel = document.getElementById('refresh-cost-label');
+const btnCraftRefresh = document.getElementById('btn-craft-refresh');
+const recipe3dStage = document.getElementById('recipe-3d-stage');
+const recipePreviewTitle = document.getElementById('recipe-preview-title');
+const recipePreviewDesc = document.getElementById('recipe-preview-desc');
+const voiceRosterList = document.getElementById('voice-roster-list');
+const hpVialsEl = document.getElementById('hp-vials');
+const btnMute = document.getElementById('btn-mute');
+
+const sliderSfxVol = document.getElementById('slider-sfx-vol');
+const valSfxVol = document.getElementById('val-sfx-vol');
+const sliderMusicVol = document.getElementById('slider-music-vol');
+const valMusicVol = document.getElementById('val-music-vol');
+const sliderVoiceVol = document.getElementById('slider-voice-vol');
+const valVoiceVol = document.getElementById('val-voice-vol');
+const chkVoiceEnabled = document.getElementById('chk-voice-enabled');
+const chkBanterEnabled = document.getElementById('chk-banter-enabled');
+
+const potionSlotEls = Array.from(document.querySelectorAll('.potion-slot')).map((el) => ({
+  el,
+  id: el.dataset.potion,
+  cdOverlay: el.querySelector('.cd-overlay'),
+  cdText: el.querySelector('.cd-text'),
+  chargeBadge: el.querySelector('.charge-badge'),
+}));
+
+const recipeMap = new Map(CRAFT_RECIPES.map((r) => [r.id, r]));
+const recipeBtnEls = Array.from(document.querySelectorAll('button.craft-btn[data-recipe]'));
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.06;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.2, 120);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.38, 0.94);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+
+const urlParams = new URLSearchParams(window.location.search);
+let debugJsonEl = null;
+let lastBreachResult = null;
+let lastDebugUpdate = 0;
+
+function ensureDebugJsonEl() {
+  if (debugJsonEl) return debugJsonEl;
+  const el = document.createElement('pre');
+  el.id = 'debug-json';
+  el.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:9999;max-width:440px;max-height:260px;overflow:auto;margin:0;padding:8px 10px;border-radius:8px;border:1px solid rgba(180,150,220,0.45);background:rgba(14,11,22,0.86);color:#d7ffcf;font:11px/1.35 ui-monospace,Consolas,monospace;pointer-events:none;white-space:pre-wrap;word-break:break-word;';
+  document.body.appendChild(el);
+  debugJsonEl = el;
+  return el;
+}
+
+function updateDebugJson(now) {
+  if (!debugJsonEl) return;
+  if (document.body.classList.contains('clean-capture')) {
+    debugJsonEl.style.display = 'none';
+    return;
+  }
+  if (now - lastDebugUpdate < 250) return;
+  lastDebugUpdate = now;
+  debugJsonEl.style.display = 'block';
+  const state = window.__GAME_DEBUG__ ? window.__GAME_DEBUG__.getState() : {};
+  if (lastBreachResult !== null) state.breachResult = lastBreachResult;
+  debugJsonEl.textContent = JSON.stringify(state, null, 2);
+}
+
+let errCount = 0;
+window.addEventListener('error', () => { errCount++; });
+window.addEventListener('unhandledrejection', () => { errCount++; });
+
+const assets = new AssetStore();
+const audio = new ClayAudio();
+const voice = new VoiceManager(audio);
+const banter = new BanterManager(speechBubblesEl, voice);
+const music = new PortalMusicManager(audio);
+const minimap = new MinimapOverlay(minimapCanvas, minimapWrap);
+let recipePreview = null;
+
+const lighting = createLightingRig(scene, renderer);
+const controls = new TwinStickControls(canvas);
+const effects = new EffectsManager(scene, assets, document.getElementById('floating-popups'));
+const dungeon = new DungeonBuilder(scene, assets, effects, audio);
+const entities = new EntityManager(scene, assets, dungeon, effects, audio, lighting);
+entities.banter = banter;
+entities.setHpBarsContainer?.(entityHpBarsEl);
+
+// Persistent settings & personal best records
+const savedSettings = loadJsonStorage(SETTINGS_KEY, {
+  sfxVol: 85,
+  musicVol: 70,
+  voiceVol: 85,
+  voiceEnabled: true,
+  banterEnabled: true,
+  skipIntro: false,
+});
+const records = loadJsonStorage(RECORDS_KEY, {
+  bestFloor: 1,
+  bestGold: 0,
+  bestRooms: 0,
+});
+
+function persistSettings() {
+  saveJsonStorage(SETTINGS_KEY, savedSettings);
+}
+
+function renderRecords() {
+  if (recTitleFloor) recTitleFloor.textContent = String(records.bestFloor || 1);
+  if (recTitleGold) recTitleGold.textContent = String(records.bestGold || 0);
+  if (recTitleRooms) recTitleRooms.textContent = String(records.bestRooms || 0);
+  if (recEndFloor) recEndFloor.textContent = String(records.bestFloor || 1);
+  if (recEndGold) recEndGold.textContent = String(records.bestGold || 0);
+  if (recEndRooms) recEndRooms.textContent = String(records.bestRooms || 0);
+  const hasAny = records.bestFloor > 1 || records.bestGold > 0 || records.bestRooms > 0;
+  if (titleRecordsEl) titleRecordsEl.classList.toggle('hidden', !hasAny);
+}
+
+function checkAndSaveRecords() {
+  let dirty = false;
+  const fl = currentFloor || 1;
+  const gold = entities.stats?.coins || 0;
+  const rooms = entities.stats?.roomsDestroyed || 0;
+  if (fl > (records.bestFloor || 1)) { records.bestFloor = fl; dirty = true; }
+  if (gold > (records.bestGold || 0)) { records.bestGold = gold; dirty = true; }
+  if (rooms > (records.bestRooms || 0)) { records.bestRooms = rooms; dirty = true; }
+  if (dirty) {
+    saveJsonStorage(RECORDS_KEY, records);
+    renderRecords();
+  }
+}
+
+function applySavedSettings() {
+  const sfx = Math.max(0, Math.min(100, Number(savedSettings.sfxVol ?? 85)));
+  const mus = Math.max(0, Math.min(100, Number(savedSettings.musicVol ?? 70)));
+  const voi = Math.max(0, Math.min(100, Number(savedSettings.voiceVol ?? 85)));
+  if (sliderSfxVol) sliderSfxVol.value = String(sfx);
+  if (valSfxVol) valSfxVol.textContent = `${sfx}%`;
+  audio.setSfxVolume?.(sfx / 100);
+  if (sliderMusicVol) sliderMusicVol.value = String(mus);
+  if (valMusicVol) valMusicVol.textContent = `${mus}%`;
+  music.setVolume(mus / 100);
+  if (sliderVoiceVol) sliderVoiceVol.value = String(voi);
+  if (valVoiceVol) valVoiceVol.textContent = `${voi}%`;
+  voice.setVolume(voi / 100);
+  if (chkVoiceEnabled) chkVoiceEnabled.checked = Boolean(savedSettings.voiceEnabled);
+  voice.setEnabled(Boolean(savedSettings.voiceEnabled));
+  if (chkBanterEnabled) chkBanterEnabled.checked = Boolean(savedSettings.banterEnabled);
+  banter.setEnabled(Boolean(savedSettings.banterEnabled));
+  if (chkSkipIntro) chkSkipIntro.checked = Boolean(savedSettings.skipIntro);
+}
+applySavedSettings();
+renderRecords();
+
+let damageFlashTimer = 0;
+function triggerDamageVignette(isFF = false) {
+  if (!damageVignette || document.body.classList.contains('clean-capture')) return;
+  damageVignette.classList.remove('hit-crimson', 'hit-ff');
+  // Force reflow so rapid consecutive hits re-pulse crisply
+  void damageVignette.offsetWidth;
+  damageVignette.classList.add(isFF ? 'hit-ff' : 'hit-crimson');
+  damageFlashTimer = 0.42;
+}
+entities.onDamageFlash = (isFF) => triggerDamageVignette(Boolean(isFF));
+
+let started = false;
+let gameOver = false;
+let paused = false;
+let introActive = false;
+let introIndex = 0;
+let introAutoTimer = null;
+let introOrbitAngle = 0;
+let currentFloor = 1;
+let runBaseSeed = '';
+let currentSeed = '';
+let toastTimer = 0;
+let activePrompt = null;
+let portalBanterPlayed = false;
+let activeAlchemyStation = null;
+
+// Frame-time spike diagnostics
+let maxFrameDtMs = 0;
+let lastBreachFrameMs = 0;
+let frameCount = 0;
+
+// Cached HUD values so DOM never thrashes
+const hudCache = {
+  hp: -1,
+  maxHp: -1,
+  coins: -1,
+  floor: -1,
+  rooms: -1,
+  seed: '',
+  carriedHeal: null,
+  wardKits: -1,
+  sulfur: -1,
+  moss: -1,
+  iron: -1,
+  aether: -1,
+  overcharged: null,
+  rooted: null,
+  yawDeg: NaN,
+  potionSig: '',
+};
+
+function ensureRecipePreview() {
+  if (!recipePreview && assets.loadedNames.length > 0) {
+    recipePreview = new RecipePreview3D(assets);
+  }
+  return recipePreview;
+}
+
+function unmountPreviewIfIdle() {
+  const alchemyOpen = alchemyModal && !alchemyModal.classList.contains('hidden');
+  const recipesPanel = document.getElementById('help-panel-recipes');
+  const recipesOpen = !helpModal.classList.contains('hidden') && recipesPanel && !recipesPanel.classList.contains('hidden');
+  if (!alchemyOpen && !recipesOpen) {
+    recipePreview?.unmount();
+  }
+}
+
+function showAlchemyPreview(recipeId, fallbackSlug = 'potion_ember') {
+  const rp = ensureRecipePreview();
+  if (!rp || !alchemy3dStage) return;
+  const r = recipeMap.get(recipeId);
+  const slug = r?.previewSlug || fallbackSlug;
+  rp.mountTo(alchemy3dStage);
+  rp.showSlug(slug);
+  if (alchemyPreviewTitle && r) alchemyPreviewTitle.textContent = r.name;
+  if (alchemyPreviewDesc && r) alchemyPreviewDesc.textContent = r.desc;
+}
+
+function showMaterialPreview(slug) {
+  const rp = ensureRecipePreview();
+  if (!rp || !recipe3dStage) return;
+  const info = MATERIAL_INFO[slug] || MATERIAL_INFO.reagent_sulfur;
+  rp.mountTo(recipe3dStage);
+  rp.showSlug(slug);
+  if (recipePreviewTitle) recipePreviewTitle.textContent = info.title;
+  if (recipePreviewDesc) recipePreviewDesc.textContent = info.desc;
+}
+
+function isModalPaused() {
+  return (
+    !helpModal.classList.contains('hidden') ||
+    !settingsModal.classList.contains('hidden') ||
+    Boolean(alchemyModal && !alchemyModal.classList.contains('hidden'))
+  );
+}
+
+function syncUiBlocked() {
+  const modalOpen = isModalPaused();
+  const anyOverlayOpen =
+    !titleOverlay.classList.contains('hidden') ||
+    (exitOverlay && !exitOverlay.classList.contains('hidden')) ||
+    !introOverlay.classList.contains('hidden') ||
+    !pauseOverlay.classList.contains('hidden') ||
+    modalOpen ||
+    !endOverlay.classList.contains('hidden') ||
+    !loadingScreen.classList.contains('hidden');
+  if (typeof controls.setUiBlocked === 'function') {
+    controls.setUiBlocked(anyOverlayOpen);
+  } else {
+    controls.uiBlocked = anyOverlayOpen;
+  }
+  document.body.classList.toggle('modal-open', modalOpen);
+  if (modalOpen) {
+    bannerToast.classList.add('hidden');
+  }
+  if (anyOverlayOpen) {
+    interactPrompt.classList.add('hidden');
+  }
+}
+
+function showToast(msg) {
+  bannerToast.textContent = msg;
+  bannerToast.classList.remove('hidden');
+  toastTimer = 2.8;
+}
+
+function clearIntroTimer() {
+  if (introAutoTimer !== null) {
+    clearTimeout(introAutoTimer);
+    introAutoTimer = null;
+  }
+}
+
+function renderIntroDots() {
+  introDots.innerHTML = '';
+  for (let i = 0; i < INTRO_BEATS.length; i++) {
+    const dot = document.createElement('span');
+    dot.className = 'intro-dot' + (i === introIndex ? ' active' : i < introIndex ? ' done' : '');
+    introDots.appendChild(dot);
+  }
+}
+
+function playIntroBeat(idx) {
+  clearIntroTimer();
+  introIndex = idx;
+  if (introIndex >= INTRO_BEATS.length) {
+    finishIntro();
+    return;
+  }
+  const beat = INTRO_BEATS[introIndex];
+  const beatStart = performance.now();
+  introChapter.textContent = beat.chapter;
+  introText.textContent = beat.text;
+  renderIntroDots();
+  introVoIndicator.classList.add('speaking');
+
+  voice.speak(beat.text, 'narrator', {
+    priority: 3,
+    onEnd: () => {
+      if (!introActive || introIndex !== idx) return;
+      introVoIndicator.classList.remove('speaking');
+      const elapsedMs = performance.now() - beatStart;
+      const wait = Math.max(650, 4200 - elapsedMs);
+      introAutoTimer = setTimeout(() => {
+        if (introActive && introIndex === idx) {
+          playIntroBeat(idx + 1);
+        }
+      }, wait);
+    },
+  });
+}
+
+function startIntro() {
+  clearIntroTimer();
+  voice.stop();
+  introActive = true;
+  paused = false;
+  introOrbitAngle = 0;
+  titleOverlay.classList.add('hidden');
+  exitOverlay?.classList.add('hidden');
+  pauseOverlay.classList.add('hidden');
+  helpModal.classList.add('hidden');
+  settingsModal.classList.add('hidden');
+  alchemyModal?.classList.add('hidden');
+  endOverlay.classList.add('hidden');
+  hudEl.classList.add('hidden');
+  unmountPreviewIfIdle();
+  if (!document.body.classList.contains('clean-capture')) {
+    introOverlay.classList.remove('hidden');
+  }
+  syncUiBlocked();
+  playIntroBeat(0);
+}
+
+function finishIntro() {
+  clearIntroTimer();
+  voice.stop();
+  introVoIndicator.classList.remove('speaking');
+  introActive = false;
+  introOverlay.classList.add('hidden');
+  enterActiveGameplay();
+}
+
+function enterActiveGameplay() {
+  started = true;
+  gameOver = false;
+  paused = false;
+  titleOverlay.classList.add('hidden');
+  exitOverlay?.classList.add('hidden');
+  introOverlay.classList.add('hidden');
+  pauseOverlay.classList.add('hidden');
+  helpModal.classList.add('hidden');
+  settingsModal.classList.add('hidden');
+  alchemyModal?.classList.add('hidden');
+  endOverlay.classList.add('hidden');
+  unmountPreviewIfIdle();
+  if (!document.body.classList.contains('clean-capture')) {
+    hudEl.classList.remove('hidden');
+  }
+  syncUiBlocked();
+  updateHud(true);
+  showToast(`FLOOR ${currentFloor}: THE ALCHEMIST’S TRIAL`);
+  banter.trigger('floor_start', entities.player, { floor: currentFloor });
+}
+
+function quitToTitle() {
+  clearIntroTimer();
+  voice.stop();
+  banter.clear();
+  music.setPaused(true);
+  started = false;
+  gameOver = false;
+  paused = false;
+  introActive = false;
+  activeAlchemyStation = null;
+  currentFloor = 1;
+  entities.resetStats();
+  if (runBaseSeed) {
+    loadFloor(1, runBaseSeed);
+  }
+  introOverlay.classList.add('hidden');
+  pauseOverlay.classList.add('hidden');
+  helpModal.classList.add('hidden');
+  settingsModal.classList.add('hidden');
+  alchemyModal?.classList.add('hidden');
+  endOverlay.classList.add('hidden');
+  exitOverlay?.classList.add('hidden');
+  hudEl.classList.add('hidden');
+  interactPrompt.classList.add('hidden');
+  rootedBanner?.classList.add('hidden');
+  unmountPreviewIfIdle();
+  if (!document.body.classList.contains('clean-capture')) {
+    titleOverlay.classList.remove('hidden');
+  }
+  syncUiBlocked();
+}
+
+function exitToDesktop() {
+  clearIntroTimer();
+  voice.stop();
+  banter.clear();
+  music.setPaused(true);
+  audio.setMuted(true);
+  paused = true;
+  introActive = false;
+  try {
+    if (window.electronAPI?.quit) {
+      window.electronAPI.quit();
+    }
+  } catch {
+    // No desktop bridge — graceful Workshop Closed card shown below.
+  }
+  titleOverlay.classList.add('hidden');
+  introOverlay.classList.add('hidden');
+  pauseOverlay.classList.add('hidden');
+  helpModal.classList.add('hidden');
+  settingsModal.classList.add('hidden');
+  alchemyModal?.classList.add('hidden');
+  endOverlay.classList.add('hidden');
+  hudEl.classList.add('hidden');
+  interactPrompt.classList.add('hidden');
+  rootedBanner?.classList.add('hidden');
+  unmountPreviewIfIdle();
+  if (!document.body.classList.contains('clean-capture')) {
+    exitOverlay?.classList.remove('hidden');
+  }
+  syncUiBlocked();
+}
+
+function renderVoiceRoster() {
+  if (!voiceRosterList) return;
+  const assigns = voice.getVoiceAssignments?.() || {};
+  const entries = Object.entries(assigns);
+  if (!entries.length) {
+    voiceRosterList.textContent = 'Warm male formant synth active (OS voices loading).';
+    return;
+  }
+  voiceRosterList.innerHTML = entries
+    .map(([role, name]) => `<span class="voice-chip"><b>${role}:</b> ${name}</span>`)
+    .join('');
+}
+
+function openHelpTab(tabName = 'controls') {
+  const tabs = helpModal.querySelectorAll('.help-tab');
+  const panels = helpModal.querySelectorAll('.help-panel');
+  tabs.forEach((t) => {
+    const active = t.dataset.tab === tabName;
+    t.classList.toggle('active', active);
+    t.setAttribute('aria-selected', String(active));
+  });
+  panels.forEach((p) => {
+    const active = p.dataset.panel === tabName;
+    p.classList.toggle('active', active);
+    p.classList.toggle('hidden', !active);
+  });
+  helpModal.classList.remove('hidden');
+  settingsModal.classList.add('hidden');
+  alchemyModal?.classList.add('hidden');
+  if (tabName === 'recipes') {
+    showMaterialPreview('reagent_sulfur');
+  } else {
+    unmountPreviewIfIdle();
+  }
+  syncUiBlocked();
+}
+
+function toggleHelp() {
+  audio.playUiClick?.();
+  if (!helpModal.classList.contains('hidden')) {
+    helpModal.classList.add('hidden');
+    unmountPreviewIfIdle();
+  } else {
+    openHelpTab('controls');
+  }
+  syncUiBlocked();
+}
+
+function openSettings() {
+  audio.playUiClick?.();
+  renderVoiceRoster();
+  settingsModal.classList.remove('hidden');
+  helpModal.classList.add('hidden');
+  alchemyModal?.classList.add('hidden');
+  unmountPreviewIfIdle();
+  syncUiBlocked();
+}
+
+function closeSettings() {
+  audio.playUiClick?.();
+  settingsModal.classList.add('hidden');
+  syncUiBlocked();
+}
+
+function canAffordRecipeCost(cost) {
+  const r = entities.player?.reagents || {};
+  for (const [k, amt] of Object.entries(cost || {})) {
+    if (k === 'gold') {
+      if ((entities.stats?.coins || 0) < amt) return false;
+    } else if ((r[k] || 0) < amt) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function syncAlchemyInventory() {
+  const r = entities.player?.reagents || { sulfur: 0, moss: 0, iron: 0, aether: 0 };
+  if (alchemySulfur) alchemySulfur.textContent = String(r.sulfur || 0);
+  if (alchemyMoss) alchemyMoss.textContent = String(r.moss || 0);
+  if (alchemyIron) alchemyIron.textContent = String(r.iron || 0);
+  if (alchemyAether) alchemyAether.textContent = String(r.aether || 0);
+  if (alchemyGold) alchemyGold.textContent = String(entities.stats?.coins || 0);
+
+  const st = activeAlchemyStation || entities.nearestInteractStation;
+  const freeAvail = Boolean(st && !st.freeRefreshUsed);
+  const canPayRefresh = freeAvail || (r.sulfur || 0) >= 1 || (r.iron || 0) >= 1;
+  if (refreshCostLabel) {
+    refreshCostLabel.textContent = freeAvail ? 'Free' : ((r.sulfur || 0) >= 1 ? '1 Sulfur' : '1 Iron');
+  }
+  if (btnCraftRefresh) {
+    btnCraftRefresh.setAttribute('aria-disabled', String(!canPayRefresh));
+    btnCraftRefresh.classList.toggle('cant-afford', !canPayRefresh);
+  }
+
+  for (const btn of recipeBtnEls) {
+    const id = btn.dataset.recipe;
+    const rec = recipeMap.get(id);
+    if (!rec) continue;
+    let affordable = canAffordRecipeCost(rec.cost);
+    if (id === 'overcharge' && entities.player?.overcharged) affordable = false;
+    if (id === 'heal_elixir' && entities.player?.carriedHeal && entities.player.hp >= entities.player.maxHp) affordable = false;
+    btn.setAttribute('aria-disabled', String(!affordable));
+    btn.classList.toggle('cant-afford', !affordable);
+  }
+}
+
+function openAlchemyModal(station = null) {
+  if (!alchemyModal || gameOver) return;
+  activeAlchemyStation = station || activeAlchemyStation || entities.nearestInteractStation || null;
+  audio.playUiClick?.();
+  syncAlchemyInventory();
+  alchemyModal.classList.remove('hidden');
+  helpModal.classList.add('hidden');
+  settingsModal.classList.add('hidden');
+  showAlchemyPreview('ember_pack', 'potion_ember');
+  syncUiBlocked();
+}
+
+function closeAlchemyModal() {
+  if (!alchemyModal) return;
+  audio.playUiClick?.();
+  alchemyModal.classList.add('hidden');
+  unmountPreviewIfIdle();
+  syncUiBlocked();
+}
+
+function setPause(flag) {
+  if (!started || gameOver || introActive) return;
+  paused = Boolean(flag);
+  pauseOverlay.classList.toggle('hidden', !paused);
+  if (paused) {
+    helpModal.classList.add('hidden');
+    settingsModal.classList.add('hidden');
+    alchemyModal?.classList.add('hidden');
+    unmountPreviewIfIdle();
+  }
+  syncUiBlocked();
+}
+
+function descendFloor() {
+  if (gameOver) return null;
+  currentFloor++;
+  loadFloor(currentFloor, runBaseSeed);
+  showToast(`DESCENDED TO FLOOR ${currentFloor}! (${currentSeed})`);
+  banter.trigger('floor_start', entities.player, { floor: currentFloor });
+  return { floor: currentFloor, seed: currentSeed, runBaseSeed };
+}
+
+entities.onToast = showToast;
+entities.onHealChange = () => updateHud(true);
+entities.onPotionsChange = () => updateHud(true);
+entities.onReagentsChange = () => {
+  syncAlchemyInventory();
+  updateHud(true);
+};
+entities.onOpenAlchemyStation = (station) => openAlchemyModal(station);
+entities.onInteractPrompt = (info) => {
+  activePrompt = info && info.visible ? info : null;
+  if (!activePrompt) {
+    interactPrompt.classList.add('hidden');
+  }
+};
+
+entities.onPlayerHit = (hp) => {
+  updateHud(true);
+  if (hp <= 0 && !gameOver) {
+    gameOver = true;
+    paused = false;
+    checkAndSaveRecords();
+    hudEl.classList.add('hidden');
+    interactPrompt.classList.add('hidden');
+    rootedBanner?.classList.add('hidden');
+    alchemyModal?.classList.add('hidden');
+    unmountPreviewIfIdle();
+    renderRecords();
+    endTitle.textContent = 'Alchemist Toppled!';
+    endStats.innerHTML = [
+      ['Coins', entities.stats.coins],
+      ['Goblins', entities.stats.goblinsKilled],
+      ['Clean Chests', entities.stats.chestsClean || 0],
+      ['Rooms Blown Up', entities.stats.roomsDestroyed],
+      ['Thief Caught', entities.stats.thiefCaught || 0],
+      ['Gold Recovered', entities.stats.goldRecovered || 0],
+    ].map(([l, v]) => `<div class="end-stat"><div class="val">${v}</div><div class="lbl">${l}</div></div>`).join('');
+    endOverlay.classList.remove('hidden');
+    syncUiBlocked();
+  }
+};
+
+entities.onFloorExit = () => {
+  descendFloor();
+};
+
+controls.onInteract = () => audio.unlock();
+controls.onPotionChange = (id) => {
+  for (const s of potionSlotEls) {
+    s.el.classList.toggle('active', s.id === id);
+  }
+};
+controls.onHealUse = () => {
+  if (entities.useCarriedHeal()) {
+    updateHud(true);
+  }
+};
+controls.onWardUse = () => {
+  if (entities.useWardKit?.()) {
+    updateHud(true);
+  }
+};
+controls.onPauseToggle = () => {
+  if (introActive) {
+    audio.playUiClick?.();
+    finishIntro();
+    return;
+  }
+  if (alchemyModal && !alchemyModal.classList.contains('hidden')) {
+    closeAlchemyModal();
+    return;
+  }
+  if (!helpModal.classList.contains('hidden')) {
+    audio.playUiClick?.();
+    helpModal.classList.add('hidden');
+    unmountPreviewIfIdle();
+    syncUiBlocked();
+    return;
+  }
+  if (!settingsModal.classList.contains('hidden')) {
+    closeSettings();
+    return;
+  }
+  if (started && !gameOver) {
+    audio.playUiClick?.();
+    setPause(!paused);
+  }
+};
+controls.onHelpToggle = () => {
+  if (introActive || !loadingScreen.classList.contains('hidden')) return;
+  toggleHelp();
+};
+
+window.addEventListener('keydown', (e) => {
+  const tag = e.target?.tagName;
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA';
+  if (introActive && (e.code === 'Space' || e.code === 'Enter')) {
+    e.preventDefault();
+    audio.playUiClick?.();
+    finishIntro();
+    return;
+  }
+  if (!typing && e.code === 'KeyM' && started && !gameOver) {
+    minimap.toggle();
+    audio.playUiClick?.();
+  }
+});
+
+for (const s of potionSlotEls) {
+  s.el.addEventListener('click', () => {
+    if (controls.uiBlocked) return;
+    audio.unlock();
+    controls.setPotion(s.id);
+  });
+}
+
+healSlot?.addEventListener('click', () => {
+  if (controls.uiBlocked) return;
+  audio.unlock();
+  if (entities.useCarriedHeal()) updateHud(true);
+});
+
+wardSlot?.addEventListener('click', () => {
+  if (controls.uiBlocked) return;
+  audio.unlock();
+  if (entities.useWardKit?.()) updateHud(true);
+});
+
+// Alchemy Station modal wiring (8 recipes + hover/focus 3D preview via pointerover delegation + free/paid refresh)
+document.getElementById('btn-close-alchemy')?.addEventListener('click', closeAlchemyModal);
+btnCraftRefresh?.addEventListener('click', () => {
+  if (btnCraftRefresh.getAttribute('aria-disabled') === 'true') {
+    audio.playPotionCooldownDenied?.();
+    return;
+  }
+  entities.refreshPotionTimers?.(activeAlchemyStation);
+  syncAlchemyInventory();
+  updateHud(true);
+});
+
+const craftGridEl = alchemyModal?.querySelector('.craft-grid');
+craftGridEl?.addEventListener('pointerover', (e) => {
+  const btn = e.target.closest('button.craft-btn[data-recipe]');
+  if (btn) showAlchemyPreview(btn.dataset.recipe, btn.dataset.previewSlug);
+});
+
+for (const btn of recipeBtnEls) {
+  const rId = btn.dataset.recipe;
+  const slug = btn.dataset.previewSlug;
+  btn.addEventListener('focus', () => showAlchemyPreview(rId, slug));
+  btn.addEventListener('click', () => {
+    showAlchemyPreview(rId, slug);
+    if (btn.getAttribute('aria-disabled') === 'true') {
+      audio.playPotionCooldownDenied?.();
+      return;
+    }
+    entities.craftRecipe?.(rId, activeAlchemyStation);
+    syncAlchemyInventory();
+    updateHud(true);
+  });
+}
+
+// Field Guide 5th tab clickable 3D material cards
+document.querySelectorAll('.mat-card[data-preview-slug]').forEach((card) => {
+  card.addEventListener('click', () => {
+    audio.playUiClick?.();
+    showMaterialPreview(card.dataset.previewSlug);
+  });
+});
+
+// Quit & Exit to Desktop buttons
+document.getElementById('btn-title-exit')?.addEventListener('click', exitToDesktop);
+document.getElementById('btn-pause-quit')?.addEventListener('click', quitToTitle);
+document.getElementById('btn-pause-exit')?.addEventListener('click', exitToDesktop);
+document.getElementById('btn-end-quit')?.addEventListener('click', quitToTitle);
+document.getElementById('btn-end-exit')?.addEventListener('click', exitToDesktop);
+document.getElementById('btn-reopen-workshop')?.addEventListener('click', () => {
+  audio.setMuted(false);
+  btnMute.textContent = '♪';
+  exitOverlay?.classList.add('hidden');
+  quitToTitle();
+});
+
+// Settings voice preview buttons
+document.getElementById('btn-test-alchemist-voice')?.addEventListener('click', () => {
+  audio.unlock();
+  voice.previewVoice?.('alchemist');
+});
+document.getElementById('btn-test-goblin-voice')?.addEventListener('click', () => {
+  audio.unlock();
+  voice.previewVoice?.('goblin');
+});
+document.getElementById('btn-test-brute-voice')?.addEventListener('click', () => {
+  audio.unlock();
+  voice.previewVoice?.('brute');
+});
+
+document.getElementById('btn-help').addEventListener('click', toggleHelp);
+document.getElementById('btn-title-help').addEventListener('click', () => openHelpTab('controls'));
+document.getElementById('btn-pause-help').addEventListener('click', () => openHelpTab('controls'));
+document.getElementById('btn-close-help').addEventListener('click', () => {
+  audio.playUiClick?.();
+  helpModal.classList.add('hidden');
+  unmountPreviewIfIdle();
+  syncUiBlocked();
+});
+
+helpModal.querySelectorAll('.help-tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    audio.playUiClick?.();
+    openHelpTab(tab.dataset.tab);
+  });
+});
+
+document.getElementById('btn-title-settings').addEventListener('click', openSettings);
+document.getElementById('btn-pause-settings').addEventListener('click', openSettings);
+document.getElementById('btn-close-settings').addEventListener('click', closeSettings);
+
+sliderSfxVol?.addEventListener('input', (e) => {
+  const v = Number(e.target.value);
+  valSfxVol.textContent = `${v}%`;
+  audio.setSfxVolume?.(v / 100);
+  savedSettings.sfxVol = v;
+  persistSettings();
+});
+sliderMusicVol?.addEventListener('input', (e) => {
+  const v = Number(e.target.value);
+  if (valMusicVol) valMusicVol.textContent = `${v}%`;
+  music.setVolume(v / 100);
+  savedSettings.musicVol = v;
+  persistSettings();
+});
+sliderVoiceVol?.addEventListener('input', (e) => {
+  const v = Number(e.target.value);
+  valVoiceVol.textContent = `${v}%`;
+  voice.setVolume(v / 100);
+  savedSettings.voiceVol = v;
+  persistSettings();
+});
+chkVoiceEnabled?.addEventListener('change', (e) => {
+  voice.setEnabled(e.target.checked);
+  savedSettings.voiceEnabled = Boolean(e.target.checked);
+  persistSettings();
+});
+chkBanterEnabled?.addEventListener('change', (e) => {
+  banter.setEnabled(e.target.checked);
+  savedSettings.banterEnabled = Boolean(e.target.checked);
+  persistSettings();
+});
+chkSkipIntro?.addEventListener('change', (e) => {
+  savedSettings.skipIntro = Boolean(e.target.checked);
+  persistSettings();
+});
+
+btnMute.addEventListener('click', (e) => {
+  const m = !audio.muted;
+  audio.setMuted(m);
+  if (m) voice.stop();
+  e.currentTarget.textContent = m ? '✕' : '♪';
+});
+
+document.getElementById('btn-pause').addEventListener('click', () => {
+  audio.playUiClick?.();
+  setPause(!paused);
+});
+document.getElementById('btn-resume').addEventListener('click', () => {
+  audio.playUiClick?.();
+  setPause(false);
+});
+document.getElementById('btn-replay-intro').addEventListener('click', () => {
+  audio.playUiClick?.();
+  startIntro();
+});
+document.getElementById('btn-random-seed').addEventListener('click', () => {
+  audio.unlock();
+  audio.playUiClick?.();
+  const s = makeRandomSeed();
+  seedInput.value = s;
+});
+document.getElementById('btn-intro-next').addEventListener('click', () => {
+  audio.playUiClick?.();
+  playIntroBeat(introIndex + 1);
+});
+document.getElementById('btn-intro-skip').addEventListener('click', () => {
+  audio.playUiClick?.();
+  finishIntro();
+});
+
+function resolveRequestedSeed() {
+  const raw = (seedInput?.value || '').trim();
+  return raw || makeRandomSeed();
+}
+
+function startFromTitle() {
+  audio.unlock();
+  audio.playUiClick?.();
+  const reqSeed = resolveRequestedSeed();
+  if (seedInput && !seedInput.value.trim()) seedInput.value = reqSeed;
+  runBaseSeed = reqSeed;
+  currentFloor = 1;
+  maxFrameDtMs = 0;
+  lastBreachFrameMs = 0;
+  entities.resetStats();
+  loadFloor(1, runBaseSeed);
+  if (chkSkipIntro && chkSkipIntro.checked) {
+    enterActiveGameplay();
+  } else {
+    startIntro();
+  }
+}
+
+function startGame() {
+  audio.unlock();
+  if (introActive) {
+    finishIntro();
+    return;
+  }
+  enterActiveGameplay();
+}
+
+function restartRun() {
+  audio.unlock();
+  audio.playUiClick?.();
+  const reqSeed = resolveRequestedSeed();
+  if (seedInput && !seedInput.value.trim()) seedInput.value = reqSeed;
+  runBaseSeed = reqSeed;
+  currentFloor = 1;
+  maxFrameDtMs = 0;
+  lastBreachFrameMs = 0;
+  entities.resetStats();
+  loadFloor(1, runBaseSeed);
+  enterActiveGameplay();
+}
+
+document.getElementById('start-btn').addEventListener('click', startFromTitle);
+document.getElementById('restart-btn').addEventListener('click', restartRun);
+document.getElementById('btn-pause-restart').addEventListener('click', restartRun);
+
+function loadFloor(floorNum, seed = null) {
+  effects.clearAll();
+  banter.clear();
+  activePrompt = null;
+  activeAlchemyStation = null;
+  portalBanterPlayed = false;
+  interactPrompt.classList.add('hidden');
+  const layout = createFloorLayout(floorNum, seed);
+  currentSeed = String(layout.seed ?? seed ?? '');
+  dungeon.build(layout);
+  entities.spawnFloor(layout);
+  minimap.reset(layout);
+  syncAlchemyInventory();
+  checkAndSaveRecords();
+  updateHud(true);
+}
+
+function updateHud(force = false) {
+  if (!entities.player) return;
+
+  const hp = entities.player.hp;
+  const maxHp = entities.player.maxHp;
+  if (force || hp !== hudCache.hp || maxHp !== hudCache.maxHp) {
+    hudCache.hp = hp;
+    hudCache.maxHp = maxHp;
+    hpVialsEl.innerHTML = '';
+    for (let i = 0; i < maxHp; i++) {
+      const pip = document.createElement('span');
+      pip.className = 'hp-pip' + (i >= hp ? ' empty' : '');
+      hpVialsEl.appendChild(pip);
+    }
+  }
+
+  const coins = entities.stats.coins;
+  if (force || coins !== hudCache.coins) {
+    hudCache.coins = coins;
+    hudCoins.textContent = String(coins);
+  }
+
+  if (force || currentFloor !== hudCache.floor) {
+    hudCache.floor = currentFloor;
+    hudFloor.textContent = String(currentFloor);
+  }
+
+  const rooms = entities.stats.roomsDestroyed;
+  if (force || rooms !== hudCache.rooms) {
+    hudCache.rooms = rooms;
+    hudRooms.textContent = String(rooms);
+  }
+
+  if (force || currentSeed !== hudCache.seed) {
+    hudCache.seed = currentSeed;
+    if (hudSeed) hudSeed.textContent = currentSeed || '—';
+    if (pauseSeed) pauseSeed.textContent = currentSeed || '—';
+  }
+  if (coins > (records.bestGold || 0) || rooms > (records.bestRooms || 0)) {
+    checkAndSaveRecords();
+  }
+
+  const r = entities.player.reagents || {};
+  const sulfur = r.sulfur ?? 0;
+  const moss = r.moss ?? 0;
+  const iron = r.iron ?? 0;
+  const aether = r.aether ?? 0;
+  if (force || sulfur !== hudCache.sulfur) {
+    hudCache.sulfur = sulfur;
+    if (hudSulfur) hudSulfur.textContent = String(sulfur);
+  }
+  if (force || moss !== hudCache.moss) {
+    hudCache.moss = moss;
+    if (hudMoss) hudMoss.textContent = String(moss);
+  }
+  if (force || iron !== hudCache.iron) {
+    hudCache.iron = iron;
+    if (hudIron) hudIron.textContent = String(iron);
+  }
+  if (force || aether !== hudCache.aether) {
+    hudCache.aether = aether;
+    if (hudAether) hudAether.textContent = String(aether);
+  }
+
+  const overcharged = Boolean(entities.player.overcharged);
+  if (force || overcharged !== hudCache.overcharged) {
+    hudCache.overcharged = overcharged;
+    if (hudOvercharge) hudOvercharge.classList.toggle('hidden', !overcharged);
+  }
+
+  const carried = Boolean(entities.player.carriedHeal);
+  if (force || carried !== hudCache.carriedHeal) {
+    hudCache.carriedHeal = carried;
+    if (healSlot) healSlot.classList.toggle('ready', carried);
+    if (healCount) healCount.textContent = carried ? '1' : '0';
+  }
+
+  const wards = entities.player.wardKits ?? 0;
+  if (force || wards !== hudCache.wardKits) {
+    hudCache.wardKits = wards;
+    if (wardSlot) wardSlot.classList.toggle('ready', wards > 0);
+    if (wardCount) wardCount.textContent = String(wards);
+  }
+
+  const isRooted = Boolean(entities.player.rootedTimer > 0 && started && !gameOver && !paused && !introActive);
+  if (force || isRooted !== hudCache.rooted) {
+    hudCache.rooted = isRooted;
+    if (rootedBanner) rootedBanner.classList.toggle('hidden', !isRooted);
+  }
+
+  const pState = entities.getPotionsState ? entities.getPotionsState() : null;
+  if (pState) {
+    const sig = potionSlotEls.map((s) => {
+      const ps = pState[s.id];
+      return `${ps ? ps.cooldown.toFixed(1) : 0}:${ps ? ps.charges : 0}`;
+    }).join('|');
+    if (force || sig !== hudCache.potionSig) {
+      hudCache.potionSig = sig;
+      for (const s of potionSlotEls) {
+        const ps = pState[s.id];
+        const cd = ps ? Math.max(0, ps.cooldown) : 0;
+        const maxCd = ps ? Math.max(0.01, ps.maxCooldown) : 1;
+        const charges = ps ? (ps.charges || 0) : 0;
+        if (s.cdOverlay) {
+          s.cdOverlay.style.height = cd > 0 ? `${Math.min(100, (cd / maxCd) * 100).toFixed(1)}%` : '0%';
+        }
+        if (s.cdText) {
+          s.cdText.textContent = cd > 0 ? `${cd.toFixed(1)}s` : '';
+        }
+        if (s.chargeBadge) {
+          if (charges > 0) {
+            s.chargeBadge.textContent = `+${charges}`;
+            s.chargeBadge.style.display = '';
+          } else {
+            s.chargeBadge.textContent = '';
+            s.chargeBadge.style.display = 'none';
+          }
+        }
+        s.el.classList.toggle('on-cooldown', cd > 0 && charges <= 0);
+      }
+    }
+  }
+
+  const yawDeg = Math.round((controls.cameraYaw * 180) / Math.PI);
+  if (compassArrow && (force || yawDeg !== hudCache.yawDeg)) {
+    hudCache.yawDeg = yawDeg;
+    compassArrow.style.transform = `rotate(${yawDeg}deg)`;
+  }
+
+  // Portal needle pointing toward discovered exit portal relative to camera yaw
+  if (portalNeedle) {
+    if (minimap.isPortalDiscovered() && dungeon.exitPos && entities.player) {
+      const dx = dungeon.exitPos.x - entities.player.x;
+      const dz = dungeon.exitPos.z - entities.player.z;
+      const worldAngle = Math.atan2(dx, -dz);
+      const relDeg = ((worldAngle + controls.cameraYaw) * 180) / Math.PI;
+      portalNeedle.style.transform = `rotate(${relDeg.toFixed(1)}deg)`;
+      portalNeedle.classList.remove('hidden');
+    } else {
+      portalNeedle.classList.add('hidden');
+    }
+  }
+
+  // Dash HUD cooldown fill pill
+  if (dashPill && dashFill) {
+    const ds = entities.getDashState?.() || null;
+    if (ds) {
+      const maxCd = Math.max(0.01, Number(ds.maxCooldown ?? ds.maxCd ?? 1.0));
+      const cd = Math.max(0, Number(ds.cooldown ?? ds.cd ?? 0));
+      const ready = ds.ready !== undefined ? Boolean(ds.ready) : cd <= 0.01;
+      const frac = Number.isFinite(ds.fraction) ? Math.max(0, Math.min(1, ds.fraction)) : Math.max(0, Math.min(1, 1 - cd / maxCd));
+      dashFill.style.width = `${Math.round(frac * 100)}%`;
+      dashPill.classList.toggle('ready', ready);
+    } else {
+      dashFill.style.width = '100%';
+      dashPill.classList.add('ready');
+    }
+  }
+}
+
+const _promptVec = new THREE.Vector3();
+function updateInteractPrompt() {
+  if (!activePrompt || !started || gameOver || paused || introActive || controls.uiBlocked || document.body.classList.contains('clean-capture')) {
+    interactPrompt.classList.add('hidden');
+    return;
+  }
+  const wp = activePrompt.worldPos;
+  if (!wp) {
+    interactPrompt.classList.add('hidden');
+    return;
+  }
+  _promptVec.set(wp.x, (wp.y ?? 0) + 1.35, wp.z).project(camera);
+  if (_promptVec.z > 1) {
+    interactPrompt.classList.add('hidden');
+    return;
+  }
+  const sx = (_promptVec.x * 0.5 + 0.5) * window.innerWidth;
+  const sy = (-_promptVec.y * 0.5 + 0.5) * window.innerHeight;
+  interactPrompt.style.left = `${Math.round(sx)}px`;
+  interactPrompt.style.top = `${Math.round(sy)}px`;
+  const span = interactPrompt.querySelector('span');
+  if (span && activePrompt.text) span.textContent = activePrompt.text;
+  interactPrompt.classList.remove('hidden');
+}
+
+const debugCtrl = attachDebugApi({
+  scene,
+  camera,
+  renderer,
+  assets,
+  dungeon,
+  entities,
+  effects,
+  controls,
+  lighting,
+  banter,
+  voice,
+  music,
+  minimap,
+  startGame,
+  descendFloor,
+  openAlchemyModal,
+  exitToDesktop,
+  quitToTitle,
+  skipIntro: () => { if (introActive) finishIntro(); },
+  setPause,
+  openHelpTab,
+  setFloor: (n) => {
+    const fl = Math.max(1, parseInt(n, 10) || 1);
+    currentFloor = fl;
+    loadFloor(currentFloor, runBaseSeed);
+    return { floor: currentFloor, seed: currentSeed, floorTheme: dungeon.layout?.floorTheme || null };
+  },
+  loadSeed: (seed) => {
+    runBaseSeed = String(seed);
+    currentFloor = 1;
+    if (seedInput) seedInput.value = runBaseSeed;
+    entities.resetStats();
+    loadFloor(1, runBaseSeed);
+    return currentSeed;
+  },
+  setCleanModeExtra: (flag) => {
+    if (flag) {
+      interactPrompt.classList.add('hidden');
+      rootedBanner?.classList.add('hidden');
+      exitOverlay?.classList.add('hidden');
+    }
+    syncUiBlocked();
+  },
+  getStarted: () => started,
+  getIntroActive: () => introActive,
+  getPaused: () => paused,
+  getModalPaused: () => isModalPaused(),
+  getExitActive: () => Boolean(exitOverlay && !exitOverlay.classList.contains('hidden')),
+  getRunBaseSeed: () => runBaseSeed,
+  getSeed: () => currentSeed,
+  getPerfMetrics: () => ({ maxFrameMs: maxFrameDtMs, lastBreachFrameMs }),
+  recordBreachFrameMs: (ms) => { lastBreachFrameMs = ms; },
+  errorCount: () => errCount,
+});
+
+function onResize() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
+  bloomPass.setSize(w, h);
+}
+window.addEventListener('resize', onResize);
+
+let lastTime = performance.now();
+let elapsed = 0;
+const camTarget = new THREE.Vector3();
+const _introTarget = new THREE.Vector3();
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const frameStart = performance.now();
+  const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  const modalPaused = isModalPaused();
+  const simPaused = paused || modalPaused;
+  const dt = simPaused ? 0 : (effects.hitstopTimer > 0 ? rawDt * 0.15 : rawDt);
+  elapsed += simPaused ? 0 : rawDt;
+
+  if (damageFlashTimer > 0) {
+    damageFlashTimer -= rawDt;
+    if (damageFlashTimer <= 0 && damageVignette) {
+      damageVignette.classList.remove('hit-crimson', 'hit-ff');
+    }
+  }
+
+  if (toastTimer > 0 && !simPaused) {
+    toastTimer -= rawDt;
+    if (toastTimer <= 0) bannerToast.classList.add('hidden');
+  }
+
+  controls.update(rawDt);
+
+  // Camera follow (debug preset > intro orbital pan > gameplay follow)
+  const override = debugCtrl.getOverrideCam();
+  const focusPos = entities.player ? new THREE.Vector3(entities.player.x, 0, entities.player.z) : new THREE.Vector3();
+  let activeCamTarget = camTarget;
+
+  if (override) {
+    camera.position.copy(override.pos);
+    camera.lookAt(override.target);
+    activeCamTarget = override.target;
+  } else if (introActive) {
+    introOrbitAngle += rawDt * 0.18;
+    const radius = 19.5;
+    const cx = Math.sin(introOrbitAngle) * radius * 0.72;
+    const cz = Math.cos(introOrbitAngle) * radius * 0.56 + 3.5;
+    _introTarget.set(Math.sin(introOrbitAngle * 0.6) * 3.5, 0.7, 0);
+    camera.position.set(cx, 11.2, cz);
+    camera.lookAt(_introTarget);
+    activeCamTarget = _introTarget;
+  } else {
+    const shake = effects.getShakeOffset();
+    const dist = controls.zoomDist;
+    const hDist = Math.cos(controls.cameraPitch) * dist;
+    const vDist = Math.sin(controls.cameraPitch) * dist;
+    camTarget.lerp(focusPos, 1 - Math.exp(-9 * rawDt));
+    camera.position.set(
+      camTarget.x + Math.sin(controls.cameraYaw) * hDist + shake.x,
+      camTarget.y + vDist + shake.y,
+      camTarget.z + Math.cos(controls.cameraYaw) * hDist,
+    );
+    camera.lookAt(camTarget.x, 0.55, camTarget.z);
+    activeCamTarget = camTarget;
+  }
+
+  if (!simPaused) {
+    dungeon.update(dt, elapsed, camera.position, activeCamTarget);
+    if (started && !gameOver) {
+      entities.update(dt, elapsed, controls, camera);
+    }
+    effects.update(dt, camera);
+  }
+  lighting.update(activeCamTarget, elapsed, dungeon.torches, effects.flashPower, dungeon.crackedWalls);
+
+  // Portal proximity music + active-trap tension cue + once-per-floor banter
+  const distToPortal = entities.player && dungeon.exitPos
+    ? Math.hypot(entities.player.x - dungeon.exitPos.x, entities.player.z - dungeon.exitPos.z)
+    : 999;
+  const nearestTrap = (entities.player && entities.traps?.getNearestActiveTrap)
+    ? entities.traps.getNearestActiveTrap(entities.player.x, entities.player.z)
+    : null;
+  music.setPaused(simPaused || introActive || gameOver || !started);
+  music.update(rawDt, distToPortal, nearestTrap);
+  if (!portalBanterPlayed && started && !gameOver && !simPaused && !introActive && distToPortal < 12.5) {
+    portalBanterPlayed = true;
+    banter.trigger('portal_near', entities.player);
+  }
+
+  minimap.update(simPaused ? 0 : rawDt, dungeon.layout, entities, dungeon, controls);
+  recipePreview?.update(rawDt);
+  banter.update(simPaused ? 0 : dt, camera);
+  updateInteractPrompt();
+  if (started && !gameOver) updateHud(false);
+
+  if (debugCtrl.isWireframeMode()) {
+    renderer.shadowMap.autoUpdate = false;
+    renderer.render(scene, camera);
+  } else {
+    renderer.shadowMap.autoUpdate = true;
+    composer.render();
+  }
+
+  updateDebugJson(now);
+
+  const frameMs = performance.now() - frameStart;
+  frameCount++;
+  if (frameCount > 4 && started && !paused && frameMs > maxFrameDtMs) {
+    maxFrameDtMs = frameMs;
+  }
+}
+
+(async function boot() {
+  try {
+    await assets.loadAll((frac, label) => {
+      loadingBar.style.width = `${Math.round(frac * 100)}%`;
+      loadingStatus.textContent = `Loading ${label}...`;
+    }, renderer.capabilities.getMaxAnisotropy());
+    const paramSeed = (urlParams.get('seed') || '').trim();
+    const initialSeed = paramSeed || makeRandomSeed();
+    const paramFloor = Math.max(1, parseInt(urlParams.get('floor') || '1', 10) || 1);
+    runBaseSeed = initialSeed;
+    currentFloor = paramFloor;
+    if (seedInput) seedInput.value = initialSeed;
+    loadFloor(currentFloor, runBaseSeed);
+    loadingScreen.classList.add('hidden');
+
+    const wantAutostart = urlParams.get('autostart') === '1';
+    const wantSkipIntro = urlParams.get('skipintro') === '1';
+    const wantClean = urlParams.get('clean') === '1';
+    const paramCam = (urlParams.get('cam') || '').trim();
+    const wantBreach = urlParams.get('breach') === '1';
+    const wantBlastRoom = urlParams.get('blastroom') === '1';
+    const wantOpenChest = urlParams.get('openchest') === '1';
+    const wantNextFloor = urlParams.get('nextfloor') === '1';
+    const wantTestGas = urlParams.get('testgas') === '1';
+    const wantAlchemy = urlParams.get('alchemy') === '1';
+    const wantRecipes = urlParams.get('recipes') === '1';
+    const wantPause = urlParams.get('pause') === '1';
+    const wantExit = urlParams.get('exit') === '1';
+    const wantDebug = urlParams.get('debug') === '1';
+
+    if (wantDebug) ensureDebugJsonEl();
+    if (wantClean) window.__GAME_DEBUG__?.setCleanMode(true);
+
+    if (wantAutostart) {
+      if (wantSkipIntro) {
+        if (chkSkipIntro) chkSkipIntro.checked = true;
+        enterActiveGameplay();
+      } else {
+        startIntro();
+      }
+    } else if (!wantClean) {
+      titleOverlay.classList.remove('hidden');
+    }
+
+    if (wantNextFloor) {
+      descendFloor();
+    }
+    if (wantBreach) {
+      lastBreachResult = window.__GAME_DEBUG__?.breachFirstSecretWall() || null;
+    }
+    if (wantBlastRoom) {
+      window.__GAME_DEBUG__?.triggerRoomCollapse();
+    }
+    if (wantOpenChest) {
+      window.__GAME_DEBUG__?.openNearestChest();
+    }
+    if (wantTestGas) {
+      window.__GAME_DEBUG__?.throwGasTest();
+    }
+    if (wantAlchemy) {
+      openAlchemyModal();
+    }
+    if (wantRecipes) {
+      openHelpTab('recipes');
+    }
+    if (wantPause) {
+      if (!started) enterActiveGameplay();
+      setPause(true);
+    }
+    if (wantExit) {
+      exitToDesktop();
+    }
+    if (paramCam) {
+      window.__GAME_DEBUG__?.setCameraPreset(paramCam);
+    }
+    if (wantDebug) {
+      lastDebugUpdate = 0;
+      updateDebugJson(performance.now());
+    }
+
+    syncUiBlocked();
+    requestAnimationFrame(animate);
+  } catch (err) {
+    console.error(err);
+    errCount++;
+    loadingStatus.textContent = `Failed to load assets: ${err.message}`;
+  }
+})();

@@ -1,0 +1,25 @@
+# Dependencies & build output
+node_modules/
+dist/
+
+# Intermediate trailer renders (final public/trailer.mp4 stays tracked)
+trailer/
+
+# Blender binary source files & backups (Python generator scripts stay tracked)
+blender/assets/*.blend
+*.blend1
+
+# Python cache
+**/__pycache__/
+*.py[cod]
+
+# Environment & secrets
+.env
+.env.*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
