@@ -119,6 +119,28 @@ export class SpecialRoomManager {
     this._dieRollTimer = 0;
     this._dieBaseY = 0;
 
+    // Shattered Orrery state
+    this.orrery = null;
+    this.starTile = null;
+    this.scrollPedestal = null;
+    this.resCrystals = [];
+    this.crystalsBroken = 0;
+    this.orreryHarmonized = false;
+    this._orreryTimer = 3.0;
+    this._orreryTelegraph = 0;
+    this._orreryRingMat = new THREE.MeshBasicMaterial({
+      color: 0xb04aff,
+      transparent: true,
+      opacity: 0.80,
+      depthWrite: false,
+    });
+    this._safeRingMat = new THREE.MeshBasicMaterial({
+      color: 0x62f5ff,
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+    });
+
     this._tmpVec = new THREE.Vector3();
   }
 
@@ -142,6 +164,109 @@ export class SpecialRoomManager {
       this._spawnClockworkChamber(this.room, toWorld);
     } else if (this.room.type === 'goblin_casino') {
       this._spawnGoblinCasino(this.room, toWorld);
+    } else if (this.room.type === 'shattered_orrery') {
+      this._spawnShatteredOrrery(this.room, toWorld);
+    }
+  }
+
+  _spawnShatteredOrrery(room, toWorld) {
+    const rawProps = Array.isArray(room.props) ? room.props : [];
+    let orreryDef = rawProps.find((p) => (p.type || p.slug) === 'clay_orrery');
+    let starDef = rawProps.find((p) => (p.type || p.slug) === 'star_mosaic_tile');
+    const pedDef = rawProps.find((p) => (p.type || p.slug) === 'scroll_pedestal');
+    const crystalDefs = rawProps.filter((p) => (p.type || p.slug) === 'reagent_aether');
+
+    if (!orreryDef) {
+      orreryDef = { type: 'clay_orrery', tx: room.centerTx, tz: room.centerTz, rotY: 0 };
+    }
+    if (!starDef) {
+      starDef = { type: 'star_mosaic_tile', tx: orreryDef.tx, tz: orreryDef.tz, rotY: 0 };
+    }
+
+    // 1. Flat walkable Star Mosaic Tile (NO collider!)
+    const sp = toWorld(starDef.tx, starDef.tz);
+    const sMesh = this.assets.clone('star_mosaic_tile');
+    sMesh.position.set(sp.x, 0, sp.z);
+    sMesh.rotation.y = starDef.rotY || 0;
+    this.group.add(sMesh);
+    this.starTile = { mesh: sMesh, x: sp.x, z: sp.z };
+    this.props.push(this.starTile);
+
+    // 2. Centerpiece Clay Orrery
+    const op = toWorld(orreryDef.tx, orreryDef.tz);
+    const oMesh = this.assets.clone('clay_orrery');
+    oMesh.position.set(op.x, 0, op.z);
+    oMesh.rotation.y = orreryDef.rotY || 0;
+    oMesh.add(this.effects.createContactShadow(0.86, 0.92));
+    const oGlow = this.effects.createGlowPool(0xb04aff, 1.35, 0.36);
+    oGlow.position.set(0, 0.09, 0);
+    oMesh.add(oGlow);
+    const warnRing = new THREE.Mesh(this._clockRingGeo, this._orreryRingMat);
+    warnRing.position.set(0, 0.14, 0);
+    warnRing.visible = false;
+    oMesh.add(warnRing);
+    this.group.add(oMesh);
+
+    this.orrery = {
+      mesh: oMesh,
+      ringsNode: findNode(oMesh, 'OrreryRings'),
+      glow: oGlow,
+      warnRing,
+      x: op.x,
+      z: op.z,
+    };
+    this.props.push(this.orrery);
+    this.colliders.push({ x: op.x, z: op.z, hx: 0.56, hz: 0.56 });
+
+    // 3. Scroll Pedestal (safe zone 1.65m against root pulse)
+    if (pedDef) {
+      const pp = toWorld(pedDef.tx, pedDef.tz);
+      const pMesh = this.assets.clone('scroll_pedestal');
+      pMesh.position.set(pp.x, 0, pp.z);
+      pMesh.rotation.y = pedDef.rotY || 0;
+      pMesh.add(this.effects.createContactShadow(0.46, 0.90));
+      const safeRing = new THREE.Mesh(this._clockRingGeo, this._safeRingMat);
+      safeRing.position.set(0, 0.05, 0);
+      safeRing.scale.setScalar(1.60);
+      pMesh.add(safeRing);
+      this.group.add(pMesh);
+      this.scrollPedestal = { mesh: pMesh, safeRing, x: pp.x, z: pp.z };
+      this.props.push(this.scrollPedestal);
+      this.colliders.push({ x: pp.x, z: pp.z, hx: 0.30, hz: 0.30 });
+    }
+
+    // 4. Exactly 3 shatterable Resonance Crystals
+    const chosenCoords = [];
+    for (const cd of crystalDefs) {
+      if (chosenCoords.length < 3) chosenCoords.push(toWorld(cd.tx, cd.tz));
+    }
+    const fallbackOffsets = [
+      [2.2, 2.0],
+      [-2.2, 2.0],
+      [2.2, -2.0],
+    ];
+    let fi = 0;
+    while (chosenCoords.length < 3 && fi < fallbackOffsets.length) {
+      const [ox, oz] = fallbackOffsets[fi++];
+      const res = this.dungeon.resolveCircleCollision(op.x + ox, op.z + oz, 0.32);
+      chosenCoords.push({ x: res.x, z: res.z });
+    }
+
+    for (let i = 0; i < chosenCoords.length; i++) {
+      const cp = chosenCoords[i];
+      const cMesh = this.assets.clone('reagent_aether');
+      cMesh.scale.setScalar(1.5);
+      cMesh.position.set(cp.x, 0.14, cp.z);
+      cMesh.add(this.effects.createContactShadow(0.38, 0.85));
+      const cGlow = this.effects.createGlowPool(0xd64eff, 0.65, 0.38);
+      cGlow.position.set(0, 0.02, 0);
+      cMesh.add(cGlow);
+      this.group.add(cMesh);
+      const collider = { x: cp.x, z: cp.z, hx: 0.26, hz: 0.26, active: true };
+      const rec = { mesh: cMesh, glow: cGlow, x: cp.x, z: cp.z, broken: false, collider, phase: i * 1.9 };
+      this.resCrystals.push(rec);
+      this.props.push(rec);
+      this.colliders.push(collider);
     }
   }
 
@@ -729,6 +854,75 @@ export class SpecialRoomManager {
     if (this.goldPile?.glow) {
       this.goldPile.glow.material.opacity = 0.26 + Math.sin(stepT * 3.6) * 0.08;
     }
+
+    if (this.orrery) {
+      if (this.orrery.ringsNode) {
+        this.orrery.ringsNode.rotation.y = stepT * (this.orreryHarmonized ? 0.55 : 1.15);
+        this.orrery.ringsNode.rotation.z = Math.sin(stepT * 0.8) * 0.16;
+      }
+      if (!this.orreryHarmonized) {
+        if (this._orreryTelegraph > 0) {
+          this._orreryTelegraph -= dt;
+          const frac = Math.min(1, 1 - this._orreryTelegraph / 0.7);
+          if (this.orrery.warnRing) {
+            this.orrery.warnRing.visible = true;
+            this.orrery.warnRing.scale.setScalar(1.0 + frac * 2.25);
+          }
+          if (this.orrery.glow) this.orrery.glow.material.opacity = 0.50 + Math.sin(time * 24) * 0.18;
+          if (this._orreryTelegraph <= 0) {
+            if (this.orrery.warnRing) this.orrery.warnRing.visible = false;
+            this._fireOrreryWave();
+            this._orreryTimer = 4.5;
+          }
+        } else {
+          this._orreryTimer -= dt;
+          if (this.orrery.glow) this.orrery.glow.material.opacity = 0.30 + Math.sin(stepT * 4.0) * 0.09;
+          if (this._orreryTimer <= 0) {
+            this._orreryTelegraph = 0.7;
+            this.audio?.playTrapClick?.();
+          }
+        }
+      } else {
+        if (this.orrery.warnRing) this.orrery.warnRing.visible = false;
+        if (this.orrery.glow) this.orrery.glow.material.opacity = 0.18 + Math.sin(stepT * 2.2) * 0.05;
+      }
+    }
+    for (const c of this.resCrystals) {
+      if (c.broken) continue;
+      c.mesh.position.y = 0.14 + Math.sin(stepT * 3.8 + c.phase) * 0.08;
+      c.mesh.rotation.y = stepT * 1.8 + c.phase;
+      if (c.glow) c.glow.material.opacity = 0.32 + Math.sin(stepT * 4.8 + c.phase) * 0.12;
+    }
+  }
+
+  _inScrollSafeZone(x, z) {
+    if (!this.scrollPedestal) return false;
+    return Math.hypot(x - this.scrollPedestal.x, z - this.scrollPedestal.z) <= 1.65;
+  }
+
+  _fireOrreryWave() {
+    if (!this.orrery) return;
+    const ox = this.orrery.x;
+    const oz = this.orrery.z;
+    const r = 3.2;
+    this.audio?.playPentagramTrap?.();
+    this._tmpVec.set(ox, 0.35, oz);
+    this.effects.spawnPentagramFlare(this._tmpVec, 6);
+
+    const player = this.entities.player;
+    if (player && Math.hypot(player.x - ox, player.z - oz) <= r && !this._inScrollSafeZone(player.x, player.z)) {
+      this.entities._rootEntity?.(player, 1.5);
+      this.entities.banter?.trigger('special_orrery_pulse', player);
+    }
+    for (const g of (this.entities.goblins || [])) {
+      if (g.dead) continue;
+      if (Math.hypot(g.x - ox, g.z - oz) <= r && !this._inScrollSafeZone(g.x, g.z)) {
+        this.entities._rootEntity?.(g, 1.5);
+      }
+    }
+    if (this.entities.thief && !this.entities.thief.dead && Math.hypot(this.entities.thief.x - ox, this.entities.thief.z - oz) <= r && !this._inScrollSafeZone(this.entities.thief.x, this.entities.thief.z)) {
+      this.entities._rootEntity?.(this.entities.thief, 1.5);
+    }
   }
 
   _resolveCasinoRoll() {
@@ -935,6 +1129,17 @@ export class SpecialRoomManager {
         };
       }
     }
+    if (this.room.type === 'shattered_orrery' && this.scrollPedestal) {
+      if (Math.hypot(px - this.scrollPedestal.x, pz - this.scrollPedestal.z) < 2.0) {
+        return {
+          kind: 'special',
+          roomType: 'shattered_orrery',
+          text: this.orreryHarmonized ? '[F] Orrery Harmonized!' : '[F] Read Orrery Scroll',
+          worldPos: { x: this.scrollPedestal.x, y: 1.75, z: this.scrollPedestal.z },
+          ref: this.scrollPedestal,
+        };
+      }
+    }
     return null;
   }
 
@@ -1069,6 +1274,15 @@ export class SpecialRoomManager {
       this.audio?.playCoin?.();
       return true;
     }
+    if (this.room.type === 'shattered_orrery' && this.scrollPedestal) {
+      const msg = this.orreryHarmonized
+        ? 'Orrery harmonized!'
+        : `Shatter 3 resonance crystals! (${this.crystalsBroken}/3)`;
+      this.entities.onToast?.(msg);
+      this._tmpVec.set(this.scrollPedestal.x, 1.85, this.scrollPedestal.z);
+      this.effects.spawnPopup(msg, this._tmpVec, '#d6a6ff');
+      return true;
+    }
     return false;
   }
 
@@ -1174,6 +1388,41 @@ export class SpecialRoomManager {
           this._tmpVec.set(s.x, 0.4, s.z);
           this.effects.spawnDebris('chest_plank', this._tmpVec, 3, 5.2);
           this.entities._spawnSingleLoot(s.x, s.z, 'coin', 5 + (this.stoolsBroken % 2) * 5, 1.9);
+        }
+      }
+    }
+    if (this.room?.type === 'shattered_orrery' && !this.orreryHarmonized) {
+      for (const c of this.resCrystals) {
+        if (c.broken) continue;
+        if (Math.hypot(c.x - x, c.z - z) <= radius + 0.65) {
+          c.broken = true;
+          c.collider.active = false;
+          this.crystalsBroken++;
+          this.group.remove(c.mesh);
+          this.audio?.playUrnBreak?.();
+          this._tmpVec.set(c.x, 0.45, c.z);
+          this.effects.spawnPentagramFlare(this._tmpVec, 5);
+          if (this.crystalsBroken >= 3) {
+            this.orreryHarmonized = true;
+            this._orreryTelegraph = 0;
+            if (this.orrery?.warnRing) this.orrery.warnRing.visible = false;
+            const player = this.entities.player;
+            if (player) {
+              player.overcharged = true;
+              player.reagents.aether = (player.reagents.aether || 0) + 2;
+              this.entities._reagents = { ...player.reagents };
+              this.entities.onReagentsChange?.(player.reagents, player.wardKits);
+              this.entities.onPotionsChange?.(this.entities.getPotionsState());
+            }
+            const ox = this.orrery ? this.orrery.x : this.centerWorld.x;
+            const oz = this.orrery ? this.orrery.z : this.centerWorld.z;
+            this.audio?.playCraft?.();
+            this._tmpVec.set(ox, 1.2, oz);
+            this.effects.spawnHealSparkles(this._tmpVec, 12);
+            this._tmpVec.set(ox, 2.35, oz);
+            this.effects.spawnPopup('ORRERY HARMONIZED!', this._tmpVec, '#d6a6ff');
+            this.entities.banter?.trigger('special_orrery_harmonize', player);
+          }
         }
       }
     }
@@ -1330,7 +1579,7 @@ export class SpecialRoomManager {
 
   getDebugState() {
     if (!this.room) return null;
-    const anchor = this.kiln || this.well || this.weaponRack || this.planters[0] || this.gearPlate || this.diceTable || this.centerWorld;
+    const anchor = this.kiln || this.well || this.weaponRack || this.planters[0] || this.gearPlate || this.diceTable || this.orrery || this.centerWorld;
     return {
       type: this.room.type,
       name: this.room.name,
@@ -1358,6 +1607,9 @@ export class SpecialRoomManager {
       maxCasinoRolls: this.maxCasinoRolls,
       lastDieRoll: this.lastDieRoll,
       stoolsBroken: this.stoolsBroken,
+      crystalsTotal: this.resCrystals.length,
+      crystalsBroken: this.crystalsBroken,
+      orreryHarmonized: this.orreryHarmonized,
       propsCount: this.props.length,
     };
   }
@@ -1405,5 +1657,13 @@ export class SpecialRoomManager {
     this.lastDieRoll = null;
     this.stoolsBroken = 0;
     this._dieRollTimer = 0;
+    this.orrery = null;
+    this.starTile = null;
+    this.scrollPedestal = null;
+    this.resCrystals = [];
+    this.crystalsBroken = 0;
+    this.orreryHarmonized = false;
+    this._orreryTimer = 3.0;
+    this._orreryTelegraph = 0;
   }
 }

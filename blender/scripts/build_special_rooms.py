@@ -47,6 +47,9 @@ def make_mats():
         "cloche_glass": make_clay_material("mat_goggle_lens", (0.52, 0.82, 0.80), roughness=0.08, coat=1.0),
         "gold": make_clay_material("mat_gold", (0.94, 0.72, 0.16), roughness=0.28, metallic=0.82),
         "ruby": make_clay_material("mat_gem_ruby", (0.88, 0.14, 0.26), roughness=0.18, coat=0.75, emission_color=(0.86, 0.14, 0.26), emission_strength=0.85),
+        "pentagram_stone": make_clay_material("mat_pentagram_stone", (0.14, 0.13, 0.17), roughness=0.84),
+        "crack_violet": make_clay_material("mat_crack_violet", (0.76, 0.24, 1.0), roughness=0.26, emission_color=(0.74, 0.22, 1.0), emission_strength=2.3),
+        "paper": make_clay_material("mat_scroll_paper", (0.78, 0.68, 0.48), roughness=0.92),
     }
 
 
@@ -684,6 +687,90 @@ def build_velvet_stool():
     export_asset("velvet_stool", all_objs)
 
 
+def build_clay_orrery():
+    """Stepped arcane stone/brass orrery (~1.26 x 1.26 x 2.15m, <= 2600 tris) with 'OrreryRings' pivot."""
+    clear_scene()
+    m = make_mats()
+    root = make_empty("Root")
+    parts = [
+        # Stepped arcane dark stone & brass pedestal base
+        sculpt_clay(add_prim("BaseLow", 'cylinder', loc=(0, 0, 0.10), r1=0.62, r2=0.58, depth=0.20, segments=12, mat=m["pentagram_stone"], parent=root), bevel_width=0.024, bevel_segments=1, subsurf=0, lump_amp=0.008, seed=1700),
+        sculpt_clay(add_prim("BaseMid", 'cylinder', loc=(0, 0, 0.28), r1=0.46, r2=0.38, depth=0.18, segments=12, mat=m["stone_alt"], parent=root), bevel_width=0.020, bevel_segments=1, subsurf=0, lump_amp=0.007, seed=1701),
+        sculpt_clay(add_prim("BaseRing", 'torus', loc=(0, 0, 0.20), major=0.54, minor=0.032, major_seg=16, min_seg=6, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.003, seed=1702),
+        sculpt_clay(add_prim("Column", 'cylinder', loc=(0, 0, 0.60), r1=0.14, r2=0.10, depth=0.52, segments=10, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.004, seed=1703),
+        sculpt_clay(add_prim("Fork", 'torus', loc=(0, 0, 1.38), rot=(math.pi * 0.5, 0, 0), major=0.60, minor=0.034, major_seg=18, min_seg=6, mat=m["iron"], parent=root), subsurf=0, lump_amp=0.004, seed=1704),
+        # Central glowing violet Aether core sphere
+        sculpt_clay(add_prim("AetherSun", 'icosphere', loc=(0, 0, 1.38), sub=2, radius=0.17, mat=m["crack_violet"], parent=root), subsurf=0, lump_amp=0.008, seed=1705),
+    ]
+    join_objects(parts, "ClayOrreryBaseMesh")
+
+    # Rotating OrreryRings Empty pivot centered at the glowing core (0, 0, 1.38)
+    rings_pivot = make_empty("OrreryRings", (0, 0, 1.38), parent=root)
+    rp = [
+        sculpt_clay(add_prim("GimbalOut", 'torus', loc=(0, 0, 0), rot=(0.28, 0.16, 0), major=0.50, minor=0.026, major_seg=20, min_seg=5, mat=m["brass"], parent=rings_pivot), subsurf=0, lump_amp=0.003, seed=1710),
+        sculpt_clay(add_prim("GimbalMid", 'torus', loc=(0, 0, 0), rot=(-0.48, 0.35, 0.4), major=0.38, minor=0.022, major_seg=18, min_seg=5, mat=m["gold"], parent=rings_pivot), subsurf=0, lump_amp=0.002, seed=1711),
+        sculpt_clay(add_prim("GimbalIn", 'torus', loc=(0, 0, 0), rot=(0.95, -0.40, 0.2), major=0.27, minor=0.018, major_seg=16, min_seg=5, mat=m["brass"], parent=rings_pivot), subsurf=0, lump_amp=0.002, seed=1712),
+        # Painted clay planets orbiting cleanly on the concentric brass rings
+        sculpt_clay(add_prim("PlanetTerra", 'sphere', loc=(0.48, 0.0, 0.08), radius=0.088, u_seg=10, v_seg=7, mat=m["terracotta"], parent=rings_pivot), subsurf=0, lump_amp=0.005, seed=1714),
+        sculpt_clay(add_prim("PlanetTeal", 'sphere', loc=(-0.34, 0.12, -0.14), radius=0.076, u_seg=10, v_seg=7, mat=m["portal_teal"], parent=rings_pivot), subsurf=0, lump_amp=0.004, seed=1715),
+        sculpt_clay(add_prim("PlanetTealRing", 'torus', loc=(-0.34, 0.12, -0.14), rot=(0.4, -0.3, 0), major=0.115, minor=0.012, major_seg=12, min_seg=4, mat=m["brass"], parent=rings_pivot), subsurf=0, lump_amp=0.001, seed=1716),
+        sculpt_clay(add_prim("PlanetOchre", 'sphere', loc=(0.06, -0.26, 0.12), radius=0.064, u_seg=9, v_seg=6, mat=m["ochre"], parent=rings_pivot), subsurf=0, lump_amp=0.004, seed=1717),
+    ]
+    join_objects(rp, "OrreryRingsMesh")
+
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("clay_orrery", all_objs)
+
+
+def build_star_mosaic_tile():
+    """Low dark-indigo constellation mosaic slab (~1.88 x 1.88 x 0.08m, min_z==0, <= 900 tris)."""
+    clear_scene()
+    m = make_mats()
+    root = make_empty("Root")
+    parts = [
+        sculpt_clay(add_prim("Slab", 'cylinder', loc=(0, 0, 0.032), r1=0.94, r2=0.92, depth=0.064, segments=16, mat=m["pentagram_stone"], parent=root), subsurf=0, lump_amp=0.004, seed=1730),
+        sculpt_clay(add_prim("OuterGoldRing", 'torus', loc=(0, 0, 0.062), major=0.84, minor=0.022, major_seg=20, min_seg=5, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.002, seed=1731),
+        sculpt_clay(add_prim("InnerVioletRing", 'torus', loc=(0, 0, 0.064), major=0.52, minor=0.018, major_seg=18, min_seg=5, mat=m["crack_violet"], parent=root), subsurf=0, lump_amp=0.002, seed=1732),
+        sculpt_clay(add_prim("CenterStar", 'cylinder', loc=(0, 0, 0.066), r1=0.18, r2=0.16, depth=0.020, segments=8, mat=m["gold"], parent=root), subsurf=0, lump_amp=0.002, seed=1733),
+    ]
+    # 8 radial brass compass lines + 4 glowing star pips
+    for i in range(8):
+        ang = i * (math.pi / 4.0)
+        parts.append(sculpt_clay(add_prim(f"Ray_{i}", 'box', loc=(math.cos(ang) * 0.56, math.sin(ang) * 0.56, 0.065), rot=(0, 0, ang), size=(0.50, 0.034, 0.018), mat=m["brass"] if i % 2 == 0 else m["crack_violet"], parent=root), subsurf=0, lump_amp=0.001, seed=1740 + i))
+        if i % 2 == 0:
+            parts.append(sculpt_clay(add_prim(f"StarPip_{i}", 'sphere', loc=(math.cos(ang + 0.39) * 0.68, math.sin(ang + 0.39) * 0.68, 0.068), scale=(0.044, 0.044, 0.018), u_seg=6, v_seg=4, mat=m["gold"], parent=root), subsurf=0, lump_amp=0.0, seed=1750 + i))
+    join_objects(parts, "StarMosaicTileMesh")
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("star_mosaic_tile", all_objs)
+
+
+def build_scroll_pedestal():
+    """Sculpted stone & oak lectern (~0.66 x 0.60 x 1.18m, <= 1200 tris) holding open glowing grimoire."""
+    clear_scene()
+    m = make_mats()
+    root = make_empty("Root")
+    parts = [
+        sculpt_clay(add_prim("Foot", 'box', loc=(0, 0, 0.08), size=(0.64, 0.58, 0.16), mat=m["pentagram_stone"], parent=root), bevel_width=0.024, bevel_segments=1, subsurf=0, lump_amp=0.008, seed=1760),
+        sculpt_clay(add_prim("Pillar", 'cylinder', loc=(0, 0, 0.54), r1=0.16, r2=0.13, depth=0.78, segments=10, mat=m["stone_alt"], parent=root), subsurf=0, lump_amp=0.008, seed=1761),
+        sculpt_clay(add_prim("BrassCollar", 'torus', loc=(0, 0, 0.90), major=0.15, minor=0.022, major_seg=12, min_seg=5, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.002, seed=1762),
+        # Angled oak lectern desk top facing forward (-Y)
+        sculpt_clay(add_prim("DeskSlab", 'box', loc=(0, 0, 1.00), rot=(0.45, 0, 0), size=(0.64, 0.48, 0.068), mat=m["wood"], parent=root), bevel_width=0.012, bevel_segments=1, subsurf=0, lump_amp=0.005, seed=1763),
+        sculpt_clay(add_prim("DeskLip", 'box', loc=(0, -0.21, 0.91), rot=(0.45, 0, 0), size=(0.64, 0.045, 0.065), mat=m["brass"], parent=root), bevel_width=0.006, bevel_segments=1, subsurf=0, lump_amp=0.002, seed=1764),
+        # Open leather-bound parchment grimoire with glowing violet rune glyph
+        sculpt_clay(add_prim("BookCover", 'box', loc=(0, 0, 1.04), rot=(0.45, 0, 0), size=(0.48, 0.34, 0.036), mat=m["leather"], parent=root), bevel_width=0.006, bevel_segments=1, subsurf=0, lump_amp=0.003, seed=1765),
+        sculpt_clay(add_prim("PageL", 'box', loc=(-0.115, 0.01, 1.068), rot=(0.45, 0.08, 0), size=(0.21, 0.30, 0.030), mat=m["paper"], parent=root), bevel_width=0.005, bevel_segments=1, subsurf=0, lump_amp=0.003, seed=1766),
+        sculpt_clay(add_prim("PageR", 'box', loc=(0.115, 0.01, 1.068), rot=(0.45, -0.08, 0), size=(0.21, 0.30, 0.030), mat=m["paper"], parent=root), bevel_width=0.005, bevel_segments=1, subsurf=0, lump_amp=0.003, seed=1767),
+        sculpt_clay(add_prim("RuneGlyph", 'torus', loc=(-0.11, -0.01, 1.095), rot=(0.45, 0.08, 0), major=0.064, minor=0.010, major_seg=12, min_seg=4, mat=m["crack_violet"], parent=root), subsurf=0, lump_amp=0.001, seed=1768),
+        sculpt_clay(add_prim("RuneDot", 'sphere', loc=(0.11, -0.01, 1.095), scale=(0.046, 0.046, 0.014), u_seg=7, v_seg=4, mat=m["crack_violet"], parent=root), subsurf=0, lump_amp=0.0, seed=1769),
+    ]
+    join_objects(parts, "ScrollPedestalMesh")
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("scroll_pedestal", all_objs)
+
+
 ROOMS = {
     "master_kiln": [build_kiln_furnace, build_clay_crucible, build_drying_rack],
     "wishing_well": [build_wishing_well, build_moss_lantern],
@@ -691,6 +778,7 @@ ROOMS = {
     "apothecary_greenhouse": [build_planter_bed, build_glass_bell_jar, build_watering_can],
     "clockwork_chamber": [build_gear_floor_plate, build_pressure_obelisk, build_pendulum_arch],
     "goblin_casino": [build_dice_table, build_gold_pile, build_velvet_stool],
+    "shattered_orrery": [build_clay_orrery, build_star_mosaic_tile, build_scroll_pedestal],
 }
 
 

@@ -234,6 +234,18 @@ const BANTER_BANK = {
     'Gambled twenty gold and won two grumpy goblins!',
     'Note to self: bring weighted flasks next time!',
   ],
+  special_orrery_harmonize: [
+    'CHIME! Stars aligned, Kiln Overcharged, and two shiny aether shards!',
+    'Harmony through selective demolition — my favorite thesis!',
+    'Hush now, spinny brass spheres! Thank you for the power boost!',
+    'Orrery tuned to perfection! Mind the extra-large explosions!',
+  ],
+  special_orrery_pulse: [
+    'ZAP! Should’ve hopped inside the scroll circle!',
+    'Rude planet-rings gluing my boots down!',
+    'Time to shatter those humming purple crystals!',
+    'Note to self: glowing cyan circle = safe boots!',
+  ],
 };
 
 const EVENT_THEMES = {
@@ -275,6 +287,8 @@ const EVENT_THEMES = {
   special_clockwork_relic: 'alchemist',
   special_casino_win: 'alchemist',
   special_casino_lose: 'alchemist',
+  special_orrery_harmonize: 'alchemist',
+  special_orrery_pulse: 'alchemist',
 };
 
 const VALID_THEMES = ['alchemist', 'goblin', 'bomber', 'brute', 'thief'];
@@ -288,7 +302,7 @@ const DEFAULT_HEIGHTS = {
 };
 
 const HIGH_PRIORITY_EVENTS = new Set([
-  'room_demo', 'thief_killed', 'wall_breach', 'floor_start', 'gas_ignite', 'pentagram_root', 'boss_spot', 'boss_defeated', 'special_kiln_temper', 'special_kiln_ignite', 'special_well_bless', 'special_well_curse', 'special_armory_clean', 'special_armory_blast', 'special_greenhouse_harvest', 'special_greenhouse_scorch', 'special_clockwork_jam', 'special_clockwork_relic', 'special_casino_win', 'special_casino_lose',
+  'room_demo', 'thief_killed', 'wall_breach', 'floor_start', 'gas_ignite', 'pentagram_root', 'boss_spot', 'boss_defeated', 'special_kiln_temper', 'special_kiln_ignite', 'special_well_bless', 'special_well_curse', 'special_armory_clean', 'special_armory_blast', 'special_greenhouse_harvest', 'special_greenhouse_scorch', 'special_clockwork_jam', 'special_clockwork_relic', 'special_casino_win', 'special_casino_lose', 'special_orrery_harmonize', 'special_orrery_pulse',
 ]);
 const MAX_ACTIVE_BUBBLES = 4;
 const GLOBAL_COOLDOWN = 1.4;

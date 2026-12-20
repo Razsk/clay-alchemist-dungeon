@@ -20,6 +20,7 @@ export const MODEL_LIST = [
   'planter_bed', 'glass_bell_jar', 'watering_can',
   'gear_floor_plate', 'pressure_obelisk', 'pendulum_arch',
   'dice_table', 'gold_pile', 'velvet_stool',
+  'clay_orrery', 'star_mosaic_tile', 'scroll_pedestal',
 ];
 
 const TEXTURE_KEYS = [

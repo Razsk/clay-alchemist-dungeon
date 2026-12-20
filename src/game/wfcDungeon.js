@@ -71,6 +71,7 @@ export const SPECIAL_ROOM_TYPES = [
   'apothecary_greenhouse',
   'clockwork_chamber',
   'goblin_casino',
+  'shattered_orrery',
 ];
 export const SPECIAL_ROOM_NAMES = {
   master_kiln: 'The Master Kiln',
@@ -79,6 +80,7 @@ export const SPECIAL_ROOM_NAMES = {
   apothecary_greenhouse: 'The Apothecary Greenhouse',
   clockwork_chamber: 'Clockwork Pendulum Chamber',
   goblin_casino: 'Goblin Casino',
+  shattered_orrery: 'The Shattered Orrery',
 };
 
 /** Seeded mulberry32 PRNG */
@@ -1081,6 +1083,14 @@ export function generateWfcFloor(floorNum = 1, seed = null, options = {}) {
           const p = propSpots[i];
           reserve(p.tx, p.tz);
           specialProps.push({ slug: 'velvet_stool', tx: p.tx, tz: p.tz, rotY: i * 0.8, role: 'stool' });
+        }
+      } else if (specialType === 'shattered_orrery') {
+        specialProps.push({ slug: 'star_mosaic_tile', tx: cx, tz: cz, rotY: 0, role: 'mosaic' });
+        specialProps.push({ slug: 'clay_orrery', tx: cx, tz: cz, rotY: 0, role: 'orrery' });
+        if (propSpots[0]) {
+          const p = propSpots[0];
+          reserve(p.tx, p.tz);
+          specialProps.push({ slug: 'scroll_pedestal', tx: p.tx, tz: p.tz, rotY: 0, role: 'pedestal' });
         }
       }
     }
