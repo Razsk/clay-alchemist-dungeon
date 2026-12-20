@@ -64,9 +64,10 @@ const FLOOR_THEMES = [
   { id: 'obsidian', name: 'Obsidian Vault', floorTint: 0xc8c2dc, wallTint: 0x9c96b2, fogHex: 0x100e1c },
 ];
 
-export const SPECIAL_ROOM_TYPES = ['master_kiln'];
+export const SPECIAL_ROOM_TYPES = ['master_kiln', 'wishing_well'];
 export const SPECIAL_ROOM_NAMES = {
   master_kiln: 'The Master Kiln',
+  wishing_well: 'The Wishing Well',
 };
 
 /** Seeded mulberry32 PRNG */
@@ -1008,6 +1009,13 @@ export function generateWfcFloor(floorNum = 1, seed = null, options = {}) {
           reserve(p.tx, p.tz);
           const rotY = p.tz === specialTargetRoom.z0 ? 0 : (p.tz === specialTargetRoom.z1 ? Math.PI : Math.PI * 0.5);
           specialProps.push({ slug: 'drying_rack', tx: p.tx, tz: p.tz, rotY, role: 'rack' });
+        }
+      } else if (specialType === 'wishing_well') {
+        specialProps.push({ slug: 'wishing_well', tx: cx, tz: cz, rotY: 0, role: 'well' });
+        for (let i = 0; i < 2 && i < propSpots.length; i++) {
+          const p = propSpots[i];
+          reserve(p.tx, p.tz);
+          specialProps.push({ slug: 'moss_lantern', tx: p.tx, tz: p.tz, rotY: i * Math.PI * 0.5, role: 'lantern' });
         }
       }
     }

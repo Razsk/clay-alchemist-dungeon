@@ -37,6 +37,9 @@ def make_mats():
         "ochre": make_clay_material("mat_ochre", (0.62, 0.44, 0.24), roughness=0.88),
         "glow": make_clay_material("mat_crack_glow", (1.0, 0.48, 0.08), roughness=0.28, emission_color=(1.0, 0.44, 0.06), emission_strength=2.3),
         "flame_core": make_clay_material("mat_flame_core", (1.0, 0.78, 0.24), roughness=0.25, emission_color=(1.0, 0.72, 0.18), emission_strength=2.2),
+        "portal_teal": make_clay_material("mat_portal_teal", (0.18, 0.88, 0.82), roughness=0.20, coat=0.85, emission_color=(0.18, 0.88, 0.80), emission_strength=1.9),
+        "moss": make_clay_material("mat_moss", (0.14, 0.24, 0.08), roughness=0.96),
+        "twine": make_clay_material("mat_twine", (0.70, 0.62, 0.44), roughness=0.92),
     }
 
 
@@ -192,8 +195,99 @@ def build_drying_rack():
     export_asset("drying_rack", all_objs)
 
 
+def build_wishing_well():
+    """Circular mossy stone wishing well (~1.48 x 1.48 x 2.18m, <= 2800 tris) with named 'WellWater' disc."""
+    clear_scene()
+    m = make_mats()
+    rng = random.Random(1201)
+    root = make_empty("Root")
+    parts = [
+        # Solid dark well base plinth + recessed dark shaft wall
+        sculpt_clay(add_prim("WellBase", 'cylinder', loc=(0, 0, 0.06), r1=0.74, r2=0.72, depth=0.12, segments=14, mat=m["stone_alt"], parent=root), bevel_width=0.022, bevel_segments=1, subsurf=0, lump_amp=0.010, seed=1201),
+        sculpt_clay(add_prim("WellShaft", 'cylinder', loc=(0, 0, 0.31), r1=0.62, r2=0.60, depth=0.46, segments=14, mat=m["mortar"], parent=root), subsurf=0, lump_amp=0.008, seed=1202),
+    ]
+    # 2 rings of chunky beveled curved masonry blocks around the circular well wall
+    for course, zc in enumerate((0.28, 0.56)):
+        n_blk = 10
+        ang_off = course * (math.pi / n_blk)
+        for i in range(n_blk):
+            ang = i * (2.0 * math.pi / n_blk) + ang_off
+            bx, by = math.cos(ang) * 0.62, math.sin(ang) * 0.62
+            bm = m["stone"] if (i + course) % 2 == 0 else m["stone_alt"]
+            parts.append(sculpt_clay(add_prim(f"WBlk_{course}_{i}", 'box', loc=(bx, by, zc), rot=(0, 0, ang), size=(0.24, 0.38, 0.25), mat=bm, parent=root), bevel_width=0.028, bevel_segments=1, subsurf=0, lump_amp=0.012, seed=1210 + course * 15 + i))
+    # Coping stone rim torus + lush forest-olive moss cushions
+    parts.append(sculpt_clay(add_prim("WellRim", 'torus', loc=(0, 0, 0.72), major=0.62, minor=0.085, major_seg=16, min_seg=6, mat=m["stone"], parent=root), subsurf=0, lump_amp=0.010, seed=1240))
+    for mi, (mx, my, mz) in enumerate([(-0.56, -0.34, 0.74), (0.52, 0.38, 0.76), (-0.18, 0.62, 0.73), (0.44, -0.44, 0.20)]):
+        parts.append(sculpt_clay(add_prim(f"WellMoss_{mi}", 'sphere', loc=(mx, my, mz), scale=(0.16, 0.13, 0.068), u_seg=8, v_seg=5, mat=m["moss"], parent=root), subsurf=0, lump_amp=0.014, lump_freq=9.5, seed=1242 + mi))
+
+    # Two crooked timber roof posts + crossbeams
+    for s in (-1, 1):
+        tilt = 0.04 * s
+        parts.append(sculpt_clay(add_prim(f"Post_{s}", 'box', loc=(s * 0.66, 0.0, 1.24), rot=(0.03 * s, tilt, 0), size=(0.11, 0.11, 1.12), mat=m["wood"], parent=root), bevel_width=0.015, bevel_segments=1, subsurf=0, lump_amp=0.008, seed=1250 + s))
+        parts.append(sculpt_clay(add_prim(f"PostCap_{s}", 'box', loc=(s * 0.66, 0.0, 0.76), size=(0.16, 0.16, 0.08), mat=m["iron"], parent=root), bevel_width=0.01, bevel_segments=1, subsurf=0, lump_amp=0.004, seed=1252 + s))
+
+    # Hand-pitched terracotta shingle gable roof slopes + ridge beam + moss clump
+    for s in (-1, 1):
+        parts.append(sculpt_clay(add_prim(f"RoofSlope_{s}", 'box', loc=(0, s * 0.32, 1.94), rot=(s * -0.68, 0.02, 0), size=(1.54, 0.78, 0.12), mat=m["terracotta"] if s < 0 else m["terracotta_dark"], parent=root), bevel_width=0.024, bevel_segments=1, subsurf=0, lump_amp=0.014, lump_freq=5.5, seed=1256 + s))
+        # Cute overlapping scalloped clay shingle rows standing proud of roof slope!
+        for xi in (-0.48, 0.0, 0.48):
+            parts.append(sculpt_clay(add_prim(f"Shingle_{s}_{xi}", 'box', loc=(xi, s * 0.46, 1.90), rot=(s * -0.68, rng.uniform(-0.04, 0.04), 0), size=(0.40, 0.32, 0.070), mat=m["terracotta_dark"] if s < 0 else m["terracotta"], parent=root), bevel_width=0.014, bevel_segments=1, subsurf=0, lump_amp=0.008, seed=1260 + int(xi * 10) + s))
+    parts.append(sculpt_clay(add_prim("RoofRidge", 'cylinder', loc=(0, 0, 2.15), rot=(0, math.pi * 0.5, 0), r1=0.085, r2=0.085, depth=1.58, segments=8, mat=m["terracotta_dark"], parent=root), subsurf=0, lump_amp=0.010, seed=1270))
+    parts.append(sculpt_clay(add_prim("RoofMoss", 'sphere', loc=(-0.38, -0.18, 2.08), scale=(0.20, 0.15, 0.07), u_seg=8, v_seg=5, mat=m["moss"], parent=root), subsurf=0, lump_amp=0.014, seed=1271))
+
+    # Iron crank winch + coiled twine rope + hanging wooden bucket
+    parts.append(sculpt_clay(add_prim("WinchAxle", 'cylinder', loc=(0, 0, 1.38), rot=(0, math.pi * 0.5, 0), r1=0.042, r2=0.042, depth=1.34, segments=8, mat=m["iron"], parent=root), subsurf=0, lump_amp=0.003, seed=1274))
+    parts.append(sculpt_clay(add_prim("RopeSpool", 'cylinder', loc=(0, 0, 1.38), rot=(0, math.pi * 0.5, 0), r1=0.088, r2=0.088, depth=0.30, segments=10, mat=m["twine"], parent=root), subsurf=0, lump_amp=0.006, seed=1275))
+    parts.append(sculpt_clay(add_prim("CrankArm", 'box', loc=(0.76, -0.09, 1.38), size=(0.045, 0.22, 0.055), mat=m["iron"], parent=root), bevel_width=0.008, bevel_segments=1, subsurf=0, lump_amp=0.002, seed=1276))
+    parts.append(sculpt_clay(add_prim("CrankGrip", 'cylinder', loc=(0.82, -0.19, 1.38), rot=(0, math.pi * 0.5, 0), r1=0.028, r2=0.028, depth=0.14, segments=7, mat=m["wood"], parent=root), subsurf=0, lump_amp=0.002, seed=1277))
+    parts.append(sculpt_clay(add_prim("HangRope", 'cylinder', loc=(0, 0, 1.14), r1=0.016, r2=0.016, depth=0.46, segments=6, mat=m["twine"], parent=root), subsurf=0, lump_amp=0.002, seed=1278))
+    parts.append(sculpt_clay(add_prim("Bucket", 'lathe', loc=(0, 0, 0.80), profile=[
+        (0.11, 0.0), (0.145, 0.20), (0.155, 0.22), (0.13, 0.22), (0.115, 0.16)
+    ], segments=10, cap_bottom=True, cap_top=True, mat=m["wood"], parent=root), subsurf=0, lump_amp=0.005, seed=1279))
+    parts.append(sculpt_clay(add_prim("BucketBand", 'torus', loc=(0, 0, 0.90), major=0.135, minor=0.013, major_seg=10, min_seg=5, mat=m["iron"], parent=root), subsurf=0, lump_amp=0.002, seed=1280))
+
+    join_objects(parts, "WishingWellBodyMesh")
+
+    # Named swirling glowing turquoise WellWater disc sitting cleanly inside the mossy rim!
+    water_parts = [
+        sculpt_clay(add_prim("WaterDisc", 'cylinder', loc=(0, 0, 0.65), r1=0.55, r2=0.55, depth=0.06, segments=16, mat=m["portal_teal"], parent=root), subsurf=0, lump_amp=0.008, lump_freq=6.0, seed=1285),
+        sculpt_clay(add_prim("WaterRipple", 'torus', loc=(0, 0, 0.688), major=0.28, minor=0.020, major_seg=16, min_seg=5, mat=m["portal_teal"], parent=root), subsurf=0, lump_amp=0.004, seed=1286),
+    ]
+    join_objects(water_parts, "WellWater")
+
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("wishing_well", all_objs)
+
+
+def build_moss_lantern():
+    """Chunky stone garden bollard (~0.52 x 0.52 x 0.88m, <= 900 tris) with moss cap & glowing teal pane."""
+    clear_scene()
+    m = make_mats()
+    root = make_empty("Root")
+    parts = [
+        sculpt_clay(add_prim("Foot", 'box', loc=(0, 0, 0.08), size=(0.50, 0.50, 0.16), mat=m["stone_alt"], parent=root), bevel_width=0.028, bevel_segments=1, subsurf=0, lump_amp=0.010, seed=1290),
+        sculpt_clay(add_prim("Pillar", 'box', loc=(0, 0, 0.34), size=(0.34, 0.34, 0.38), mat=m["stone"], parent=root), bevel_width=0.026, bevel_segments=1, subsurf=0, lump_amp=0.010, seed=1291),
+        # Recessed glowing teal lantern glass core framed by 4 chunky iron corner posts
+        sculpt_clay(add_prim("LanternCore", 'box', loc=(0, 0, 0.62), size=(0.24, 0.24, 0.22), mat=m["portal_teal"], parent=root), bevel_width=0.012, bevel_segments=1, subsurf=0, lump_amp=0.004, seed=1292),
+        *[
+            sculpt_clay(add_prim(f"CagePost_{sx}_{sy}", 'box', loc=(sx * 0.145, sy * 0.145, 0.62), size=(0.055, 0.055, 0.26), mat=m["iron"], parent=root), bevel_width=0.008, bevel_segments=1, subsurf=0, lump_amp=0.002, seed=1293 + idx)
+            for idx, (sx, sy) in enumerate([(-1, -1), (1, -1), (-1, 1), (1, 1)])
+        ],
+        # Sloped mossy stone lantern cap
+        sculpt_clay(add_prim("Cap", 'box', loc=(0, 0, 0.78), size=(0.48, 0.48, 0.10), mat=m["stone_alt"], parent=root), bevel_width=0.026, bevel_segments=1, subsurf=0, lump_amp=0.010, seed=1298),
+        sculpt_clay(add_prim("CapPeak", 'box', loc=(0, 0, 0.85), size=(0.30, 0.30, 0.08), mat=m["stone"], parent=root), bevel_width=0.020, bevel_segments=1, subsurf=0, lump_amp=0.008, seed=1299),
+        sculpt_clay(add_prim("MossCap", 'sphere', loc=(-0.12, -0.10, 0.84), scale=(0.15, 0.13, 0.055), u_seg=8, v_seg=5, mat=m["moss"], parent=root), subsurf=0, lump_amp=0.011, seed=1300),
+    ]
+    join_objects(parts, "MossLanternMesh")
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("moss_lantern", all_objs)
+
+
 ROOMS = {
     "master_kiln": [build_kiln_furnace, build_clay_crucible, build_drying_rack],
+    "wishing_well": [build_wishing_well, build_moss_lantern],
 }
 
 

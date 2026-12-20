@@ -174,6 +174,18 @@ const BANTER_BANK = {
     'Ha! Never feed a furnace swamp gas unless you want treasure!',
     'Now THAT is how you clean a chimney!',
   ],
+  special_well_bless: [
+    'Sparkling water and suspiciously generous magic!',
+    'Best fifteen gold I ever chucked down a hole!',
+    'The well approves of reckless alchemists!',
+    'Hoo-hoo! Fresh blessings from the mossy depths!',
+  ],
+  special_well_curse: [
+    'A cheeky curse?! At least it threw coins first!',
+    'Well, that escalated splashily — incoming goblins!',
+    'Never trust a giggling bucket of glowing water!',
+    'Two free goblins and a pocket of gold. Deal!',
+  ],
 };
 
 const EVENT_THEMES = {
@@ -205,6 +217,8 @@ const EVENT_THEMES = {
   boss_defeated: 'alchemist',
   special_kiln_temper: 'alchemist',
   special_kiln_ignite: 'alchemist',
+  special_well_bless: 'alchemist',
+  special_well_curse: 'alchemist',
 };
 
 const VALID_THEMES = ['alchemist', 'goblin', 'bomber', 'brute', 'thief'];
@@ -218,7 +232,7 @@ const DEFAULT_HEIGHTS = {
 };
 
 const HIGH_PRIORITY_EVENTS = new Set([
-  'room_demo', 'thief_killed', 'wall_breach', 'floor_start', 'gas_ignite', 'pentagram_root', 'boss_spot', 'boss_defeated', 'special_kiln_temper', 'special_kiln_ignite',
+  'room_demo', 'thief_killed', 'wall_breach', 'floor_start', 'gas_ignite', 'pentagram_root', 'boss_spot', 'boss_defeated', 'special_kiln_temper', 'special_kiln_ignite', 'special_well_bless', 'special_well_curse',
 ]);
 const MAX_ACTIVE_BUBBLES = 4;
 const GLOBAL_COOLDOWN = 1.4;

@@ -15,6 +15,7 @@ export const MODEL_LIST = [
   'pillar_solid', 'pillar_keystone',
   'rubble_chunk_a', 'rubble_chunk_b', 'timber_beam', 'exit_stairs', 'boss_kiln_golem',
   'kiln_furnace', 'clay_crucible', 'drying_rack',
+  'wishing_well', 'moss_lantern',
 ];
 
 const TEXTURE_KEYS = [

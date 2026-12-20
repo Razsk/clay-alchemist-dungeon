@@ -68,6 +68,14 @@ export class SpecialRoomManager {
     this.temperChoice = null;
     this.kilnIgnited = false;
 
+    // Wishing Well state
+    this.well = null;
+    this.lanterns = [];
+    this.wishesUsed = 0;
+    this.maxWishes = 3;
+    this.lastOutcome = null;
+    this._wishOffset = 0;
+
     this._tmpVec = new THREE.Vector3();
   }
 
@@ -81,6 +89,55 @@ export class SpecialRoomManager {
 
     if (this.room.type === 'master_kiln') {
       this._spawnMasterKiln(this.room, toWorld);
+    } else if (this.room.type === 'wishing_well') {
+      this._spawnWishingWell(this.room, toWorld);
+    }
+  }
+
+  _spawnWishingWell(room, toWorld) {
+    const rawProps = Array.isArray(room.props) ? room.props : [];
+    let wellDef = rawProps.find((p) => (p.type || p.slug) === 'wishing_well');
+    const lanternDefs = rawProps.filter((p) => (p.type || p.slug) === 'moss_lantern');
+
+    if (!wellDef) {
+      wellDef = { type: 'wishing_well', tx: room.centerTx, tz: room.centerTz, rotY: 0 };
+    }
+
+    const wp = toWorld(wellDef.tx, wellDef.tz);
+    const wMesh = this.assets.clone('wishing_well');
+    wMesh.position.set(wp.x, 0, wp.z);
+    wMesh.rotation.y = wellDef.rotY || 0;
+    wMesh.add(this.effects.createContactShadow(1.05, 0.94));
+    const wGlow = this.effects.createGlowPool(0x32e0d4, 1.18, 0.38);
+    wGlow.position.set(0, 0.04, 0);
+    wMesh.add(wGlow);
+    this.group.add(wMesh);
+
+    this.well = {
+      mesh: wMesh,
+      waterNode: findNode(wMesh, 'WellWater'),
+      glow: wGlow,
+      x: wp.x,
+      z: wp.z,
+    };
+    this.props.push(this.well);
+    this.colliders.push({ x: wp.x, z: wp.z, hx: 0.64, hz: 0.64 });
+    this._wishOffset = Math.abs((room.id || 0) + (room.centerTx || 0) + (room.centerTz || 0)) % 4;
+
+    for (const ld of lanternDefs) {
+      const lp = toWorld(ld.tx, ld.tz);
+      const lMesh = this.assets.clone('moss_lantern');
+      lMesh.position.set(lp.x, 0, lp.z);
+      lMesh.rotation.y = ld.rotY || 0;
+      lMesh.add(this.effects.createContactShadow(0.42, 0.90));
+      const lGlow = this.effects.createGlowPool(0x45e8cf, 0.68, 0.28);
+      lGlow.position.set(0, 0.04, 0);
+      lMesh.add(lGlow);
+      this.group.add(lMesh);
+      const rec = { mesh: lMesh, glow: lGlow, x: lp.x, z: lp.z };
+      this.lanterns.push(rec);
+      this.props.push(rec);
+      this.colliders.push({ x: lp.x, z: lp.z, hx: 0.28, hz: 0.28 });
     }
   }
 
@@ -218,6 +275,24 @@ export class SpecialRoomManager {
         this.crucible.glow.material.opacity = 0.26 + Math.sin(stepT * 5.2) * 0.08;
       }
     }
+
+    if (this.well) {
+      if (this.well.waterNode) {
+        this.well.waterNode.rotation.y = stepT * 1.1;
+        this.well.waterNode.position.y = Math.sin(stepT * 3.5) * 0.015;
+      }
+      if (this.well.glow) {
+        const spent = this.wishesUsed >= this.maxWishes;
+        const base = spent ? 0.14 : 0.36;
+        this.well.glow.material.opacity = base + Math.sin(stepT * 4.5) * 0.08;
+      }
+    }
+    for (let i = 0; i < this.lanterns.length; i++) {
+      const l = this.lanterns[i];
+      if (l.glow) {
+        l.glow.material.opacity = 0.24 + Math.sin(stepT * 4.0 + i * 1.7) * 0.07;
+      }
+    }
   }
 
   getNearestInteract(px, pz) {
@@ -231,6 +306,19 @@ export class SpecialRoomManager {
           text: '[F] Temper Flasks at Kiln',
           worldPos: { x: this.kiln.x, y: 2.35, z: this.kiln.z },
           ref: this.kiln,
+        };
+      }
+    }
+    if (this.room.type === 'wishing_well' && this.well && this.wishesUsed < this.maxWishes) {
+      const d = Math.hypot(px - this.well.x, pz - this.well.z);
+      if (d < 2.25) {
+        const left = this.maxWishes - this.wishesUsed;
+        return {
+          kind: 'special',
+          roomType: 'wishing_well',
+          text: `[F] Make a Wish (15g • ${left} left)`,
+          worldPos: { x: this.well.x, y: 2.35, z: this.well.z },
+          ref: this.well,
         };
       }
     }
@@ -249,6 +337,17 @@ export class SpecialRoomManager {
           onChoose: (choiceId) => this.applyKilnTemper(choiceId),
         });
       }
+      return true;
+    }
+    if (this.room.type === 'wishing_well' && this.well && this.wishesUsed < this.maxWishes) {
+      if (this.entities.stats.coins < 15) {
+        this._tmpVec.set(this.well.x, 2.35, this.well.z);
+        this.effects.spawnPopup('NEED 15 GOLD (OR TOSS A FLASK!)', this._tmpVec, '#ffdf88');
+        return false;
+      }
+      this.entities.stats.coins -= 15;
+      this.audio?.playCoin?.();
+      this._triggerWish('coin');
       return true;
     }
     return false;
@@ -291,6 +390,122 @@ export class SpecialRoomManager {
         this._igniteKiln();
       }
     }
+    if (this.room?.type === 'wishing_well' && this.well && this.wishesUsed < this.maxWishes) {
+      if (Math.hypot(x - this.well.x, z - this.well.z) <= 1.65) {
+        this._triggerWish('flask');
+      }
+    }
+  }
+
+  _triggerWish() {
+    if (!this.well || this.wishesUsed >= this.maxWishes) return false;
+    const order = ['heal', 'reagents', 'gold', 'curse'];
+    const outcome = order[(this._wishOffset + this.wishesUsed) % order.length];
+    this.wishesUsed++;
+    this.lastOutcome = outcome;
+
+    const wx = this.well.x;
+    const wz = this.well.z;
+    this._tmpVec.set(wx, 0.9, wz);
+    this.effects.spawnHealSparkles(this._tmpVec, 10);
+
+    const player = this.entities.player;
+    if (outcome === 'heal' && player) {
+      player.hp = player.maxHp;
+      player.carriedHeal = true;
+      this.entities._carriedHeal = true;
+      this.audio?.playHeal?.();
+      this._tmpVec.set(wx, 2.4, wz);
+      this.effects.spawnPopup('BLESSED: FULL HEAL!', this._tmpVec, '#75ffe8');
+      this.entities.banter?.trigger('special_well_bless', player);
+      this.entities.onPlayerHit?.(player.hp);
+      this.entities.onHealChange?.(true);
+    } else if (outcome === 'reagents' && player) {
+      const keys = ['sulfur', 'moss', 'iron', 'aether'];
+      let lowest = keys[0];
+      let minVal = player.reagents[lowest] ?? 0;
+      for (const k of keys) {
+        const v = player.reagents[k] ?? 0;
+        if (v < minVal) { minVal = v; lowest = k; }
+      }
+      player.reagents[lowest] = minVal + 2;
+      this.entities._reagents = { ...player.reagents };
+      this.audio?.playReagentPickup?.();
+      this._tmpVec.set(wx, 2.4, wz);
+      this.effects.spawnPopup('BLESSED: +2 REAGENTS!', this._tmpVec, '#75ffe8');
+      this.entities.banter?.trigger('special_well_bless', player);
+      this.entities.onReagentsChange?.(player.reagents, player.wardKits);
+    } else if (outcome === 'gold') {
+      this.audio?.playChestOpen?.();
+      for (let i = 0; i < 6; i++) {
+        this.entities._spawnSingleLoot(wx, wz, 'coin', 5, 2.5);
+      }
+      this._tmpVec.set(wx, 2.4, wz);
+      this.effects.spawnPopup('JACKPOT: 30 GOLD!', this._tmpVec, '#ffe066');
+      this.entities.banter?.trigger('special_well_bless', player);
+    } else {
+      // Cheeky Curse: 2 lively grunts + 20 gold burst!
+      this.audio?.playGoblinSqueal?.();
+      for (let i = 0; i < 4; i++) {
+        this.entities._spawnSingleLoot(wx, wz, 'coin', 5, 2.4);
+      }
+      for (let i = 0; i < 2; i++) {
+        const ang = i * Math.PI + 0.6;
+        const sx = wx + Math.cos(ang) * 1.9;
+        const sz = wz + Math.sin(ang) * 1.9;
+        const resolved = this.dungeon.resolveCircleCollision(sx, sz, 0.36);
+        const m = this.assets.clone('goblin_grunt');
+        m.position.set(resolved.x, 0, resolved.z);
+        m.add(this.effects.createContactShadow(0.48, 0.94));
+        this.entities.group.add(m);
+        this.entities.goblins.push({
+          mesh: m,
+          rig: {
+            torso: m.getObjectByName('Torso'),
+            head: m.getObjectByName('Head'),
+            lArm: m.getObjectByName('LeftArm'),
+            rArm: m.getObjectByName('RightArm'),
+            lLeg: m.getObjectByName('LeftLeg'),
+            rLeg: m.getObjectByName('RightLeg'),
+          },
+          rootRing: this.entities._createRootRing(m),
+          speakerId: this.entities._nextSpeakerId++,
+          x: resolved.x,
+          z: resolved.z,
+          homeX: resolved.x,
+          homeZ: resolved.z,
+          type: 'goblin_grunt',
+          hp: 40,
+          maxHp: 40,
+          radius: 0.36,
+          height: 1.15,
+          speed: 2.85,
+          facing: Math.PI * 0.5,
+          phase: Math.random() * 10,
+          attackCooldown: 1.5,
+          hurtTimer: 0,
+          rootedTimer: 0,
+          vx: 0,
+          vz: 0,
+          dead: false,
+          aiState: 'chase',
+          patrol: [{ x: resolved.x, z: resolved.z }],
+          patrolIdx: 0,
+          waitTimer: 0,
+          loseSightTimer: 0,
+          alertTimer: 0,
+          hopTimer: 0.3,
+          panicCooldown: 0,
+          patrolBanterTimer: 6.0,
+        });
+      }
+      this._tmpVec.set(wx, 2.4, wz);
+      this.effects.spawnPopup('CHEEKY CURSE!', this._tmpVec, '#c88cff');
+      this.entities.banter?.trigger('special_well_curse', player);
+    }
+
+    this.entities.onPotionsChange?.(this.entities.getPotionsState());
+    return true;
   }
 
   _igniteKiln() {
@@ -320,19 +535,21 @@ export class SpecialRoomManager {
 
   getDebugState() {
     if (!this.room) return null;
-    const cx = this.kiln ? this.kiln.x : this.centerWorld.x;
-    const cz = this.kiln ? this.kiln.z : this.centerWorld.z;
+    const anchor = this.kiln || this.well || this.centerWorld;
     return {
       type: this.room.type,
       name: this.room.name,
       id: this.room.id,
       centerTx: this.room.centerTx,
       centerTz: this.room.centerTz,
-      worldX: cx,
-      worldZ: cz,
+      worldX: anchor.x,
+      worldZ: anchor.z,
       tempered: this.tempered,
       temperChoice: this.temperChoice,
       kilnIgnited: this.kilnIgnited,
+      wishesUsed: this.wishesUsed,
+      maxWishes: this.maxWishes,
+      lastOutcome: this.lastOutcome,
       propsCount: this.props.length,
     };
   }
@@ -351,5 +568,9 @@ export class SpecialRoomManager {
     this.tempered = false;
     this.temperChoice = null;
     this.kilnIgnited = false;
+    this.well = null;
+    this.lanterns = [];
+    this.wishesUsed = 0;
+    this.lastOutcome = null;
   }
 }
