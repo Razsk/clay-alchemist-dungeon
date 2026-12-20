@@ -91,6 +91,23 @@ export class SpecialRoomManager {
     this.plantersScorched = 0;
     this.bellJarsBroken = 0;
 
+    // Clockwork Chamber state
+    this.gearPlate = null;
+    this.obelisk = null;
+    this.pendulumArch = null;
+    this.clockworkJammed = false;
+    this.relicClaimed = false;
+    this._clockTimer = 2.4;
+    this._clockTelegraph = 0;
+    this._clockRingGeo = new THREE.RingGeometry(0.92, 1.08, 32);
+    this._clockRingGeo.rotateX(-Math.PI * 0.5);
+    this._clockRingMat = new THREE.MeshBasicMaterial({
+      color: 0xffa62e,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+    });
+
     this._tmpVec = new THREE.Vector3();
   }
 
@@ -110,6 +127,92 @@ export class SpecialRoomManager {
       this._spawnGoblinArmory(this.room, toWorld);
     } else if (this.room.type === 'apothecary_greenhouse') {
       this._spawnApothecaryGreenhouse(this.room, toWorld);
+    } else if (this.room.type === 'clockwork_chamber') {
+      this._spawnClockworkChamber(this.room, toWorld);
+    }
+  }
+
+  _spawnClockworkChamber(room, toWorld) {
+    const rawProps = Array.isArray(room.props) ? room.props : [];
+    let gearDef = rawProps.find((p) => (p.type || p.slug) === 'gear_floor_plate');
+    const obeliskDef = rawProps.find((p) => (p.type || p.slug) === 'pressure_obelisk');
+    const archDef = rawProps.find((p) => (p.type || p.slug) === 'pendulum_arch');
+
+    if (!gearDef) {
+      gearDef = { type: 'gear_floor_plate', tx: room.centerTx, tz: room.centerTz, rotY: 0 };
+    }
+
+    // 1. Flat walkable Gear Floor Plate (NO collider!)
+    const gp = toWorld(gearDef.tx, gearDef.tz);
+    const gMesh = this.assets.clone('gear_floor_plate');
+    gMesh.position.set(gp.x, 0, gp.z);
+    gMesh.rotation.y = gearDef.rotY || 0;
+    const warnRing = new THREE.Mesh(this._clockRingGeo, this._clockRingMat);
+    warnRing.position.set(0, 0.14, 0);
+    warnRing.visible = false;
+    gMesh.add(warnRing);
+    this.group.add(gMesh);
+
+    this.gearPlate = {
+      mesh: gMesh,
+      gearNode: findNode(gMesh, 'GearWheel'),
+      warnRing,
+      x: gp.x,
+      z: gp.z,
+    };
+    this.props.push(this.gearPlate);
+
+    // 2. Pressure Timing Obelisk (jam via Breach or [F] Ward Kit)
+    if (obeliskDef) {
+      const op = toWorld(obeliskDef.tx, obeliskDef.tz);
+      const oMesh = this.assets.clone('pressure_obelisk');
+      oMesh.position.set(op.x, 0, op.z);
+      oMesh.rotation.y = obeliskDef.rotY || 0;
+      oMesh.add(this.effects.createContactShadow(0.54, 0.92));
+      const oGlow = this.effects.createGlowPool(0xff8e24, 0.72, 0.30);
+      oGlow.position.set(0, 0.04, 0);
+      oMesh.add(oGlow);
+      this.group.add(oMesh);
+
+      this.obelisk = {
+        mesh: oMesh,
+        glyphNode: findNode(oMesh, 'GlyphRings'),
+        glow: oGlow,
+        x: op.x,
+        z: op.z,
+      };
+      this.props.push(this.obelisk);
+      this.colliders.push({ x: op.x, z: op.z, hx: 0.36, hz: 0.36 });
+    }
+
+    // 3. Pendulum Relic Arch (claim +1 Max VIT & full heal + 2 charges!)
+    if (archDef) {
+      const ap = toWorld(archDef.tx, archDef.tz);
+      const aMesh = this.assets.clone('pendulum_arch');
+      aMesh.position.set(ap.x, 0, ap.z);
+      const rotY = archDef.rotY || 0;
+      aMesh.rotation.y = rotY;
+      aMesh.add(this.effects.createContactShadow(0.78, 0.90));
+      const aGlow = this.effects.createGlowPool(0xffd84a, 0.85, 0.32);
+      aGlow.position.set(0, 0.04, 0);
+      aMesh.add(aGlow);
+      this.group.add(aMesh);
+
+      const rotated = Math.abs(Math.sin(rotY)) > 0.7;
+      this.pendulumArch = {
+        mesh: aMesh,
+        relicNode: findNode(aMesh, 'RelicCore'),
+        glow: aGlow,
+        x: ap.x,
+        z: ap.z,
+      };
+      this.props.push(this.pendulumArch);
+      this.colliders.push({
+        x: ap.x,
+        z: ap.z,
+        hx: rotated ? 0.30 : 0.58,
+        hz: rotated ? 0.58 : 0.30,
+      });
     }
   }
 
@@ -467,6 +570,96 @@ export class SpecialRoomManager {
         p.herbNode.scale.set(hs, 1.0 + Math.cos(stepT * 4.2 + p.phase) * 0.06, hs);
       }
     }
+
+    if (this.gearPlate) {
+      if (!this.clockworkJammed) {
+        if (this.gearPlate.gearNode) {
+          this.gearPlate.gearNode.rotation.y = stepT * 0.65;
+        } else {
+          this.gearPlate.mesh.rotation.y = stepT * 0.35;
+        }
+        if (this.obelisk?.glyphNode) {
+          this.obelisk.glyphNode.rotation.y = -stepT * 1.1;
+        }
+        if (this._clockTelegraph > 0) {
+          this._clockTelegraph -= dt;
+          const frac = Math.min(1, 1 - this._clockTelegraph / 0.7);
+          if (this.gearPlate.warnRing) {
+            this.gearPlate.warnRing.visible = true;
+            this.gearPlate.warnRing.scale.setScalar(0.9 + frac * 1.75);
+          }
+          if (this.obelisk?.glow) {
+            this.obelisk.glow.material.opacity = 0.45 + Math.sin(time * 26) * 0.20;
+          }
+          if (this._clockTelegraph <= 0) {
+            if (this.gearPlate.warnRing) this.gearPlate.warnRing.visible = false;
+            this._fireClockworkPulse();
+            this._clockTimer = 3.6;
+          }
+        } else {
+          this._clockTimer -= dt;
+          if (this.obelisk?.glow) {
+            this.obelisk.glow.material.opacity = 0.24 + Math.sin(stepT * 4.0) * 0.08;
+          }
+          if (this._clockTimer <= 0) {
+            this._clockTelegraph = 0.7;
+            this.audio?.playTrapClick?.();
+          }
+        }
+      } else {
+        if (this.gearPlate.warnRing) this.gearPlate.warnRing.visible = false;
+        if (this.obelisk?.glow) this.obelisk.glow.material.opacity = 0.06;
+      }
+    }
+
+    if (this.pendulumArch && !this.relicClaimed) {
+      if (this.pendulumArch.relicNode) {
+        this.pendulumArch.relicNode.rotation.y = stepT * 2.2;
+        this.pendulumArch.relicNode.position.y = Math.sin(stepT * 3.8) * 0.04;
+      }
+      if (this.pendulumArch.glow) {
+        this.pendulumArch.glow.material.opacity = 0.30 + Math.sin(stepT * 4.5) * 0.08;
+      }
+    }
+  }
+
+  _fireClockworkPulse() {
+    if (!this.gearPlate) return;
+    const gx = this.gearPlate.x;
+    const gz = this.gearPlate.z;
+    const r = 2.6;
+    this.audio?.playTrapSnap?.();
+    this._tmpVec.set(gx, 0.28, gz);
+    this.effects.spawnFlameJetPuff(this._tmpVec, 6);
+
+    const player = this.entities.player;
+    if (player && player.dashTimer <= 0 && player.invuln <= 0 && Math.hypot(player.x - gx, player.z - gz) <= r) {
+      this.entities.hurtPlayer(1, true);
+    }
+    for (const g of (this.entities.goblins || [])) {
+      if (g.dead) continue;
+      if (Math.hypot(g.x - gx, g.z - gz) <= r) {
+        this.entities.damageGoblin(g, 22, g.x - gx, g.z - gz);
+      }
+    }
+    if (this.entities.thief && !this.entities.thief.dead && Math.hypot(this.entities.thief.x - gx, this.entities.thief.z - gz) <= r) {
+      this.entities.damageGoblin(this.entities.thief, 22, this.entities.thief.x - gx, this.entities.thief.z - gz);
+    }
+  }
+
+  _jamClockwork() {
+    if (this.clockworkJammed) return false;
+    this.clockworkJammed = true;
+    this._clockTelegraph = 0;
+    if (this.gearPlate?.warnRing) this.gearPlate.warnRing.visible = false;
+    if (this.obelisk?.glow) this.obelisk.glow.material.opacity = 0.06;
+    this.audio?.playTrapDisarm?.();
+    const ox = this.obelisk ? this.obelisk.x : this.centerWorld.x;
+    const oz = this.obelisk ? this.obelisk.z : this.centerWorld.z;
+    this._tmpVec.set(ox, 2.1, oz);
+    this.effects.spawnPopup('CLOCKWORK JAMMED!', this._tmpVec, '#8cf5ff');
+    this.entities.banter?.trigger('special_clockwork_jam', this.entities.player);
+    return true;
   }
 
   getNearestInteract(px, pz) {
@@ -523,6 +716,28 @@ export class SpecialRoomManager {
           text: '[F] Harvest Herbs',
           worldPos: { x: best.x, y: 1.45, z: best.z },
           ref: best,
+        };
+      }
+    }
+    if (this.room.type === 'clockwork_chamber') {
+      if (this.pendulumArch && !this.relicClaimed && Math.hypot(px - this.pendulumArch.x, pz - this.pendulumArch.z) < 2.2) {
+        return {
+          kind: 'special',
+          roomType: 'clockwork_chamber',
+          subKind: 'relic',
+          text: '[F] Claim Clockwork Relic',
+          worldPos: { x: this.pendulumArch.x, y: 1.95, z: this.pendulumArch.z },
+          ref: this.pendulumArch,
+        };
+      }
+      if (this.obelisk && !this.clockworkJammed && (this.entities.player?.wardKits || 0) > 0 && Math.hypot(px - this.obelisk.x, pz - this.obelisk.z) < 2.1) {
+        return {
+          kind: 'special',
+          roomType: 'clockwork_chamber',
+          subKind: 'jam',
+          text: '[F] Jam Obelisk (1 Ward Kit)',
+          worldPos: { x: this.obelisk.x, y: 2.15, z: this.obelisk.z },
+          ref: this.obelisk,
         };
       }
     }
@@ -609,6 +824,41 @@ export class SpecialRoomManager {
       this.effects.spawnPopup('HERBS HARVESTED!', this._tmpVec, '#66f5b0');
       this.entities.banter?.trigger('special_greenhouse_harvest', player);
       return true;
+    }
+    if (this.room.type === 'clockwork_chamber') {
+      const player = this.entities.player;
+      if (target.subKind === 'jam' && !this.clockworkJammed && player && player.wardKits > 0) {
+        player.wardKits--;
+        this.entities._wardKits = player.wardKits;
+        this.entities.stats.trapsDisarmed = (this.entities.stats.trapsDisarmed || 0) + 1;
+        this._jamClockwork();
+        this.entities.onReagentsChange?.(player.reagents, player.wardKits);
+        this.entities.onPotionsChange?.(this.entities.getPotionsState());
+        return true;
+      }
+      if (target.subKind === 'relic' && !this.relicClaimed && this.pendulumArch && player) {
+        this.relicClaimed = true;
+        if (this.pendulumArch.relicNode) this.pendulumArch.relicNode.visible = false;
+        if (this.pendulumArch.glow) this.pendulumArch.glow.material.opacity = 0.06;
+        player.maxHp += 1;
+        player.hp = player.maxHp;
+        const pids = ['ember', 'cluster', 'breach', 'gas'];
+        for (let i = 0; i < 2; i++) {
+          const id = pids[(Math.abs(this.room.id || 0) + i * 2) % pids.length];
+          player.potions[id].charges += 1;
+          this.entities._potionCharges[id] = player.potions[id].charges;
+        }
+        this.audio?.playHeal?.();
+        this.audio?.playChestOpen?.();
+        this._tmpVec.set(this.pendulumArch.x, 1.1, this.pendulumArch.z);
+        this.effects.spawnHealSparkles(this._tmpVec, 10);
+        this._tmpVec.set(this.pendulumArch.x, 2.05, this.pendulumArch.z);
+        this.effects.spawnPopup('CLOCKWORK RELIC CLAIMED!', this._tmpVec, '#ffe066');
+        this.entities.banter?.trigger('special_clockwork_relic', player);
+        this.entities.onPlayerHit?.(player.hp);
+        this.entities.onPotionsChange?.(this.entities.getPotionsState());
+        return true;
+      }
     }
     return false;
   }
@@ -697,6 +947,11 @@ export class SpecialRoomManager {
           this.entities._spawnSingleLoot(b.x, b.z, 'aether', 1, 1.8);
           this.entities._spawnSingleLoot(b.x, b.z, 'moss', 1, 2.0);
         }
+      }
+    }
+    if (this.room?.type === 'clockwork_chamber' && !this.clockworkJammed && this.obelisk && palette === 'breach') {
+      if (Math.hypot(this.obelisk.x - x, this.obelisk.z - z) <= radius + 2.4) {
+        this._jamClockwork();
       }
     }
   }
@@ -852,7 +1107,7 @@ export class SpecialRoomManager {
 
   getDebugState() {
     if (!this.room) return null;
-    const anchor = this.kiln || this.well || this.weaponRack || this.planters[0] || this.centerWorld;
+    const anchor = this.kiln || this.well || this.weaponRack || this.planters[0] || this.gearPlate || this.centerWorld;
     return {
       type: this.room.type,
       name: this.room.name,
@@ -874,6 +1129,8 @@ export class SpecialRoomManager {
       plantersHarvested: this.plantersHarvested,
       plantersScorched: this.plantersScorched,
       bellJarsBroken: this.bellJarsBroken,
+      clockworkJammed: this.clockworkJammed,
+      relicClaimed: this.relicClaimed,
       propsCount: this.props.length,
     };
   }
@@ -907,5 +1164,12 @@ export class SpecialRoomManager {
     this.plantersHarvested = 0;
     this.plantersScorched = 0;
     this.bellJarsBroken = 0;
+    this.gearPlate = null;
+    this.obelisk = null;
+    this.pendulumArch = null;
+    this.clockworkJammed = false;
+    this.relicClaimed = false;
+    this._clockTimer = 2.4;
+    this._clockTelegraph = 0;
   }
 }

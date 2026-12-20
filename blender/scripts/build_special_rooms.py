@@ -486,11 +486,106 @@ def build_watering_can():
     export_asset("watering_can", all_objs)
 
 
+def build_gear_floor_plate():
+    """Chunky circular brass-and-iron cogwheel floor plate (~1.92 x 1.92 x 0.12m, min_z==0, <= 1600 tris)."""
+    clear_scene()
+    m = make_mats()
+    root = make_empty("Root")
+    base_parts = [
+        # Recessed dark iron circular bed sitting flush at z=0.0
+        sculpt_clay(add_prim("BedDisc", 'cylinder', loc=(0, 0, 0.032), r1=0.95, r2=0.92, depth=0.064, segments=20, mat=m["charred"], parent=root), subsurf=0, lump_amp=0.005, seed=1500),
+        sculpt_clay(add_prim("OuterRim", 'torus', loc=(0, 0, 0.064), major=0.90, minor=0.055, major_seg=20, min_seg=6, mat=m["iron"], parent=root), subsurf=0, lump_amp=0.004, seed=1501),
+    ]
+    join_objects(base_parts, "GearPlateBaseMesh")
+
+    # Separate named GearWheel rotating center disc/spokes/teeth!
+    gear_parts = [
+        sculpt_clay(add_prim("GearHub", 'cylinder', loc=(0, 0, 0.072), r1=0.22, r2=0.20, depth=0.092, segments=12, mat=m["brass"], parent=root), bevel_width=0.012, bevel_segments=1, subsurf=0, lump_amp=0.003, seed=1504),
+        sculpt_clay(add_prim("GearRing", 'torus', loc=(0, 0, 0.076), major=0.60, minor=0.048, major_seg=18, min_seg=6, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.003, seed=1505),
+        sculpt_clay(add_prim("HubGlow", 'cylinder', loc=(0, 0, 0.118), r1=0.095, r2=0.085, depth=0.022, segments=10, mat=m["glow"], parent=root), subsurf=0, lump_amp=0.002, seed=1506),
+    ]
+    # 6 brass radial spokes
+    for i in range(6):
+        ang = i * (math.pi / 3.0)
+        gear_parts.append(sculpt_clay(add_prim(f"Spoke_{i}", 'box', loc=(math.cos(ang) * 0.39, math.sin(ang) * 0.39, 0.074), rot=(0, 0, ang), size=(0.40, 0.095, 0.054), mat=m["iron"], parent=root), bevel_width=0.010, bevel_segments=1, subsurf=0, lump_amp=0.002, seed=1510 + i))
+    # 12 outer cogwheel teeth around gear ring
+    for i in range(12):
+        ang = i * (math.pi / 6.0)
+        gear_parts.append(sculpt_clay(add_prim(f"Tooth_{i}", 'box', loc=(math.cos(ang) * 0.72, math.sin(ang) * 0.72, 0.074), rot=(0, 0, ang), size=(0.18, 0.125, 0.058), mat=m["brass"] if i % 2 == 0 else m["iron"], parent=root), bevel_width=0.010, bevel_segments=1, subsurf=0, lump_amp=0.002, seed=1520 + i))
+    join_objects(gear_parts, "GearWheel")
+
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("gear_floor_plate", all_objs)
+
+
+def build_pressure_obelisk():
+    """Tall stone timing totem (~0.76 x 0.76 x 1.96m, <= 1400 tris) with named 'GlyphRings' node."""
+    clear_scene()
+    m = make_mats()
+    root = make_empty("Root")
+    parts = [
+        sculpt_clay(add_prim("Base", 'box', loc=(0, 0, 0.13), size=(0.76, 0.76, 0.26), mat=m["stone_alt"], parent=root), bevel_width=0.032, bevel_segments=1, subsurf=0, lump_amp=0.012, seed=1540),
+        sculpt_clay(add_prim("Shaft", 'cylinder', loc=(0, 0, 0.94), r1=0.28, r2=0.19, depth=1.42, segments=6, mat=m["stone"], parent=root), bevel_width=0.020, bevel_segments=1, subsurf=0, lump_amp=0.012, seed=1541),
+        sculpt_clay(add_prim("Apex", 'cylinder', loc=(0, 0, 1.80), r1=0.20, r2=0.02, depth=0.34, segments=6, mat=m["iron"], parent=root), subsurf=0, lump_amp=0.006, seed=1542),
+        # Forged brass collar brackets
+        sculpt_clay(add_prim("CollarLow", 'torus', loc=(0, 0, 0.30), major=0.29, minor=0.032, major_seg=12, min_seg=5, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.003, seed=1543),
+        sculpt_clay(add_prim("CollarTop", 'torus', loc=(0, 0, 1.62), major=0.21, minor=0.028, major_seg=12, min_seg=5, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.003, seed=1544),
+    ]
+    join_objects(parts, "ObeliskBodyMesh")
+
+    # Separate named GlyphRings mesh: 3 glowing timing glyph bands!
+    glyph_parts = [
+        sculpt_clay(add_prim("Glyph_0", 'torus', loc=(0, 0, 0.62), major=0.285, minor=0.028, major_seg=16, min_seg=6, mat=m["glow"], parent=root), subsurf=0, lump_amp=0.003, seed=1550),
+        sculpt_clay(add_prim("Glyph_1", 'torus', loc=(0, 0, 1.00), major=0.258, minor=0.026, major_seg=16, min_seg=6, mat=m["flame_core"], parent=root), subsurf=0, lump_amp=0.003, seed=1551),
+        sculpt_clay(add_prim("Glyph_2", 'torus', loc=(0, 0, 1.36), major=0.232, minor=0.024, major_seg=16, min_seg=6, mat=m["glow"], parent=root), subsurf=0, lump_amp=0.003, seed=1552),
+    ]
+    join_objects(glyph_parts, "GlyphRings")
+
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("pressure_obelisk", all_objs)
+
+
+def build_pendulum_arch():
+    """Iron & stone gantry arch (~1.62 x 0.72 x 1.72m, <= 1600 tris) framing dais & 'RelicCore'."""
+    clear_scene()
+    m = make_mats()
+    root = make_empty("Root")
+    parts = [
+        # Raised stepped stone dais base
+        sculpt_clay(add_prim("DaisBase", 'box', loc=(0, 0, 0.12), size=(1.58, 0.72, 0.24), mat=m["stone_alt"], parent=root), bevel_width=0.028, bevel_segments=1, subsurf=0, lump_amp=0.010, seed=1560),
+        sculpt_clay(add_prim("Pedestal", 'cylinder', loc=(0, 0, 0.38), r1=0.26, r2=0.22, depth=0.30, segments=10, mat=m["brass"], parent=root), bevel_width=0.016, bevel_segments=1, subsurf=0, lump_amp=0.004, seed=1561),
+    ]
+    # Twin iron & stone gantry pillars framing the dais
+    for s in (-1, 1):
+        parts.append(sculpt_clay(add_prim(f"GantryPillar_{s}", 'box', loc=(s * 0.62, 0, 0.86), size=(0.24, 0.34, 1.28), mat=m["iron"], parent=root), bevel_width=0.024, bevel_segments=1, subsurf=0, lump_amp=0.007, seed=1562 + s))
+        parts.append(sculpt_clay(add_prim(f"PillarBand_{s}", 'box', loc=(s * 0.62, 0, 0.88), size=(0.28, 0.38, 0.14), mat=m["brass"], parent=root), bevel_width=0.014, bevel_segments=1, subsurf=0, lump_amp=0.003, seed=1564 + s))
+    # Overhead stone & brass gantry lintel arch + clock gear emblem
+    parts.append(sculpt_clay(add_prim("ArchLintel", 'box', loc=(0, 0, 1.56), size=(1.60, 0.42, 0.26), mat=m["stone_alt"], parent=root), bevel_width=0.028, bevel_segments=1, subsurf=0, lump_amp=0.010, seed=1568))
+    parts.append(sculpt_clay(add_prim("ArchGear", 'torus', loc=(0, -0.22, 1.56), rot=(math.pi * 0.5, 0, 0), major=0.18, minor=0.032, major_seg=12, min_seg=5, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.003, seed=1569))
+    parts.append(sculpt_clay(add_prim("ArchKey", 'cylinder', loc=(0, 0, 1.66), rot=(math.pi * 0.5, 0, 0), r1=0.16, r2=0.14, depth=0.46, segments=8, mat=m["iron"], parent=root), subsurf=0, lump_amp=0.004, seed=1570))
+    join_objects(parts, "PendulumArchBodyMesh")
+
+    # Separate named RelicCore glowing brass/amber clockwork relic perched cleanly inside!
+    relic_parts = [
+        sculpt_clay(add_prim("RelicOctaTop", 'cylinder', loc=(0, 0, 0.84), r1=0.16, r2=0.02, depth=0.26, segments=6, mat=m["flame_core"], parent=root), subsurf=0, lump_amp=0.004, seed=1580),
+        sculpt_clay(add_prim("RelicOctaBot", 'cylinder', loc=(0, 0, 0.64), r1=0.02, r2=0.16, depth=0.16, segments=6, mat=m["glow"], parent=root), subsurf=0, lump_amp=0.004, seed=1581),
+        sculpt_clay(add_prim("RelicHalo", 'torus', loc=(0, 0, 0.74), rot=(0.42, -0.28, 0), major=0.22, minor=0.020, major_seg=16, min_seg=5, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.002, seed=1582),
+    ]
+    join_objects(relic_parts, "RelicCore")
+
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("pendulum_arch", all_objs)
+
+
 ROOMS = {
     "master_kiln": [build_kiln_furnace, build_clay_crucible, build_drying_rack],
     "wishing_well": [build_wishing_well, build_moss_lantern],
     "goblin_armory": [build_weapon_rack, build_powder_crate_stack, build_banner_goblin],
     "apothecary_greenhouse": [build_planter_bed, build_glass_bell_jar, build_watering_can],
+    "clockwork_chamber": [build_gear_floor_plate, build_pressure_obelisk, build_pendulum_arch],
 }
 
 

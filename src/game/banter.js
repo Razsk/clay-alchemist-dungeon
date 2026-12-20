@@ -210,6 +210,18 @@ const BANTER_BANK = {
     'Well… at least the soot smells faintly minty.',
     'Note to self: skip the fireball in the greenhouse!',
   ],
+  special_clockwork_jam: [
+    'CLUNK! Silence at last — take that, ticking obelisk!',
+    'Jam one brass cog and the whole room politely naps!',
+    'Precision sabotage! My favorite clockwork repair.',
+    'Stopped on the chime! Smooth sailing across the gears.',
+  ],
+  special_clockwork_relic: [
+    'A gilded clockwork heart! Plus extra bounce in my boots!',
+    'Tick-tock treasure! Feeling sturdier already!',
+    'Max vitality AND spare flasks — marvelous craftsmanship!',
+    'Shiny relic pocketed! The pendulum approves.',
+  ],
 };
 
 const EVENT_THEMES = {
@@ -247,6 +259,8 @@ const EVENT_THEMES = {
   special_armory_blast: 'alchemist',
   special_greenhouse_harvest: 'alchemist',
   special_greenhouse_scorch: 'alchemist',
+  special_clockwork_jam: 'alchemist',
+  special_clockwork_relic: 'alchemist',
 };
 
 const VALID_THEMES = ['alchemist', 'goblin', 'bomber', 'brute', 'thief'];
@@ -260,7 +274,7 @@ const DEFAULT_HEIGHTS = {
 };
 
 const HIGH_PRIORITY_EVENTS = new Set([
-  'room_demo', 'thief_killed', 'wall_breach', 'floor_start', 'gas_ignite', 'pentagram_root', 'boss_spot', 'boss_defeated', 'special_kiln_temper', 'special_kiln_ignite', 'special_well_bless', 'special_well_curse', 'special_armory_clean', 'special_armory_blast', 'special_greenhouse_harvest', 'special_greenhouse_scorch',
+  'room_demo', 'thief_killed', 'wall_breach', 'floor_start', 'gas_ignite', 'pentagram_root', 'boss_spot', 'boss_defeated', 'special_kiln_temper', 'special_kiln_ignite', 'special_well_bless', 'special_well_curse', 'special_armory_clean', 'special_armory_blast', 'special_greenhouse_harvest', 'special_greenhouse_scorch', 'special_clockwork_jam', 'special_clockwork_relic',
 ]);
 const MAX_ACTIVE_BUBBLES = 4;
 const GLOBAL_COOLDOWN = 1.4;

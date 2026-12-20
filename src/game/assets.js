@@ -18,6 +18,7 @@ export const MODEL_LIST = [
   'wishing_well', 'moss_lantern',
   'weapon_rack', 'powder_crate_stack', 'banner_goblin',
   'planter_bed', 'glass_bell_jar', 'watering_can',
+  'gear_floor_plate', 'pressure_obelisk', 'pendulum_arch',
 ];
 
 const TEXTURE_KEYS = [
