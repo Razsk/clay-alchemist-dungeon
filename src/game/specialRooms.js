@@ -1089,29 +1089,7 @@ export class SpecialRoomManager {
       this.effects.spawnExplosion(this._tmpVec, 2.2, 'ember');
       for (let i = 0; i < 2; i++) {
         const ang = i * Math.PI + 0.5;
-        const resolved = this.dungeon.resolveCircleCollision(tx + Math.cos(ang) * 1.9, tz + Math.sin(ang) * 1.9, 0.36);
-        const m = this.assets.clone('goblin_grunt');
-        m.position.set(resolved.x, 0, resolved.z);
-        m.add(this.effects.createContactShadow(0.48, 0.94));
-        this.entities.group.add(m);
-        this.entities.goblins.push({
-          mesh: m,
-          rig: {
-            torso: m.getObjectByName('Torso'),
-            head: m.getObjectByName('Head'),
-            lArm: m.getObjectByName('LeftArm'),
-            rArm: m.getObjectByName('RightArm'),
-            lLeg: m.getObjectByName('LeftLeg'),
-            rLeg: m.getObjectByName('RightLeg'),
-          },
-          rootRing: this.entities._createRootRing(m),
-          speakerId: this.entities._nextSpeakerId++,
-          x: resolved.x, z: resolved.z, homeX: resolved.x, homeZ: resolved.z,
-          type: 'goblin_grunt', hp: 40, maxHp: 40, radius: 0.36, height: 1.15, speed: 2.85,
-          facing: Math.PI * 0.5, phase: Math.random() * 10, attackCooldown: 1.5, hurtTimer: 0, rootedTimer: 0,
-          vx: 0, vz: 0, dead: false, aiState: 'chase', patrol: [{ x: resolved.x, z: resolved.z }],
-          patrolIdx: 0, waitTimer: 0, loseSightTimer: 0, alertTimer: 0, hopTimer: 0.3, panicCooldown: 0, patrolBanterTimer: 6.0,
-        });
+        this.entities.spawnBonusGoblin?.(tx + Math.cos(ang) * 1.9, tz + Math.sin(ang) * 1.9, 'goblin_grunt', 'chase');
       }
       this._tmpVec.set(tx, 1.9, tz);
       this.effects.spawnPopup('SNAKE EYES! AMBUSH!', this._tmpVec, '#ff6e52');
@@ -1674,53 +1652,7 @@ export class SpecialRoomManager {
       }
       for (let i = 0; i < 2; i++) {
         const ang = i * Math.PI + 0.6;
-        const sx = wx + Math.cos(ang) * 1.9;
-        const sz = wz + Math.sin(ang) * 1.9;
-        const resolved = this.dungeon.resolveCircleCollision(sx, sz, 0.36);
-        const m = this.assets.clone('goblin_grunt');
-        m.position.set(resolved.x, 0, resolved.z);
-        m.add(this.effects.createContactShadow(0.48, 0.94));
-        this.entities.group.add(m);
-        this.entities.goblins.push({
-          mesh: m,
-          rig: {
-            torso: m.getObjectByName('Torso'),
-            head: m.getObjectByName('Head'),
-            lArm: m.getObjectByName('LeftArm'),
-            rArm: m.getObjectByName('RightArm'),
-            lLeg: m.getObjectByName('LeftLeg'),
-            rLeg: m.getObjectByName('RightLeg'),
-          },
-          rootRing: this.entities._createRootRing(m),
-          speakerId: this.entities._nextSpeakerId++,
-          x: resolved.x,
-          z: resolved.z,
-          homeX: resolved.x,
-          homeZ: resolved.z,
-          type: 'goblin_grunt',
-          hp: 40,
-          maxHp: 40,
-          radius: 0.36,
-          height: 1.15,
-          speed: 2.85,
-          facing: Math.PI * 0.5,
-          phase: Math.random() * 10,
-          attackCooldown: 1.5,
-          hurtTimer: 0,
-          rootedTimer: 0,
-          vx: 0,
-          vz: 0,
-          dead: false,
-          aiState: 'chase',
-          patrol: [{ x: resolved.x, z: resolved.z }],
-          patrolIdx: 0,
-          waitTimer: 0,
-          loseSightTimer: 0,
-          alertTimer: 0,
-          hopTimer: 0.3,
-          panicCooldown: 0,
-          patrolBanterTimer: 6.0,
-        });
+        this.entities.spawnBonusGoblin?.(wx + Math.cos(ang) * 1.9, wz + Math.sin(ang) * 1.9, 'goblin_grunt', 'chase');
       }
       this._tmpVec.set(wx, 2.4, wz);
       this.effects.spawnPopup('CHEEKY CURSE!', this._tmpVec, '#c88cff');

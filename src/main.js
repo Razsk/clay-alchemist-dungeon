@@ -127,6 +127,21 @@ const minimapCanvas = document.getElementById('minimap-canvas');
 const minimapWrap = document.getElementById('minimap-wrap');
 const dashPill = document.getElementById('dash-pill');
 const dashFill = document.getElementById('dash-fill');
+const dashKbd = document.getElementById('dash-kbd');
+const throwModePill = document.getElementById('throw-mode-pill');
+const throwModeKbd = document.getElementById('throw-mode-kbd');
+const throwModeLabel = document.getElementById('throw-mode-label');
+const throwModeSub = document.getElementById('throw-mode-sub');
+const potionCycleHint = document.getElementById('potion-cycle-hint');
+const compassHint = document.getElementById('compass-hint');
+const minimapHint = document.getElementById('minimap-hint');
+const healHotkey = document.getElementById('heal-hotkey');
+const wardHotkey = document.getElementById('ward-hotkey');
+const interactKbd = document.getElementById('interact-kbd');
+const titleControllerBadge = document.getElementById('title-controller-badge');
+const btnIntroSkip = document.getElementById('btn-intro-skip');
+const controllerStatusText = document.getElementById('controller-status-text');
+const chkStickAutoThrow = document.getElementById('chk-stick-auto-throw');
 const pauseSeed = document.getElementById('pause-seed');
 const titleRecordsEl = document.getElementById('title-records');
 const recTitleFloor = document.getElementById('rec-title-floor');
@@ -188,6 +203,9 @@ const btnAnimSmooth = document.getElementById('btn-anim-smooth');
 const chkPerfHud = document.getElementById('chk-perf-hud');
 const chkPerfAlerts = document.getElementById('chk-perf-alerts');
 const btnSettingsPerf = document.getElementById('btn-settings-perf');
+const fpsCapBtnEls = Array.from(document.querySelectorAll('#fps-cap-group .seg-btn[data-fps-cap]'));
+const gfxQualityBtnEls = Array.from(document.querySelectorAll('#graphics-quality-group .seg-btn[data-gfx-quality]'));
+const gfxQualityHint = document.getElementById('gfx-quality-hint');
 const perfPill = document.getElementById('perf-pill');
 const perfDot = document.getElementById('perf-dot');
 const perfFpsEl = document.getElementById('perf-fps');
@@ -217,11 +235,11 @@ const recipeBtnEls = Array.from(document.querySelectorAll('button.craft-btn[data
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.info.autoReset = false;
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.06;
 
@@ -240,7 +258,12 @@ const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerH
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.38, 0.94);
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(Math.max(1, Math.floor(window.innerWidth * 0.5)), Math.max(1, Math.floor(window.innerHeight * 0.5))),
+  0.24,
+  0.38,
+  0.94,
+);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
@@ -293,6 +316,39 @@ const entities = new EntityManager(scene, assets, dungeon, effects, audio, light
 entities.banter = banter;
 entities.setHpBarsContainer?.(entityHpBarsEl);
 
+const GRAPHICS_PRESETS = {
+  low: {
+    label: 'Low: Bloom Off • Shadows Off • 75% Scale',
+    bloom: false,
+    shadowSize: 0,
+    maxDpr: 1.0,
+    scale: 0.75,
+  },
+  balanced: {
+    label: 'Balanced: Bloom Off • 512px Shadows • 100% Scale',
+    bloom: false,
+    shadowSize: 512,
+    maxDpr: 1.25,
+    scale: 1.0,
+  },
+  high: {
+    label: 'High: Bloom On • 1024px Shadows • 100% Scale',
+    bloom: true,
+    shadowSize: 1024,
+    maxDpr: 1.5,
+    scale: 1.0,
+  },
+};
+
+function computeEffectivePixelRatio(quality) {
+  const preset = GRAPHICS_PRESETS[quality] || GRAPHICS_PRESETS.high;
+  return Math.max(0.5, Math.min(window.devicePixelRatio || 1, preset.maxDpr) * preset.scale);
+}
+
+let activeFpsCap = 60;
+let activeGraphicsQuality = 'high';
+let lastActiveRenderNow = -Infinity;
+
 // Persistent settings & personal best records
 const savedSettings = loadJsonStorage(SETTINGS_KEY, {
   sfxVol: 85,
@@ -306,6 +362,9 @@ const savedSettings = loadJsonStorage(SETTINGS_KEY, {
   autoTurnCamera: false,
   autoTurnSpeed: 100,
   smoothAnimation: false,
+  stickAutoThrow: false,
+  fpsCap: 60,
+  graphicsQuality: 'high',
   showPerfHud: true,
   perfAutoPopup: true,
 });
@@ -367,6 +426,43 @@ function syncAnimModeUi(smooth) {
   }
 }
 
+function syncFpsCapUi(cap) {
+  const norm = cap === 30 ? 30 : (cap === 0 ? 0 : 60);
+  activeFpsCap = norm;
+  for (const btn of fpsCapBtnEls) {
+    const active = Number(btn.dataset.fpsCap) === norm;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-checked', String(active));
+  }
+}
+
+function applyGraphicsQuality(quality) {
+  const key = GRAPHICS_PRESETS[quality] ? quality : 'high';
+  const preset = GRAPHICS_PRESETS[key];
+  activeGraphicsQuality = key;
+  bloomPass.enabled = preset.bloom;
+
+  const shadowsOn = preset.shadowSize > 0;
+  renderer.shadowMap.enabled = shadowsOn;
+  lighting.keyLight.castShadow = shadowsOn;
+  if (shadowsOn && (lighting.keyLight.shadow.mapSize.x !== preset.shadowSize || !lighting.keyLight.shadow.map)) {
+    lighting.keyLight.shadow.map?.dispose?.();
+    lighting.keyLight.shadow.map = null;
+    lighting.keyLight.shadow.mapSize.set(preset.shadowSize, preset.shadowSize);
+  }
+
+  renderer.setPixelRatio(computeEffectivePixelRatio(key));
+  onResize();
+
+  for (const btn of gfxQualityBtnEls) {
+    const active = btn.dataset.gfxQuality === key;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-checked', String(active));
+  }
+  if (gfxQualityHint) gfxQualityHint.textContent = preset.label;
+  markRenderDirty(true);
+}
+
 function applySavedSettings() {
   const sfx = Math.max(0, Math.min(100, Number(savedSettings.sfxVol ?? 85)));
   const mus = Math.max(0, Math.min(100, Number(savedSettings.musicVol ?? 70)));
@@ -401,9 +497,14 @@ function applySavedSettings() {
   controls.setAutoTurnSpeed((turnSpeedPct / 100) * BASE_AUTO_TURN_SPEED);
   syncAutoTurnSpeedUi(autoTurn);
   syncAnimModeUi(Boolean(savedSettings.smoothAnimation));
+  const stickAuto = Boolean(savedSettings.stickAutoThrow);
+  if (chkStickAutoThrow) chkStickAutoThrow.checked = stickAuto;
+  controls.setStickAutoThrow?.(stickAuto);
   const showPerfHud = savedSettings.showPerfHud !== false;
   const perfAutoPopup = savedSettings.perfAutoPopup !== false;
   if (chkPerfHud) chkPerfHud.checked = showPerfHud;
+  syncFpsCapUi(Number(savedSettings.fpsCap ?? 60));
+  applyGraphicsQuality(savedSettings.graphicsQuality || 'high');
   if (perfPill) perfPill.classList.toggle('hidden', !showPerfHud);
   if (chkPerfAlerts) chkPerfAlerts.checked = perfAutoPopup;
 }
@@ -436,6 +537,254 @@ let toastTimer = 0;
 let activePrompt = null;
 let portalBanterPlayed = false;
 let activeAlchemyStation = null;
+let prevGamepadConnected = false;
+
+function shortenControllerName(name) {
+  const clean = String(name || 'Controller').trim();
+  if (!clean) return 'Controller';
+  const stripped = clean.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  const base = stripped || clean;
+  return base.length > 36 ? `${base.slice(0, 33)}…` : base;
+}
+
+function getActiveOverlayElement() {
+  const order = [
+    perfModal,
+    specialModal,
+    alchemyModal,
+    helpModal,
+    settingsModal,
+    pauseOverlay,
+    introOverlay,
+    endOverlay,
+    exitOverlay,
+    titleOverlay,
+  ];
+  for (const el of order) {
+    if (el && !el.classList.contains('hidden')) return el;
+  }
+  return null;
+}
+
+function isElementVisibleInOverlay(el, container) {
+  if (!el || el.disabled) return false;
+  if (el.getAttribute?.('aria-hidden') === 'true') return false;
+  let cur = el;
+  while (cur && cur !== container) {
+    if (cur.classList?.contains('hidden')) return false;
+    cur = cur.parentElement;
+  }
+  const rect = el.getBoundingClientRect?.();
+  return !rect || (rect.width > 0 && rect.height > 0);
+}
+
+function getFocusableInOverlay(overlay) {
+  if (!overlay) return [];
+  const raw = Array.from(overlay.querySelectorAll(
+    'button:not([disabled]), a[href], input:not([disabled]):not([type="hidden"]), [tabindex]:not([tabindex="-1"])',
+  ));
+  return raw.filter((el) => isElementVisibleInOverlay(el, overlay));
+}
+
+function autoFocusOverlayPrimary(overlay) {
+  if (!controls.isGamepadMode?.()) return;
+  const targetOverlay = overlay || getActiveOverlayElement();
+  if (!targetOverlay) return;
+  if (targetOverlay.contains(document.activeElement) && isElementVisibleInOverlay(document.activeElement, targetOverlay)) {
+    return;
+  }
+  const focusables = getFocusableInOverlay(targetOverlay);
+  if (!focusables.length) return;
+  const preferred = focusables.find((el) => el.classList?.contains('primary'))
+    || focusables.find((el) => !el.classList?.contains('clay-icon-btn'))
+    || focusables[0];
+  preferred?.focus?.({ preventScroll: true });
+}
+
+function syncThrowModeUi() {
+  const isBounce = controls.throwMode === 'bounce';
+  const isGp = Boolean(controls.isGamepadMode?.());
+  if (throwModePill) {
+    throwModePill.classList.toggle('is-bounce', isBounce);
+    throwModePill.title = isGp
+      ? (isBounce
+        ? 'Throw Mode: Bouncing (RT Bounce • LT Lob • B toggle)'
+        : 'Throw Mode: Standard Lob (RT Lob • LT Bounce • B toggle)')
+      : (isBounce
+        ? 'Throw Mode: Bouncing (LMB / MMB Bounce • Click pill to switch to Lob)'
+        : 'Throw Mode: Standard Lob (LMB Lob • MMB Bounce • Click pill to switch)');
+  }
+  if (throwModeKbd) throwModeKbd.textContent = isGp ? 'B' : 'MMB';
+  if (throwModeLabel) throwModeLabel.textContent = isBounce ? 'Bounce' : 'Lob';
+  if (throwModeSub) throwModeSub.textContent = isBounce ? 'Floor Ricochet' : 'Arc Throw';
+}
+
+function syncControllerUi() {
+  const isGp = Boolean(controls.isGamepadMode?.());
+  const connected = Boolean(controls.gamepadConnected);
+  document.body.classList.toggle('gamepad-mode', isGp);
+
+  if (dashKbd) dashKbd.textContent = isGp ? 'A' : 'Space';
+  if (compassHint) compassHint.textContent = isGp ? 'LB/RB' : 'Q/E';
+  if (minimapHint) minimapHint.textContent = isGp ? 'L3' : 'M';
+  if (healHotkey) healHotkey.textContent = isGp ? '▲' : '5';
+  if (wardHotkey) wardHotkey.textContent = isGp ? '▼' : '6';
+  if (potionCycleHint) potionCycleHint.classList.toggle('hidden', !isGp);
+  if (rootedBanner) {
+    rootedBanner.textContent = isGp
+      ? '✦ ROOTED! Aim, Throw, Elixir [▲] & Ward [▼] Active'
+      : '✦ ROOTED! Aim, Throw, Elixir [5] & Ward [6] Active';
+  }
+  if (btnIntroSkip) {
+    btnIntroSkip.textContent = isGp ? 'Skip Intro [B / Menu]' : 'Skip Intro [Space / Esc]';
+  }
+  if (titleControllerBadge) {
+    titleControllerBadge.classList.toggle('hidden', !connected);
+    titleControllerBadge.textContent = connected
+      ? `🎮 ${shortenControllerName(controls.gamepadName)} — Press A to Enter`
+      : '';
+  }
+  if (controllerStatusText) {
+    if (connected) {
+      controllerStatusText.textContent = `Connected: ${controls.gamepadName || 'Standard Gamepad'} (${isGp ? 'Controller mode active' : 'Press any button to switch to controller mode'}).`;
+    } else {
+      controllerStatusText.textContent = 'No controller detected — connect a gamepad and press any button.';
+    }
+  }
+  syncThrowModeUi();
+}
+
+function setHelpControlsView(view = 'kbm') {
+  const mode = view === 'gamepad' ? 'gamepad' : 'kbm';
+  const kbmPanel = document.getElementById('controls-sub-kbm');
+  const gpPanel = document.getElementById('controls-sub-gamepad');
+  if (kbmPanel) kbmPanel.classList.toggle('hidden', mode !== 'kbm');
+  if (gpPanel) gpPanel.classList.toggle('hidden', mode !== 'gamepad');
+  helpModal.querySelectorAll('.controls-sub-btn').forEach((btn) => {
+    const active = btn.dataset.controlsView === mode;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+}
+
+function handleControllerUiNav(action) {
+  if (!action) return;
+  const overlay = getActiveOverlayElement();
+  if (!overlay) return;
+
+  if (overlay === introOverlay) {
+    if (action.type === 'confirm' || action.type === 'alt' || action.type === 'right') {
+      audio.playUiClick?.();
+      playIntroBeat(introIndex + 1);
+    } else if (action.type === 'back') {
+      audio.playUiClick?.();
+      finishIntro();
+    }
+    return;
+  }
+
+  if (overlay === helpModal && (action.type === 'tabPrev' || action.type === 'tabNext')) {
+    const tabs = Array.from(helpModal.querySelectorAll('.help-tab'));
+    if (tabs.length) {
+      const idx = Math.max(0, tabs.findIndex((t) => t.classList.contains('active')));
+      const dir = action.type === 'tabNext' ? 1 : -1;
+      const nextTab = tabs[(idx + dir + tabs.length) % tabs.length];
+      if (nextTab?.dataset?.tab) {
+        audio.playUiClick?.();
+        openHelpTab(nextTab.dataset.tab);
+      }
+    }
+    return;
+  }
+
+  if (action.type === 'scroll') {
+    const delta = (Number(action.y) || 0) * 420 * (Number(action.dt) || 0.016);
+    overlay.scrollTop += delta;
+    return;
+  }
+
+  if (action.type === 'back') {
+    if (overlay === titleOverlay) return;
+    if (overlay === perfModal) {
+      audio.playUiClick?.();
+      closePerfModal();
+    } else if (overlay === specialModal) {
+      audio.playUiClick?.();
+      closeSpecialModal();
+    } else if (overlay === alchemyModal) {
+      closeAlchemyModal();
+    } else if (overlay === helpModal) {
+      audio.playUiClick?.();
+      helpModal.classList.add('hidden');
+      unmountPreviewIfIdle();
+      syncUiBlocked();
+    } else if (overlay === settingsModal) {
+      closeSettings();
+    } else if (overlay === pauseOverlay) {
+      audio.playUiClick?.();
+      setPause(false);
+    } else if (overlay === endOverlay) {
+      audio.playUiClick?.();
+      quitToTitle();
+    } else if (overlay === exitOverlay) {
+      document.getElementById('btn-reopen-workshop')?.click();
+    }
+    return;
+  }
+
+  const focusables = getFocusableInOverlay(overlay);
+  if (!focusables.length) return;
+  let active = overlay.contains(document.activeElement) && isElementVisibleInOverlay(document.activeElement, overlay)
+    ? document.activeElement
+    : null;
+
+  if (action.type === 'up' || action.type === 'down' || action.type === 'left' || action.type === 'right') {
+    if (active && active.tagName === 'INPUT' && active.type === 'range' && (action.type === 'left' || action.type === 'right')) {
+      const step = Number(active.step) || 5;
+      const min = Number(active.min ?? 0);
+      const max = Number(active.max ?? 100);
+      const cur = Number(active.value ?? min);
+      const next = Math.max(min, Math.min(max, cur + (action.type === 'right' ? step : -step)));
+      if (next !== cur) {
+        active.value = String(next);
+        active.dispatchEvent(new Event('input', { bubbles: true }));
+        audio.playUiClick?.();
+      }
+      return;
+    }
+
+    if (!active) {
+      autoFocusOverlayPrimary(overlay);
+      audio.playUiClick?.();
+      return;
+    }
+
+    const idx = focusables.indexOf(active);
+    const dir = (action.type === 'down' || action.type === 'right') ? 1 : -1;
+    const nextEl = focusables[(idx + dir + focusables.length) % focusables.length];
+    if (nextEl) {
+      nextEl.focus({ preventScroll: true });
+      nextEl.scrollIntoView?.({ block: 'nearest' });
+      audio.playUiClick?.();
+    }
+    return;
+  }
+
+  if (action.type === 'confirm') {
+    if (!active) {
+      autoFocusOverlayPrimary(overlay);
+      active = overlay.contains(document.activeElement) ? document.activeElement : focusables[0];
+    }
+    if (!active) return;
+    if (active.tagName === 'INPUT' && active.type === 'checkbox') {
+      active.checked = !active.checked;
+      active.dispatchEvent(new Event('change', { bubbles: true }));
+      audio.playUiClick?.();
+    } else if (typeof active.click === 'function') {
+      active.click();
+    }
+  }
+}
 
 // Frame-time spike diagnostics
 let maxFrameDtMs = 0;
@@ -513,6 +862,7 @@ const perfMonitor = new PerfMonitor({
   },
 });
 perfMonitor.setAlertsEnabled(savedSettings.perfAutoPopup !== false);
+perfMonitor.setFpsCap(activeFpsCap);
 
 document.addEventListener('visibilitychange', () => {
   perfMonitor.notifyVisibilityChange(document.hidden);
@@ -584,6 +934,7 @@ function openPerfModal(reportOrReason = null) {
   unmountPreviewIfIdle();
   markRenderDirty(true);
   syncUiBlocked();
+  autoFocusOverlayPrimary(perfModal);
 }
 
 function closePerfModal() {
@@ -855,6 +1206,7 @@ function quitToTitle() {
   }
   markRenderDirty(true);
   syncUiBlocked();
+  autoFocusOverlayPrimary(titleOverlay);
 }
 
 function exitToDesktop() {
@@ -925,6 +1277,9 @@ function openHelpTab(tabName = 'controls') {
   alchemyModal?.classList.add('hidden');
   specialModal?.classList.add('hidden');
   perfMonitor.setSuspended(false);
+  if (tabName === 'controls') {
+    setHelpControlsView(controls.isGamepadMode?.() ? 'gamepad' : 'kbm');
+  }
   if (tabName === 'recipes') {
     showMaterialPreview('reagent_sulfur');
   } else {
@@ -932,6 +1287,7 @@ function openHelpTab(tabName = 'controls') {
   }
   markRenderDirty(true);
   syncUiBlocked();
+  autoFocusOverlayPrimary(helpModal);
 }
 
 function toggleHelp() {
@@ -957,6 +1313,7 @@ function openSettings() {
   unmountPreviewIfIdle();
   markRenderDirty(true);
   syncUiBlocked();
+  autoFocusOverlayPrimary(settingsModal);
 }
 
 function closeSettings() {
@@ -1023,6 +1380,7 @@ function openAlchemyModal(station = null) {
   showAlchemyPreview('ember_pack', 'potion_ember');
   markRenderDirty(true);
   syncUiBlocked();
+  autoFocusOverlayPrimary(alchemyModal);
 }
 
 function closeAlchemyModal() {
@@ -1084,6 +1442,7 @@ function openSpecialModal(payload = {}) {
   unmountPreviewIfIdle();
   markRenderDirty(true);
   syncUiBlocked();
+  autoFocusOverlayPrimary(specialModal);
 }
 
 function closeSpecialModal() {
@@ -1108,6 +1467,7 @@ function setPause(flag) {
   perfMonitor.setSuspended(paused);
   markRenderDirty(true);
   syncUiBlocked();
+  if (paused) autoFocusOverlayPrimary(pauseOverlay);
 }
 
 function descendFloor() {
@@ -1159,6 +1519,7 @@ entities.onPlayerHit = (hp) => {
     ].map(([l, v]) => `<div class="end-stat"><div class="val">${v}</div><div class="lbl">${l}</div></div>`).join('');
     endOverlay.classList.remove('hidden');
     syncUiBlocked();
+    autoFocusOverlayPrimary(endOverlay);
   }
 };
 
@@ -1222,6 +1583,33 @@ controls.onHelpToggle = () => {
   if (introActive || !loadingScreen.classList.contains('hidden')) return;
   toggleHelp();
 };
+controls.onMinimapToggle = () => {
+  if (!started || gameOver) return;
+  minimap.toggle();
+  audio.playUiClick?.();
+};
+controls.onThrowModeChange = () => {
+  audio.playUiClick?.();
+  syncThrowModeUi();
+};
+controls.onInputModeChange = (mode, connected, name) => {
+  syncControllerUi();
+  const loadingVisible = !loadingScreen.classList.contains('hidden');
+  const cleanMode = document.body.classList.contains('clean-capture');
+  if (!loadingVisible && !cleanMode && connected !== prevGamepadConnected) {
+    prevGamepadConnected = connected;
+    showToast(connected
+      ? `🎮 Controller connected: ${shortenControllerName(name)}`
+      : 'Controller disconnected — switched to Keyboard & Mouse');
+  } else {
+    prevGamepadConnected = connected;
+  }
+  if (mode === 'gamepad') {
+    autoFocusOverlayPrimary();
+  }
+};
+controls.onUiNav = (action) => handleControllerUiNav(action);
+syncControllerUi();
 
 window.addEventListener('keydown', (e) => {
   const tag = e.target?.tagName;
@@ -1267,6 +1655,12 @@ wardSlot?.addEventListener('click', () => {
   if (entities.useWardKit?.()) updateHud(true);
 });
 
+throwModePill?.addEventListener('click', () => {
+  if (controls.uiBlocked) return;
+  audio.unlock();
+  controls.toggleThrowMode?.();
+});
+
 // Alchemy Station modal wiring (8 recipes + hover/focus 3D preview via pointerover delegation + free/paid refresh)
 document.getElementById('btn-close-alchemy')?.addEventListener('click', closeAlchemyModal);
 document.getElementById('btn-close-special')?.addEventListener('click', () => {
@@ -1305,11 +1699,22 @@ for (const btn of recipeBtnEls) {
   });
 }
 
-// Field Guide 5th tab clickable 3D material cards
+// Field Guide 5th tab clickable & focusable 3D material cards
 document.querySelectorAll('.mat-card[data-preview-slug]').forEach((card) => {
   card.addEventListener('click', () => {
     audio.playUiClick?.();
     showMaterialPreview(card.dataset.previewSlug);
+  });
+  card.addEventListener('focus', () => {
+    showMaterialPreview(card.dataset.previewSlug);
+  });
+});
+
+// Field Guide Controls scheme switcher (Keyboard & Mouse vs Controller)
+helpModal.querySelectorAll('.controls-sub-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    audio.playUiClick?.();
+    setHelpControlsView(btn.dataset.controlsView);
   });
 });
 
@@ -1432,6 +1837,31 @@ btnAnimSmooth?.addEventListener('click', () => {
   syncAnimModeUi(true);
   persistSettings();
 });
+chkStickAutoThrow?.addEventListener('change', (e) => {
+  const enabled = Boolean(e.target.checked);
+  savedSettings.stickAutoThrow = enabled;
+  controls.setStickAutoThrow?.(enabled);
+  persistSettings();
+});
+for (const btn of fpsCapBtnEls) {
+  btn.addEventListener('click', () => {
+    audio.playUiClick?.();
+    const cap = Number(btn.dataset.fpsCap);
+    syncFpsCapUi(cap);
+    perfMonitor.setFpsCap(activeFpsCap);
+    savedSettings.fpsCap = activeFpsCap;
+    persistSettings();
+  });
+}
+for (const btn of gfxQualityBtnEls) {
+  btn.addEventListener('click', () => {
+    audio.playUiClick?.();
+    const q = btn.dataset.gfxQuality;
+    applyGraphicsQuality(q);
+    savedSettings.graphicsQuality = activeGraphicsQuality;
+    persistSettings();
+  });
+}
 chkPerfHud?.addEventListener('change', (e) => {
   const show = Boolean(e.target.checked);
   savedSettings.showPerfHud = show;
@@ -1802,8 +2232,14 @@ function updateInteractPrompt() {
   const sy = (-_promptVec.y * 0.5 + 0.5) * window.innerHeight;
   interactPrompt.style.left = `${Math.round(sx)}px`;
   interactPrompt.style.top = `${Math.round(sy)}px`;
+  const isGp = Boolean(controls.isGamepadMode?.());
+  if (interactKbd) interactKbd.textContent = isGp ? 'X' : 'F';
   const span = interactPrompt.querySelector('span');
-  if (span && activePrompt.text) span.textContent = activePrompt.text;
+  if (span && activePrompt.text) {
+    let label = String(activePrompt.text).replace(/^\[F\]\s*/, '');
+    if (isGp) label = label.replace(/^\/\s*Click\s*•\s*/, '');
+    span.textContent = label;
+  }
   interactPrompt.classList.remove('hidden');
 }
 
@@ -1884,9 +2320,14 @@ function onResize() {
   const h = window.innerHeight;
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  renderer.setPixelRatio(computeEffectivePixelRatio(activeGraphicsQuality));
   renderer.setSize(w, h);
   composer.setSize(w, h);
-  bloomPass.setSize(w, h);
+  const scale = (GRAPHICS_PRESETS[activeGraphicsQuality] || GRAPHICS_PRESETS.high).scale;
+  bloomPass.setSize(
+    Math.max(1, Math.floor(w * 0.5 * scale)),
+    Math.max(1, Math.floor(h * 0.5 * scale)),
+  );
   markRenderDirty(true);
 }
 window.addEventListener('resize', onResize);
@@ -1896,6 +2337,8 @@ let elapsed = 0;
 const camTarget = new THREE.Vector3();
 const _introTarget = new THREE.Vector3();
 const _focusPos = new THREE.Vector3();
+const _frustum = new THREE.Frustum();
+const _projScreenMat = new THREE.Matrix4();
 
 function animate(now) {
   requestAnimationFrame(animate);
@@ -1907,12 +2350,27 @@ function animate(now) {
 
   // Throttle title screen diorama to ~15 FPS so it never burns GPU/CPU while idling
   if (isTitleIdle && now - lastTitleRenderNow < 66) {
+    const idleDt = Math.min(0.05, (now - lastTime) / 1000);
+    controls.update(idleDt);
     return;
   }
-  if (isTitleIdle) lastTitleRenderNow = now;
+
+  // Respect user-selected FPS cap (30 / 60 / Uncapped) to reduce GPU heat & fan noise
+  if (!isTitleIdle && !simPaused && activeFpsCap > 0) {
+    const minIntervalMs = 1000 / activeFpsCap - 1.5;
+    if (now - lastActiveRenderNow < minIntervalMs) {
+      return;
+    }
+  }
 
   const rawDt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
+  if (isTitleIdle) lastTitleRenderNow = now;
+  else if (!simPaused) lastActiveRenderNow = now;
+
+  // Always poll gamepad & controls on executed frames
+  controls.update(rawDt);
+
   const dt = simPaused ? 0 : (effects.hitstopTimer > 0 ? rawDt * 0.15 : rawDt);
   elapsed += simPaused ? 0 : rawDt;
 
@@ -1950,8 +2408,6 @@ function animate(now) {
     if (toastTimer <= 0) bannerToast.classList.add('hidden');
   }
 
-  controls.update(rawDt);
-
   // Camera follow (debug preset > intro orbital pan > gameplay follow)
   if (entities.player) {
     _focusPos.set(entities.player.x, 0, entities.player.z);
@@ -1988,17 +2444,21 @@ function animate(now) {
     activeCamTarget = camTarget;
   }
 
+  camera.updateMatrixWorld();
+  _projScreenMat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  _frustum.setFromProjectionMatrix(_projScreenMat);
+
   let phDungeon = 0;
   let phEntities = 0;
   let phEffects = 0;
   const tD = performance.now();
-  dungeon.update(dt, elapsed, camera.position, activeCamTarget);
+  dungeon.update(dt, elapsed, camera.position, activeCamTarget, _frustum);
   phDungeon = performance.now() - tD;
   if (started && !gameOver) {
     const tE = performance.now();
     const prevPx = entities.player ? entities.player.x : 0;
     const prevPz = entities.player ? entities.player.z : 0;
-    entities.update(dt, elapsed, controls, camera);
+    entities.update(dt, elapsed, controls, camera, _frustum);
     if (dt > 0 && entities.player && entities.player.moving && entities.player.rootedTimer <= 0 && entities.player.dashTimer <= 0) {
       const moveDx = entities.player.x - prevPx;
       const moveDz = entities.player.z - prevPz;
@@ -2007,6 +2467,8 @@ function animate(now) {
       }
     }
     phEntities = performance.now() - tE;
+  } else {
+    entities.applyFrustumCulling?.(_frustum);
   }
   const tFx = performance.now();
   effects.update(dt, camera);
@@ -2047,10 +2509,10 @@ function animate(now) {
   } else {
     // Update shadow map every 2nd active frame (~30Hz), or immediately when marked dirty;
     // on static title screen only re-bake shadows when dirty.
-    if (!isTitleIdle && ++shadowFrameCounter % 2 === 0) {
+    if (renderer.shadowMap.enabled && !isTitleIdle && ++shadowFrameCounter % 2 === 0) {
       shadowDirty = true;
     }
-    renderer.shadowMap.needsUpdate = shadowDirty;
+    renderer.shadowMap.needsUpdate = renderer.shadowMap.enabled && shadowDirty;
     shadowDirty = false;
     composer.render();
   }

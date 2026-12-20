@@ -858,6 +858,9 @@ function updateBruteChase(g, player, dx, dz, dist, spd, cfg, ctx, dt) {
  * Returns { moveX, moveZ, facing, moving, chargeWindup, charging, roleStyle }.
  */
 export function updateGoblinMovement(g, player, ctx, dt, time) {
+  if (!Array.isArray(g.path)) {
+    initGoblinAIState(g);
+  }
   const cfg = GOBLIN_ROLE_CONFIG[g.type] || GOBLIN_ROLE_CONFIG.goblin_grunt;
   const gRooted = (g.rootedTimer || 0) > 0;
   const gSlow = (ctx.traps?.getSpeedMultiplier?.(g.x, g.z) ?? 1.0) * (ctx.gasSlowAt?.(g.x, g.z) ?? 1.0);

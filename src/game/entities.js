@@ -200,6 +200,7 @@ export class EntityManager {
     this._deniedCooldown = 0;
     this.cooldownMultiplier = 1.0;
     this._portalBanterDone = false;
+    this._cullSphere = new THREE.Sphere(new THREE.Vector3(), 3.2);
 
     // Reusable root-ring geometry/material for Pentagram-rooted entities
     this._rootRingGeo = new THREE.RingGeometry(0.48, 0.68, 24);
@@ -463,6 +464,62 @@ export class EntityManager {
 
     group.userData = { handPivot, fingersPivot, baseRing };
     return group;
+  }
+
+  /**
+   * Dynamically spawns a fully initialized goblin (rig, GoblinAnimator, rootRing, AI state)
+   * so special rooms (Wishing Well curse, Goblin Casino ambush) never crash pathfinding.
+   */
+  spawnBonusGoblin(x, z, type = 'goblin_grunt', aiState = 'chase') {
+    const isBrute = type === 'goblin_brute';
+    const radius = isBrute ? 0.52 : 0.36;
+    let resolved = this.dungeon.resolveCircleCollision(x, z, radius);
+    resolved = this._resolveBlockerCollisions(resolved.x, resolved.z, radius);
+
+    const m = this.assets.clone(type);
+    m.position.set(resolved.x, 0, resolved.z);
+    m.add(this.effects.createContactShadow(isBrute ? 0.64 : 0.48, 0.94));
+    this.group.add(m);
+
+    const roleCfg = GOBLIN_ROLE_CONFIG[type] || GOBLIN_ROLE_CONFIG.goblin_grunt;
+    const goblinRec = {
+      mesh: m,
+      rig: findAnimRig(m),
+      animator: new GoblinAnimator(m, this.assets.getAnimations?.(type) || []),
+      rootRing: this._createRootRing(m),
+      speakerId: this._nextSpeakerId++,
+      x: resolved.x,
+      z: resolved.z,
+      homeX: resolved.x,
+      homeZ: resolved.z,
+      type,
+      hp: isBrute ? 85 : (type === 'goblin_bomber' ? 36 : 40),
+      maxHp: isBrute ? 85 : (type === 'goblin_bomber' ? 36 : 40),
+      radius,
+      height: isBrute ? 1.55 : 1.15,
+      speed: roleCfg.speed,
+      facing: Math.PI * 0.5,
+      phase: Math.random() * 10,
+      attackCooldown: 1.5,
+      meleeAnimCooldown: 0,
+      hurtTimer: 0,
+      rootedTimer: 0,
+      vx: 0,
+      vz: 0,
+      dead: false,
+      aiState,
+      patrol: [{ x: resolved.x, z: resolved.z }],
+      patrolIdx: 0,
+      waitTimer: 0,
+      loseSightTimer: 0,
+      alertTimer: 0,
+      hopTimer: 0.3,
+      panicCooldown: 0,
+      patrolBanterTimer: 6.0,
+    };
+    initGoblinAIState(goblinRec);
+    this.goblins.push(goblinRec);
+    return goblinRec;
   }
 
   _triggerInteractTarget(target) {
@@ -2122,6 +2179,102 @@ export class EntityManager {
     return { x: landedX, z: landedZ };
   }
 
+  _simulateBouncePreview(potionId, spec) {
+    const sx = this.player.x;
+    const sy = 0.95;
+    const sz = this.player.z;
+    let dx = this.aimPos.x - sx;
+    let dz = this.aimPos.z - sz;
+    let dist = Math.hypot(dx, dz);
+    if (dist < 0.05) {
+      const f = this.player.facing || 0;
+      dx = Math.sin(f);
+      dz = Math.cos(f);
+      dist = 1;
+    }
+    const speed = BOUNCE_SPEEDS[potionId] || 10.5;
+    let px = sx;
+    let py = sy;
+    let pz = sz;
+    let vx = (dx / dist) * speed;
+    let vy = 3.2;
+    let vz = (dz / dist) * speed;
+
+    const steps = 32;
+    const stepDt = 0.036;
+    let bounces = 0;
+    let selfRisk = false;
+    let endX = sx;
+    let endZ = sz;
+    const path = [];
+    const hitProbe = { hitRadius: BOUNCE_HIT_RADIUS, canHitPlayer: false };
+
+    for (let s = 1; s <= steps; s++) {
+      const prevX = px;
+      const prevZ = pz;
+      const nx = px + vx * stepDt;
+      const nz = pz + vz * stepDt;
+      vy -= BOUNCE_GRAVITY * stepDt;
+      let ny = py + vy * stepDt;
+
+      if (ny <= BOUNCE_FLOOR_Y) {
+        ny = BOUNCE_FLOOR_Y;
+        if (vy < 0) vy = BOUNCE_HOP_VY;
+      }
+
+      const hit = this.dungeon.testProjectileWallHit?.(prevX, prevZ, nx, nz, 0.16);
+      if (hit && hit.hit) {
+        const dot = vx * hit.nx + vz * hit.nz;
+        if (dot < 0) {
+          vx -= 2 * dot * hit.nx;
+          vz -= 2 * dot * hit.nz;
+          const spd = Math.hypot(vx, vz);
+          if (spd > 1e-5) {
+            vx = (vx / spd) * speed;
+            vz = (vz / spd) * speed;
+          }
+        }
+        px = hit.x + hit.nx * 0.06;
+        pz = hit.z + hit.nz * 0.06;
+        bounces++;
+      } else {
+        px = nx;
+        pz = nz;
+      }
+
+      py = ny;
+      path.push({ x: px, y: py, z: pz });
+      endX = px;
+      endZ = pz;
+
+      if (bounces > 0 && Math.hypot(px - sx, pz - sz) < 0.9) {
+        selfRisk = true;
+      }
+
+      const targetHit = this._findBouncingHit(hitProbe, prevX, prevZ, px, pz);
+      if (targetHit) {
+        endX = targetHit.cx;
+        endZ = targetHit.cz;
+        path[path.length - 1] = { x: endX, y: py, z: endZ };
+        break;
+      }
+
+      if (bounces >= 3 && s > 6) {
+        break;
+      }
+    }
+
+    const n = Math.max(1, path.length);
+    for (let i = 0; i < this.arcDots.length; i++) {
+      const idx = Math.min(n - 1, Math.floor(((i + 1) / this.arcDots.length) * (n - 1)));
+      const pt = path[idx] || { x: sx, y: BOUNCE_FLOOR_Y, z: sz };
+      this._previewPts[i].x = pt.x;
+      this._previewPts[i].y = pt.y;
+      this._previewPts[i].z = pt.z;
+    }
+    return { x: endX, z: endZ, selfRisk };
+  }
+
   _gasSlowAt(x, z) {
     for (const c of this.gasClouds) {
       if (c.ignited) continue;
@@ -2132,7 +2285,54 @@ export class EntityManager {
     return 1.0;
   }
 
-  update(dt, time, controls, camera) {
+  applyFrustumCulling(frustum) {
+    if (!frustum) return;
+    const sph = this._cullSphere;
+    const inView = (x, y, z, r) => {
+      sph.center.set(x, y, z);
+      sph.radius = r;
+      return frustum.intersectsSphere(sph);
+    };
+    for (let i = 0; i < this.chests.length; i++) {
+      const c = this.chests[i];
+      if (c && c.mesh) c.mesh.visible = inView(c.x, 0.5, c.z, 3.2);
+    }
+    for (let i = 0; i < this.urns.length; i++) {
+      const u = this.urns[i];
+      if (u && !u.broken && u.mesh) u.mesh.visible = inView(u.x, 0.45, u.z, 2.5);
+    }
+    for (let i = 0; i < this.kegs.length; i++) {
+      const k = this.kegs[i];
+      if (k && !k.blown && k.mesh) k.mesh.visible = inView(k.x, 0.5, k.z, 2.6);
+    }
+    for (let i = 0; i < this.blockers.length; i++) {
+      const b = this.blockers[i];
+      if (b && b.mesh) b.mesh.visible = inView(b.x, 0.6, b.z, 3.0);
+    }
+    for (let i = 0; i < this.tables.length; i++) {
+      const tb = this.tables[i];
+      if (tb && tb.mesh) tb.mesh.visible = inView(tb.x, 0.6, tb.z, 3.2);
+    }
+    for (let i = 0; i < this.goblins.length; i++) {
+      const g = this.goblins[i];
+      if (g && !g.dead && g.mesh) g.mesh.visible = inView(g.x, 0.8, g.z, 3.5);
+    }
+    if (this.thief && !this.thief.dead && this.thief.mesh) {
+      this.thief.mesh.visible = inView(this.thief.x, 0.8, this.thief.z, 3.5);
+    }
+    if (this.boss && !this.boss.dead && this.boss.mesh) {
+      this.boss.mesh.visible = inView(this.boss.x, 1.1, this.boss.z, 4.2);
+    }
+    const traps = this.traps?.traps;
+    if (traps) {
+      for (let i = 0; i < traps.length; i++) {
+        const tr = traps[i];
+        if (tr && tr.mesh) tr.mesh.visible = inView(tr.x, 0.3, tr.z, 2.8);
+      }
+    }
+  }
+
+  update(dt, time, controls, camera, frustum = null) {
     if (!this.player) return;
     this._elapsedTime = time;
     const stepTime = quantizeTime(time);
@@ -2205,8 +2405,8 @@ export class EntityManager {
     // 2. Twin-Stick Aiming (aiming & throwing ALWAYS work even when Pentagram-rooted!)
     const activePotionId = POTION_SPECS[controls.selectedPotion] ? controls.selectedPotion : 'ember';
     const activeSpec = POTION_SPECS[activePotionId];
-    const stickAim = controls.getStickAim();
-    const wantsBounceThrow = Boolean(controls.consumeBounceFire?.());
+    const stickAim = controls.getStickAim(activeSpec.maxRange);
+    let wantsBounceThrow = Boolean(controls.consumeBounceFire?.());
     const leftClicked = Boolean(controls.consumeLeftClick?.());
     let wantsThrow = false;
     if (stickAim) {
@@ -2217,8 +2417,9 @@ export class EntityManager {
         0,
         this.player.z + stickAim.dirZ * clampedDist,
       );
-      wantsThrow = stickAim.wantsThrow;
-    } else if (controls.mouseNDC.active && !controls.uiBlocked) {
+      wantsThrow = Boolean(stickAim.wantsThrow);
+      if (stickAim.wantsBounce) wantsBounceThrow = true;
+    } else if (controls.mouseNDC.active && !controls.uiBlocked && !controls.isGamepadMode?.()) {
       this._raycaster.setFromCamera(controls.mouseNDC, camera);
       if (this._raycaster.ray.intersectPlane(this._groundPlane, this._hitVec)) {
         const dx = this._hitVec.x - this.player.x;
@@ -2243,7 +2444,13 @@ export class EntityManager {
           controls.wantsMouseFire();
         }
       } else {
-        wantsThrow = controls.wantsMouseFire();
+        const mouseFire = controls.wantsMouseFire();
+        if (mouseFire && controls.throwMode === 'bounce') {
+          wantsBounceThrow = true;
+          wantsThrow = false;
+        } else {
+          wantsThrow = mouseFire;
+        }
       }
     } else {
       this.hoveredInteractTarget = null;
@@ -2302,17 +2509,28 @@ export class EntityManager {
         for (let i = 0; i < this.arcDots.length; i++) {
           this.arcDots[i].visible = true;
         }
-        const landed = this._simulateAimPreview(activeSpec);
+        const isBouncePreview = controls.throwMode === 'bounce';
         const effRadius = activeSpec.radius * (this.player.overcharged ? 1.25 : 1.0);
-        const selfRisk = (activeSpec.selfDmg > 0 || activeSpec.palette === 'gas')
-          && Math.hypot(landed.x - this.player.x, landed.z - this.player.z) < effRadius * 0.85;
-        const blastCol = selfRisk ? 0xff2c2c : activeSpec.color;
+        let landed;
+        let selfRisk;
+        if (isBouncePreview) {
+          const bouncePreview = this._simulateBouncePreview(activePotionId, activeSpec);
+          landed = bouncePreview;
+          selfRisk = Boolean(bouncePreview.selfRisk);
+        } else {
+          landed = this._simulateAimPreview(activeSpec);
+          selfRisk = (activeSpec.selfDmg > 0 || activeSpec.palette === 'gas')
+            && Math.hypot(landed.x - this.player.x, landed.z - this.player.z) < effRadius * 0.85;
+        }
+        const blastCol = selfRisk ? 0xff2c2c : (isBouncePreview ? 0xffd36b : activeSpec.color);
+        const innerCol = isBouncePreview ? (selfRisk ? 0xff4a4a : 0xffd36b) : activeSpec.color;
         const activeSlot = this.player.potions?.[activePotionId];
         const aimMuted = Boolean(activeSlot && activeSlot.cooldown > 0 && (activeSlot.charges || 0) <= 0);
         this.reticleGroup.position.set(landed.x, 0, landed.z);
-        this.reticleBlast.scale.setScalar(effRadius / 2.5);
+        const bouncePulse = isBouncePreview ? (0.94 + Math.sin(time * 9) * 0.06) : 1.0;
+        this.reticleBlast.scale.setScalar((effRadius / 2.5) * (isBouncePreview ? 0.82 * bouncePulse : 1.0));
         if (aimMuted) {
-          this._tmpAimCol.setHex(activeSpec.color).lerp(this._mutedAimBase, 0.72).multiplyScalar(0.75);
+          this._tmpAimCol.setHex(innerCol).lerp(this._mutedAimBase, 0.72).multiplyScalar(0.75);
           this.reticleInner.material.color.copy(this._tmpAimCol);
           this.reticleInner.material.opacity = 0.34;
           if (selfRisk) {
@@ -2327,14 +2545,14 @@ export class EntityManager {
             this.arcDots[i].material.opacity = 0.28;
           }
         } else {
-          this.reticleInner.material.color.setHex(activeSpec.color);
-          this.reticleInner.material.opacity = 0.85;
+          this.reticleInner.material.color.setHex(innerCol);
+          this.reticleInner.material.opacity = isBouncePreview ? 0.94 : 0.85;
           this.reticleBlast.material.color.setHex(blastCol);
-          this.reticleBlast.material.opacity = selfRisk ? 0.65 : 0.34;
+          this.reticleBlast.material.opacity = selfRisk ? 0.65 : (isBouncePreview ? 0.42 : 0.34);
           for (let i = 0; i < this.arcDots.length; i++) {
             this.arcDots[i].position.set(this._previewPts[i].x, Math.max(0.08, this._previewPts[i].y), this._previewPts[i].z);
             this.arcDots[i].material.color.setHex(activeSpec.color);
-            this.arcDots[i].material.opacity = 0.72;
+            this.arcDots[i].material.opacity = isBouncePreview ? 0.82 : 0.72;
           }
         }
       }
@@ -2821,6 +3039,7 @@ export class EntityManager {
 
     // 14. Project Floating Entity / Keystone / Breach-Wall HP Bars
     this._updateHpBars(camera);
+    if (frustum) this.applyFrustumCulling(frustum);
   }
 
   _updateBoss(dt, time) {

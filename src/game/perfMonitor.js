@@ -96,6 +96,7 @@ export class PerfMonitor {
     this.cleanCapture = false;
     this.documentHidden = false;
     this.idleThrottled = false;
+    this.fpsCap = 0;
     this._pendingBaselineCapture = false;
     this.alertsCount = 0;
 
@@ -305,6 +306,15 @@ export class PerfMonitor {
     }
   }
 
+  setFpsCap(cap) {
+    const next = Math.max(0, Math.round(Number(cap) || 0));
+    if (next === this.fpsCap) return;
+    this.fpsCap = next;
+    this.baselineFps = null;
+    this._resetStreaks();
+    this.graceUntilNow = Math.max(this.graceUntilNow, this._now() + 1000);
+  }
+
   recordFrame(now, frameStart, phases = {}) {
     if (this.documentHidden || this.suspended) {
       this.lastFrameNow = now;
@@ -442,13 +452,15 @@ export class PerfMonitor {
       }
     }
 
-    // Live status color for HUD pill
+    // Live status color for HUD pill (respect intentional 30 FPS eco cap)
+    const lowCrit = this.fpsCap > 0 && this.fpsCap <= 30 ? 20 : 25;
+    const lowWarn = this.fpsCap > 0 && this.fpsCap <= 30 ? 26 : 40;
     let status = 'ok';
     if (this.idleThrottled) {
       status = 'ok';
-    } else if (avgFps > 0 && (avgFps < 25 || wStats.avg >= 22 || this.stutterFrames120.length >= 3)) {
+    } else if (avgFps > 0 && (avgFps < lowCrit || wStats.avg >= 22 || this.stutterFrames120.length >= 3)) {
       status = 'critical';
-    } else if (avgFps > 0 && (avgFps < 40 || wStats.avg >= 14 || (avgFps >= 90 && wStats.avg >= 9))) {
+    } else if (avgFps > 0 && (avgFps < lowWarn || wStats.avg >= 14 || (avgFps >= 90 && wStats.avg >= 9))) {
       status = 'warn';
     }
     this._latest.status = status;
@@ -470,14 +482,14 @@ export class PerfMonitor {
 
     let trigger = null;
 
-    // 1. Sustained low FPS (< 25 FPS for >= 3s)
-    if (avgFps < 25) {
+    // 1. Sustained low FPS (< lowCrit for >= 3s)
+    if (avgFps < lowCrit) {
       if (this.lowFpsSince === null) this.lowFpsSince = now;
       if (!trigger && now - this.lowFpsSince >= 3000) {
         trigger = {
           code: 'sustained_low_fps',
           title: 'Sustained Low Frame Rate',
-          detail: `Average frame rate stayed below 25 FPS (${round(avgFps)} FPS) for over 3 seconds.`,
+          detail: `Average frame rate stayed below ${lowCrit} FPS (${round(avgFps)} FPS) for over 3 seconds.`,
         };
       }
     } else {
@@ -702,7 +714,7 @@ export class PerfMonitor {
       '### Renderer & Hardware',
       `- Viewport: ${vw}x${vh} CSS px | DPR: ${round(dpr, 2)} | Canvas Buffer: ${bufW}x${bufH} px (${round(megapixels, 2)} MP)`,
       `- GPU: ${this.gpuInfo.renderer} (Vendor: ${this.gpuInfo.vendor})`,
-      `- Post/Shadows: ShadowMap ${this.gpuInfo.shadowEnabled ? `ON (${this.gpuInfo.shadowType}, 2048px)` : 'OFF'} | UnrealBloom ON | Animation: ${ctx.smoothAnimation ? 'Smooth 60fps' : 'Stop-Motion 12fps'}`,
+      `- Post/Shadows: ShadowMap ${this.gpuInfo.shadowEnabled ? `ON (${this.gpuInfo.shadowType})` : 'OFF'} | UnrealBloom (half-res) ON | Animation: ${ctx.smoothAnimation ? 'Smooth 60fps' : 'Stop-Motion 12fps'}`,
       `- Draw Calls: ${this.rendererStats.calls} | Triangles: ${this.rendererStats.triangles.toLocaleString()} | Programs: ${this.rendererStats.programs}`,
       `- GPU Memory Counts: Geometries ${this.rendererStats.geometries} (${geoDelta >= 0 ? '+' : ''}${geoDelta}) | Textures ${this.rendererStats.textures} (${texDelta >= 0 ? '+' : ''}${texDelta})`,
       `- JS Heap: ${heapStr}`,

@@ -17,6 +17,8 @@ export class MinimapOverlay {
     this._lastThiefStolen = 0;
     this._lastLayout = null;
     this._pulseTime = 0;
+    this._renderAccum = 1;
+    this._lastVisitedCount = -1;
 
     this._originX = 0;
     this._originZ = 0;
@@ -49,6 +51,8 @@ export class MinimapOverlay {
     this.thiefPingTimer = 0;
     this.thiefPingPos = null;
     this._lastThiefStolen = 0;
+    this._renderAccum = 1;
+    this._lastVisitedCount = -1;
     this._lastLayout = layout || null;
     if (layout && typeof layout.toWorld === 'function') {
       const p0 = layout.toWorld(0, 0);
@@ -119,6 +123,13 @@ export class MinimapOverlay {
 
     if (!this.visible || !this.ctx || !this.canvas) return;
     if (document.body.classList.contains('clean-capture')) return;
+
+    // Throttle 2D minimap redraws to ~12 Hz (matches stop-motion aesthetic) unless newly revealed
+    this._renderAccum += step;
+    const newlyRevealed = this.visited.size !== this._lastVisitedCount;
+    if (!newlyRevealed && this._renderAccum < 0.083) return;
+    this._renderAccum = 0;
+    this._lastVisitedCount = this.visited.size;
 
     this._render(layout, entities, dungeon, controls);
   }

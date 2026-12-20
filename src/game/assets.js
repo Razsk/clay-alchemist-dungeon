@@ -106,7 +106,7 @@ export class AssetStore {
           (t) => {
             t.wrapS = THREE.RepeatWrapping;
             t.wrapT = THREE.RepeatWrapping;
-            t.anisotropy = Math.min(8, maxAnisotropy);
+            t.anisotropy = Math.min(4, maxAnisotropy);
             t.colorSpace = isSRGB ? THREE.SRGBColorSpace : THREE.NoColorSpace;
             t.needsUpdate = true;
             resolve(t);
@@ -164,6 +164,15 @@ export class AssetStore {
       slug === 'trap_pentagram' ||
       slug === 'trap_goo' ||
       slug === 'trap_spikes';
+    const noReceiveSlug =
+      slug === 'clay_puff' ||
+      slug === 'coin_clay' ||
+      slug === 'gem_clay' ||
+      slug.startsWith('reagent_') ||
+      slug.startsWith('potion_') ||
+      slug === 'torch_sconce' ||
+      slug === 'trap_pentagram' ||
+      slug === 'trap_goo';
     const pruneTinyShadow = slug === 'alchemist' || slug.startsWith('goblin_') || slug.startsWith('chest_');
     const isEye = (matName) => matName.includes('eye_bead') || matName.includes('lens') || matName.includes('ruby');
     const isGlowing = (matName) =>
@@ -192,7 +201,7 @@ export class AssetStore {
         }
       }
       obj.castShadow = cast;
-      obj.receiveShadow = true;
+      obj.receiveShadow = !noReceiveSlug && !isGlowing(matNameLower);
 
       const orig = obj.material;
       const key = orig.uuid;
@@ -394,14 +403,12 @@ export class AssetStore {
         mat.emissiveIntensity = 1.85;
       } else if (name.includes('table_amber') || name.includes('table_emerald') || name.includes('table_violet')) {
         const glassColor = name.includes('table_amber') ? 0xf27b14 : (name.includes('table_emerald') ? 0x22b84e : 0x9c2ce0);
-        const glassMat = new THREE.MeshPhysicalMaterial({
+        const glassMat = new THREE.MeshStandardMaterial({
           color: glassColor,
           emissive: glassColor,
           emissiveIntensity: 0.28,
           roughness: 0.12,
-          metalness: 0.05,
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.08,
+          metalness: 0.10,
           envMapIntensity: 1.5,
         });
         glassMat.name = name;
@@ -424,14 +431,12 @@ export class AssetStore {
         mat.emissive.setHex(0x36dc56);
         mat.emissiveIntensity = 1.40;
       } else if (name.includes('potion_gas_swirl')) {
-        const gasSwirlMat = new THREE.MeshPhysicalMaterial({
+        const gasSwirlMat = new THREE.MeshStandardMaterial({
           color: 0x2dd8a0,
           emissive: 0x22c896,
           emissiveIntensity: 1.55,
           roughness: 0.12,
-          metalness: 0.04,
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.06,
+          metalness: 0.08,
           envMapIntensity: 1.35,
         });
         gasSwirlMat.name = name;
@@ -439,14 +444,12 @@ export class AssetStore {
         obj.material = gasSwirlMat;
         return;
       } else if (name.includes('potion_gas')) {
-        const gasMat = new THREE.MeshPhysicalMaterial({
+        const gasMat = new THREE.MeshStandardMaterial({
           color: 0x8be836,
           emissive: 0x76d622,
           emissiveIntensity: 1.28,
           roughness: 0.14,
-          metalness: 0.04,
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.08,
+          metalness: 0.08,
           envMapIntensity: 1.3,
         });
         gasMat.name = name;
@@ -454,14 +457,12 @@ export class AssetStore {
         obj.material = gasMat;
         return;
       } else if (name.includes('reagent_aether')) {
-        const aetherMat = new THREE.MeshPhysicalMaterial({
+        const aetherMat = new THREE.MeshStandardMaterial({
           color: 0xd636c8,
           emissive: 0xbf24b8,
           emissiveIntensity: 0.95,
           roughness: 0.14,
-          metalness: 0.06,
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.06,
+          metalness: 0.10,
           envMapIntensity: 1.4,
         });
         aetherMat.name = name;
@@ -469,14 +470,12 @@ export class AssetStore {
         obj.material = aetherMat;
         return;
       } else if (name.includes('reagent_crystal')) {
-        const crystalMat = new THREE.MeshPhysicalMaterial({
+        const crystalMat = new THREE.MeshStandardMaterial({
           color: 0x68e4ff,
           emissive: 0x32c8ff,
           emissiveIntensity: 1.45,
           roughness: 0.10,
-          metalness: 0.08,
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.05,
+          metalness: 0.12,
           envMapIntensity: 1.45,
         });
         crystalMat.name = name;
@@ -490,14 +489,12 @@ export class AssetStore {
         mat.roughness = 0.25;
         mat.metalness = 0.08;
       } else if (name.includes('potion_heal')) {
-        const healMat = new THREE.MeshPhysicalMaterial({
+        const healMat = new THREE.MeshStandardMaterial({
           color: 0xff3a6e,
           emissive: 0xff2860,
           emissiveIntensity: 1.45,
           roughness: 0.14,
-          metalness: 0.05,
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.08,
+          metalness: 0.08,
           envMapIntensity: 1.35,
         });
         healMat.name = name;
@@ -505,14 +502,12 @@ export class AssetStore {
         obj.material = healMat;
         return;
       } else if (name.includes('trap_goo_bubble')) {
-        const bubbleMat = new THREE.MeshPhysicalMaterial({
+        const bubbleMat = new THREE.MeshStandardMaterial({
           color: 0x9b4ef5,
           emissive: 0xb45eff,
           emissiveIntensity: 0.96,
           roughness: 0.12,
-          metalness: 0.04,
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.08,
+          metalness: 0.08,
           envMapIntensity: 1.35,
         });
         bubbleMat.name = name;
@@ -520,14 +515,12 @@ export class AssetStore {
         obj.material = bubbleMat;
         return;
       } else if (name.includes('trap_goo')) {
-        const gooMat = new THREE.MeshPhysicalMaterial({
+        const gooMat = new THREE.MeshStandardMaterial({
           color: 0x3a9e48,
           emissive: 0x6f2ec4,
           emissiveIntensity: 0.58,
           roughness: 0.15,
-          metalness: 0.05,
-          clearcoat: 0.95,
-          clearcoatRoughness: 0.10,
+          metalness: 0.08,
           envMapIntensity: 1.25,
         });
         gooMat.name = name;

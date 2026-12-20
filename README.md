@@ -53,20 +53,22 @@ A 3D **stop-motion claymation twin-stick dungeon crawler** built with **Three.js
 
 ## Controls
 
-| Action | Keyboard & Mouse | Gamepad |
+| Action | Keyboard & Mouse | Gamepad (Xbox / PS) |
 | --- | --- | --- |
 | Move (camera-relative) | `W` `A` `S` `D` | Left Stick |
-| Aim & Throw Potion | Mouse + Left Click, or Arrow Keys | Right Stick / `RT` |
-| Throw Potion (Bouncing Mode) | Middle Click (without scrolling) | — |
-| Switch Potion (`Ember` / `Cluster` / `Breach` / `Gas`) | `1`–`4`, Mouse Wheel, or `Tab` | `Y` |
-| Drink Pocketed Healing Elixir | `5` | — |
-| Deploy Trap Ward Kit | `6` | — |
-| Clean Open Chest / Alchemy Station / Disarm Trap | `F` or Left Click (when close & hovering) | — |
-| Clay Roll Dash | `Space` / `Shift` | `A` / `LT` |
-| Rotate Camera / Reset (45° default) | `Q` / `E`, Right/Middle Drag, `R` | `LB` / `RB` |
-| Toggle Minimap | `M` | — |
-| Field Guide & Recipes | `H` / `?` | — |
-| Pause / Settings | `Esc` / `P` | — |
+| Aim Potion & Distance | Mouse, or Arrow Keys | Right Stick |
+| Throw Potion (Active Mode) | Left Click (or Arrows auto-throw) | `RT` / `R2` (holdable in Lob mode) |
+| Quick-Throw Alternate Mode (Bouncing / Lob) | Middle Click (without scrolling) | `LT` / `L2` |
+| Toggle Throw Mode (`Lob` ↔ `Bounce`) | Click HUD Throw Mode pill | `B` / `○` |
+| Switch Potion (`Ember` / `Cluster` / `Breach` / `Gas`) | `1`–`4`, Mouse Wheel, or `Tab` | `D-Pad ◀` / `▶` or `Y` / `△` |
+| Drink Pocketed Healing Elixir | `5` | `D-Pad ▲` |
+| Deploy Trap Ward Kit | `6` | `D-Pad ▼` |
+| Clean Open Chest / Alchemy Station / Disarm Trap | `F` or Left Click (when close & hovering) | `X` / `□` |
+| Clay Roll Dash | `Space` / `Shift` | `A` / `✕` |
+| Rotate Camera / Reset (45° default) | `Q` / `E`, Right/Middle Drag, `R` | `LB` / `RB` (`L1` / `R1`) • `R3` reset |
+| Toggle Minimap | `M` | `L3` |
+| Field Guide & Recipes | `H` / `?` | `View` / `Back` (`LB`/`RB` switch tabs) |
+| Pause / Settings / Menus | `Esc` / `P` | `Menu` / `Start` • `D-Pad`/`L-Stick` move, `A` confirm, `B` back, `R-Stick` scroll |
 
 ---
 

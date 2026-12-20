@@ -40,6 +40,8 @@
         <button id="btn-random-seed" class="clay-btn secondary small" type="button" title="Roll a random dungeon seed">🎲</button>
       </div>
 
+      <div id="title-controller-badge" class="controller-badge hidden" role="status">🎮 Controller Connected — Press A to Enter</div>
+
       <button id="start-btn" class="clay-btn primary wide" type="button">Enter Dungeon</button>
 
       <div class="title-secondary-row">
@@ -138,7 +140,7 @@
             <div id="portal-needle" class="portal-needle hidden" aria-hidden="true">◆</div>
             <div id="compass-arrow" class="compass-arrow">▲</div>
           </div>
-          <span class="compass-hint">Q/E</span>
+          <span id="compass-hint" class="compass-hint">Q/E</span>
         </div>
         <button id="btn-help" class="clay-icon-btn" type="button" title="Field Guide &amp; Recipes [H / ?]">?</button>
         <button id="btn-mute" class="clay-icon-btn" type="button" title="Mute Audio">♪</button>
@@ -185,23 +187,32 @@
             <span class="orb gas"></span>
             <span class="pname">Gas</span>
           </button>
-          <button id="heal-slot" class="heal-slot" type="button" title="Drink pocketed Healing Elixir [5]">
-            <span class="hotkey">5</span>
+          <button id="heal-slot" class="heal-slot" type="button" title="Drink pocketed Healing Elixir [5 / D-Pad ▲]">
+            <span id="heal-hotkey" class="hotkey">5</span>
             <span class="orb heal"></span>
             <span class="pname">Elixir</span>
             <span id="heal-count" class="ammo-badge heal-badge">0</span>
           </button>
-          <button id="ward-slot" class="ward-slot" type="button" title="Deploy Trap Ward Kit [6] — disarms nearby traps">
-            <span class="hotkey">6</span>
+          <button id="ward-slot" class="ward-slot" type="button" title="Deploy Trap Ward Kit [6 / D-Pad ▼] — disarms nearby traps">
+            <span id="ward-hotkey" class="hotkey">6</span>
             <span class="orb ward"></span>
             <span class="pname">Ward</span>
             <span id="ward-count" class="ammo-badge ward-badge">0</span>
           </button>
+          <span id="potion-cycle-hint" class="potion-cycle-hint hidden" title="Switch Potions on Controller: D-Pad Left/Right or Y">◀ Y ▶</span>
         </div>
 
-        <div id="dash-pill" class="dash-pill ready" title="Clay Roll Dash [Space / Shift] — dodges spikes &amp; self-blasts">
+        <button id="throw-mode-pill" class="throw-mode-pill" type="button" title="Throw Mode: Standard Lob vs Bouncing Mode — Mouse: LMB Lob / MMB Bounce • Controller: RT / LT or press B to toggle">
+          <div class="throw-mode-top">
+            <kbd id="throw-mode-kbd">MMB</kbd>
+            <span id="throw-mode-label">Lob</span>
+          </div>
+          <span id="throw-mode-sub" class="throw-mode-sub">Arc Throw</span>
+        </button>
+
+        <div id="dash-pill" class="dash-pill ready" title="Clay Roll Dash [Space / Shift / A] — dodges spikes &amp; self-blasts">
           <div class="dash-pill-top">
-            <kbd>Space</kbd>
+            <kbd id="dash-kbd">Space</kbd>
             <span>Dash</span>
           </div>
           <div class="dash-track">
@@ -210,13 +221,13 @@
         </div>
       </div>
 
-      <div id="minimap-wrap" class="minimap-wrap" title="Toggle Minimap [M]">
+      <div id="minimap-wrap" class="minimap-wrap" title="Toggle Minimap [M / L3]">
         <canvas id="minimap-canvas" width="152" height="106"></canvas>
-        <span class="minimap-hint">M</span>
+        <span id="minimap-hint" class="minimap-hint">M</span>
       </div>
 
       <div id="interact-prompt" class="interact-prompt hidden">
-        <kbd>F</kbd> <span>Open Chest</span>
+        <kbd id="interact-kbd">F</kbd> <span>Open Chest</span>
       </div>
 
       <div id="speech-bubbles" class="speech-bubbles"></div>
@@ -367,19 +378,44 @@
 
       <div class="help-panels">
         <div id="help-panel-controls" class="help-panel active" data-panel="controls" role="tabpanel">
-          <div class="guide-grid">
-            <div class="guide-item"><kbd>WASD</kbd> / <kbd>L-Stick</kbd><span>Camera-relative move (blocks when rooted)</span></div>
-            <div class="guide-item"><kbd>Mouse</kbd> + <kbd>LMB</kbd><span>360° twin-stick aim &amp; throw (reflects off walls!)</span></div>
-            <div class="guide-item"><kbd>MMB Click</kbd><span>Throw potion in <b>Bouncing Mode</b> (without scrolling — ricochets off walls until hitting a goblin, you, an urn, or a chest!)</span></div>
-            <div class="guide-item"><kbd>Arrows</kbd> / <kbd>R-Stick</kbd><span>Stick aim &amp; auto-throw</span></div>
-            <div class="guide-item"><kbd>Q</kbd><kbd>E</kbd> / <kbd>RMB Drag</kbd><span>Orbit diorama camera (walls auto-cutaway)</span></div>
-            <div class="guide-item"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> / <kbd>Tab</kbd><span>Select Ember, Cluster, Breach, or Gas flask</span></div>
-            <div class="guide-item"><kbd>5</kbd> / <kbd>6</kbd><span>Drink Healing Elixir [5] • Deploy Ward Kit [6]</span></div>
-            <div class="guide-item"><kbd>F</kbd> / <kbd>LMB</kbd><span>Open Chest • Alchemy Station • Disarm Trap (click when close &amp; hovering)</span></div>
-            <div class="guide-item"><kbd>Space</kbd> / <kbd>Shift</kbd><span>Clay roll dash (dodges spikes &amp; self-blasts!)</span></div>
-            <div class="guide-item"><kbd>R</kbd><span>Reset camera angle</span></div>
-            <div class="guide-item"><kbd>Esc</kbd> / <kbd>P</kbd><span>Pause &amp; workshop menu</span></div>
-            <div class="guide-item"><kbd>H</kbd> / <kbd>?</kbd><span>Toggle Field Guide</span></div>
+          <div class="controls-mode-switch" role="tablist" aria-label="Control scheme">
+            <button class="controls-sub-btn active" data-controls-view="kbm" type="button" role="tab" aria-selected="true">Keyboard &amp; Mouse</button>
+            <button class="controls-sub-btn" data-controls-view="gamepad" type="button" role="tab" aria-selected="false">Controller (Gamepad)</button>
+          </div>
+
+          <div id="controls-sub-kbm" class="controls-subpanel">
+            <div class="guide-grid">
+              <div class="guide-item"><kbd>WASD</kbd><span>Camera-relative move (blocked when rooted)</span></div>
+              <div class="guide-item"><kbd>Mouse</kbd> + <kbd>LMB</kbd><span>360° aim &amp; throw in active mode (reflects off walls!)</span></div>
+              <div class="guide-item"><kbd>MMB Click</kbd><span>Quick-throw in <b>Bouncing Mode</b> (without scrolling — hops &amp; ricochets until hitting a foe, you, urn, or chest!)</span></div>
+              <div class="guide-item"><kbd>Throw Mode Pill</kbd><span>Click the HUD <b>Lob / Bounce</b> pill to switch active throw mode &amp; 3D preview</span></div>
+              <div class="guide-item"><kbd>Arrows</kbd><span>Keyboard aim &amp; auto-throw</span></div>
+              <div class="guide-item"><kbd>Q</kbd><kbd>E</kbd> / <kbd>RMB Drag</kbd> / <kbd>R</kbd><span>Orbit diorama camera • <kbd>R</kbd> resets to 45°</span></div>
+              <div class="guide-item"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> / <kbd>Wheel</kbd> / <kbd>Tab</kbd><span>Select Ember, Cluster, Breach, or Gas flask</span></div>
+              <div class="guide-item"><kbd>5</kbd> / <kbd>6</kbd><span>Drink Healing Elixir [5] • Deploy Ward Kit [6]</span></div>
+              <div class="guide-item"><kbd>F</kbd> / <kbd>LMB</kbd><span>Open Chest • Alchemy Station • Disarm Trap (click when close &amp; hovering)</span></div>
+              <div class="guide-item"><kbd>Space</kbd> / <kbd>Shift</kbd><span>Clay roll dash (dodges spikes &amp; self-blasts!)</span></div>
+              <div class="guide-item"><kbd>M</kbd><span>Toggle fog-of-war minimap</span></div>
+              <div class="guide-item"><kbd>Esc</kbd> / <kbd>P</kbd> • <kbd>H</kbd> / <kbd>?</kbd><span>Pause workshop menu • Toggle Field Guide</span></div>
+            </div>
+          </div>
+
+          <div id="controls-sub-gamepad" class="controls-subpanel hidden">
+            <div class="controller-legend">Xbox labels shown • PlayStation: <b>A</b>=✕ • <b>B</b>=○ • <b>X</b>=□ • <b>Y</b>=△ • <b>LB/RB</b>=L1/R1 • <b>LT/RT</b>=L2/R2</div>
+            <div class="guide-grid">
+              <div class="guide-item"><kbd>L-Stick</kbd><span>Camera-relative movement (blocked while Pentagram-rooted)</span></div>
+              <div class="guide-item"><kbd>R-Stick</kbd><span>360° aim &amp; throw distance (tilt for short lob, full push for max range — pull RT/LT to fire)</span></div>
+              <div class="guide-item"><kbd>RT (R2)</kbd><span><b>Throw (Active Mode):</b> Standard parabolic Lob (arcs over low cover, bounces off walls), or Bouncing throw when toggled. Hold to repeat!</span></div>
+              <div class="guide-item"><kbd>LT (L2)</kbd><span><b>Quick-Throw Alternate Mode:</b> Instant <b>Bouncing Mode</b> throw (hops &amp; ricochets until hitting a foe, you, urn, or chest) — or quick Standard Lob in Bouncing Mode</span></div>
+              <div class="guide-item"><kbd>B (○)</kbd><span><b>Toggle Throw Mode (Lob ↔ Bounce):</b> Switches live 3D aim preview between Lob arc &amp; Bounce ricochet path</span></div>
+              <div class="guide-item"><kbd>D-Pad ◀ / ▶</kbd> / <kbd>Y (△)</kbd><span><b>Change Potions:</b> Switch Ember, Cluster, Breach &amp; Gas (<kbd>Y</kbd> cycles while moving with L-Stick!)</span></div>
+              <div class="guide-item"><kbd>D-Pad ▲</kbd> / <kbd>D-Pad ▼</kbd><span><b>Elixir &amp; Ward Kit:</b> <kbd>▲</kbd> drinks pocketed Healing Elixir • <kbd>▼</kbd> deploys Trap Ward Kit</span></div>
+              <div class="guide-item"><kbd>A (✕)</kbd><span><b>Clay Roll Dash:</b> Invulnerable roll through spikes &amp; self-blasts</span></div>
+              <div class="guide-item"><kbd>X (□)</kbd><span><b>Interact:</b> Cleanly open Chests, use Alchemy Stations, Special Chambers, or disarm adjacent traps</span></div>
+              <div class="guide-item"><kbd>LB</kbd> / <kbd>RB</kbd> &amp; <kbd>R3</kbd><span><b>Camera Orbit &amp; Reset:</b> Hold <kbd>LB</kbd>/<kbd>RB</kbd> to rotate camera • Click <kbd>R3</kbd> to reset to 45°</span></div>
+              <div class="guide-item"><kbd>L3</kbd><span><b>Toggle Minimap:</b> Show or hide the fog-of-war minimap</span></div>
+              <div class="guide-item"><kbd>Menu</kbd> / <kbd>View</kbd><span><kbd>Menu</kbd> pauses/resumes • <kbd>View</kbd> opens Field Guide • Menus: <kbd>D-Pad</kbd>/<kbd>L-Stick</kbd> move, <kbd>A</kbd> confirm, <kbd>B</kbd> back, <kbd>LB</kbd>/<kbd>RB</kbd> switch tabs, <kbd>R-Stick</kbd> scroll</span></div>
+            </div>
           </div>
         </div>
 
@@ -389,10 +425,10 @@
             <li><span class="dot-tag cluster"></span><b>Cluster [2] (3.2s CD):</b> Splits into bouncing bomblets &amp; disrupts Pentagrams. <i>Con:</i> wide scatter causes friendly fire.</li>
             <li><span class="dot-tag breach"></span><b>Breach [3] (5.5s CD):</b> Breaks cracked walls, Keystones, Spikes &amp; Pentagrams. <i>Con:</i> slow arc, shorter range &amp; 2 HP self-blast!</li>
             <li><span class="dot-tag gas"></span><b>Gas Cloud [4] (4.2s CD):</b> 6.5s toxic fog (14 dmg/s, slows foes, snuffs Flame Vents) &amp; flash-ignites from Ember, Flame Vents, or Braziers! <i>Con:</i> hurts you inside too.</li>
-            <li><span class="dot-tag gold"></span><b>Cooldowns &amp; Charge Bypass:</b> Every flask has a free recharge timer. Gather 4 sculpted materials or craft charges at an <b>Alchemy Station [F]</b> to fire immediately during cooldown!</li>
+            <li><span class="dot-tag gold"></span><b>Cooldowns &amp; Charge Bypass:</b> Every flask has a free recharge timer. Gather 4 sculpted materials or craft charges at an <b>Alchemy Station [F / X]</b> to fire immediately during cooldown!</li>
             <li><span class="dot-tag iron"></span><b>Friendly Fire, Wall Bounces &amp; Low Cover:</b> Tall walls ricochet flasks (watch the bounced aim arc!). <b>Sarcophagi, Braziers &amp; Tables</b> block footsteps but let you lob flasks clean over them! A <b>red reticle ring</b> warns you're inside your own blast radius.</li>
-            <li><span class="dot-tag gold"></span><b>Bouncing Mode (Middle Click):</b> Click the <b>middle mouse button</b> without scrolling to throw any flask in continuous <b>Bouncing Mode</b>. It hops across the floor and ricochets off walls indefinitely until it hits a <b>goblin</b>, <b>you</b>, an <b>urn</b>, or a <b>chest</b> — watch out for rebounds!</li>
-            <li><span class="dot-tag heal"></span><b>Chests, Elixirs [5] &amp; Ward Kits [6]:</b> Open chests with <kbd>F</kbd> for 100% loot (blasting loses ~half). First cooldown refresh at each Workbench is free; repeat refreshes spend 1 Sulfur (or Iron).</li>
+            <li><span class="dot-tag gold"></span><b>Bouncing Mode (MMB / LT or B + RT):</b> Use <b>middle mouse click</b> (without scrolling), press <b>LT</b> on controller, or toggle with <b>B</b> (then <b>RT</b>) to throw any flask in continuous <b>Bouncing Mode</b>. It hops across the floor and ricochets off walls indefinitely until it hits a <b>goblin</b>, <b>you</b>, an <b>urn</b>, or a <b>chest</b> — watch out for rebounds!</li>
+            <li><span class="dot-tag heal"></span><b>Chests, Elixirs [5 / D-Pad ▲] &amp; Ward Kits [6 / D-Pad ▼]:</b> Open chests with <kbd>F</kbd> / <kbd>X</kbd> for 100% loot (blasting loses ~half). First cooldown refresh at each Workbench is free; repeat refreshes spend 1 Sulfur (or Iron).</li>
           </ul>
         </div>
 
@@ -401,8 +437,8 @@
             <li><span class="dot-tag iron"></span><b>Spike Plate:</b> Clicks with a brief warning glow before snapping up. Roll dash across it — or jam it shut for 10s with a <b>Breach Mortar [3]</b>!</li>
             <li><span class="dot-tag ember"></span><b>Flame Vent:</b> Timed kiln burst that ignites nearby kegs <i>and</i> <b>Gas Clouds</b>. Smother it for 8s with a <b>Gas Flask [4]</b>!</li>
             <li><span class="dot-tag goo"></span><b>Goo Basin:</b> Slows footsteps to a crawl. Bake &amp; crust it solid for 8s with an <b>Ember Flask [1]</b>!</li>
-            <li><span class="dot-tag pentagram"></span><b>Pentagram Rune Trap:</b> Flares crimson-violet and <b>roots you in place for 5s</b>! You can still aim, throw flasks, drink Elixir [5], and pop Ward Kit [6]. Disrupt it with <b>Breach [3]</b> or <b>Cluster [2]</b>!</li>
-            <li><span class="dot-tag ward"></span><b>Trap Ward Kit [6]:</b> Press <kbd>6</kbd> to permanently disarm all traps nearby — or press <kbd>F</kbd> next to an armed trap to spend a kit cleanly.</li>
+            <li><span class="dot-tag pentagram"></span><b>Pentagram Rune Trap:</b> Flares crimson-violet and <b>roots you in place for 5s</b>! You can still aim, throw flasks, drink Elixir [5 / D-Pad ▲], and pop Ward Kit [6 / D-Pad ▼]. Disrupt it with <b>Breach [3]</b> or <b>Cluster [2]</b>!</li>
+            <li><span class="dot-tag ward"></span><b>Trap Ward Kit [6 / D-Pad ▼]:</b> Press <kbd>6</kbd> or <kbd>D-Pad ▼</kbd> to permanently disarm all traps nearby — or press <kbd>F</kbd> / <kbd>X</kbd> next to an armed trap to spend a kit cleanly.</li>
           </ul>
         </div>
 
@@ -561,7 +597,35 @@
         </div>
 
         <div class="settings-section-divider">
+          <div class="craft-section-label compact">CONTROLLER</div>
+        </div>
+        <div id="controller-status-text" class="settings-hint">No controller detected — connect a gamepad and press any button.</div>
+        <label class="settings-toggle-row" for="chk-stick-auto-throw">
+          <span>Controller: Right-Stick Auto-Throw</span>
+          <input id="chk-stick-auto-throw" type="checkbox" />
+        </label>
+        <span class="settings-hint">Off (default): aim with R-Stick and pull RT (active mode) or LT (alternate mode). On: pushing R-Stick past 70% auto-throws in the active mode.</span>
+
+        <div class="settings-section-divider">
           <div class="craft-section-label compact">PERFORMANCE &amp; DIAGNOSTICS</div>
+        </div>
+        <div class="settings-row">
+          <span class="settings-label">Frame-Rate Limit</span>
+          <div id="fps-cap-group" class="settings-segmented seg-3" role="radiogroup" aria-label="Frame-Rate Limit">
+            <button id="btn-fps-30" class="seg-btn" type="button" role="radio" aria-checked="false" data-fps-cap="30">30 FPS Eco</button>
+            <button id="btn-fps-60" class="seg-btn active" type="button" role="radio" aria-checked="true" data-fps-cap="60">60 FPS</button>
+            <button id="btn-fps-0" class="seg-btn" type="button" role="radio" aria-checked="false" data-fps-cap="0">Uncapped</button>
+          </div>
+          <span class="settings-hint">60 FPS keeps GPU temperatures &amp; fan noise low on high-refresh monitors.</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-label">Graphics Quality</span>
+          <div id="graphics-quality-group" class="settings-segmented seg-3" role="radiogroup" aria-label="Graphics Quality">
+            <button id="btn-gfx-low" class="seg-btn" type="button" role="radio" aria-checked="false" data-gfx-quality="low">Low</button>
+            <button id="btn-gfx-balanced" class="seg-btn" type="button" role="radio" aria-checked="false" data-gfx-quality="balanced">Balanced</button>
+            <button id="btn-gfx-high" class="seg-btn active" type="button" role="radio" aria-checked="true" data-gfx-quality="high">High</button>
+          </div>
+          <span id="gfx-quality-hint" class="settings-hint">High: Bloom On • 1024px Shadows • 100% Scale</span>
         </div>
         <label class="settings-toggle-row" for="chk-perf-hud">
           <span>Show Live FPS Pill</span>

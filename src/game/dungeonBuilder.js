@@ -32,6 +32,11 @@ export class DungeonBuilder {
     this.fullWallsCount = 0;
     this.voidCapsCount = 0;
     this._instancedBatches = [];
+    this._cullVoidCaps = null;
+    this._cullArches = null;
+    this._cullPillars = null;
+    this._cullFloors = [];
+    this._cullSphere = new THREE.Sphere(new THREE.Vector3(), 3.2);
   }
 
   build(layout) {
@@ -139,9 +144,10 @@ export class DungeonBuilder {
       this._instancedBatches.push(batch);
       floorBatchMap.set(bucketKey, batch);
     }
+    this._cullFloors = [];
     for (let i = 0; i < floorPending.length; i++) {
       const fp = floorPending[i];
-      this.floorMeshes.set(fp.key, {
+      const fRec = {
         pool: floorBatchMap.get(fp.bucketKey) || null,
         instIdx: fp.instIdx,
         mesh: null,
@@ -152,7 +158,9 @@ export class DungeonBuilder {
         y: 0,
         rotY: fp.rotY,
         type: fp.type,
-      });
+      };
+      this.floorMeshes.set(fp.key, fRec);
+      this._cullFloors.push(fRec);
     }
 
     // 1b. Issue #6: Flood-fill exterior void from a 1-tile border around (W, H)
@@ -198,6 +206,7 @@ export class DungeonBuilder {
       });
       this.group.add(voidBatch.group);
       this._instancedBatches.push(voidBatch);
+      this._cullVoidCaps = { batch: voidBatch, items: voidCapInsts };
     }
 
     // 2. Collect perimeter walls (instanced wall_solid, wall_half, wall_corner) around floor tiles
@@ -393,6 +402,7 @@ export class DungeonBuilder {
       });
       this.group.add(archBatch.group);
       this._instancedBatches.push(archBatch);
+      this._cullArches = { batch: archBatch, items: archInsts };
     }
 
     // 4. Place Cracked Breach Walls (destructible secret doors!)
@@ -445,6 +455,7 @@ export class DungeonBuilder {
       });
       this.group.add(pillarBatch.group);
       this._instancedBatches.push(pillarBatch);
+      this._cullPillars = { batch: pillarBatch, items: pillarInsts };
     }
 
     // 6. Place Volatile Load-Bearing Keystone Pillars (destroying triggers FULL ROOM DETONATION!)
@@ -871,12 +882,56 @@ export class DungeonBuilder {
     return { hit: false };
   }
 
-  update(dt, time, cameraPos = null, focusPos = null) {
+  update(dt, time, cameraPos = null, focusPos = null, frustum = null) {
+    const sph = this._cullSphere;
+    const inView = (x, y, z, r) => {
+      if (!frustum) return true;
+      sph.center.set(x, y, z);
+      sph.radius = r;
+      return frustum.intersectsSphere(sph);
+    };
+
+    // Frustum-cull static floor slabs, void caps, archways, pillars, cracked walls, and keystones
+    if (frustum) {
+      for (let i = 0; i < this._cullFloors.length; i++) {
+        const f = this._cullFloors[i];
+        const vis = inView(f.x, 0, f.z, 2.8);
+        if (f.pool) f.pool.setVisible(f.instIdx, vis);
+        else if (f.mesh) f.mesh.visible = vis;
+      }
+      if (this._cullVoidCaps) {
+        const { batch, items } = this._cullVoidCaps;
+        for (let i = 0; i < items.length; i++) {
+          const it = items[i];
+          batch.setVisible(i, inView(it.x, 0, it.z, 2.6));
+        }
+      }
+      if (this._cullArches) {
+        const { batch, items } = this._cullArches;
+        for (let i = 0; i < items.length; i++) {
+          const it = items[i];
+          batch.setVisible(i, inView(it.x, 1.2, it.z, 4.0));
+        }
+      }
+      if (this._cullPillars) {
+        const { batch, items } = this._cullPillars;
+        for (let i = 0; i < items.length; i++) {
+          const it = items[i];
+          batch.setVisible(i, inView(it.x, 1.2, it.z, 3.8));
+        }
+      }
+      for (let i = 0; i < this.crackedWalls.length; i++) {
+        const cw = this.crackedWalls[i];
+        if (!cw.destroyed && cw.mesh) cw.mesh.visible = inView(cw.x, 1.0, cw.z, 4.0);
+      }
+    }
+
     // 12-fps stop-motion flame flicker on clay torches
     const stepT = quantizeTime(time);
     for (let i = 0; i < this.torches.length; i++) {
       const tr = this.torches[i];
       if (tr.destroyed || !tr.flame) continue;
+      if (tr.mesh && !tr.mesh.visible) continue;
       const sx = 0.90 + Math.sin(stepT * 13 + i * 1.7) * 0.14;
       const sy = 0.88 + Math.cos(stepT * 17 + i * 2.3) * 0.22;
       tr.flame.scale.set(sx, sy, sx);
@@ -886,6 +941,7 @@ export class DungeonBuilder {
     // Wobble damaged keystones
     for (const ks of this.keystones) {
       if (ks.destroyed) continue;
+      if (frustum && ks.mesh) ks.mesh.visible = inView(ks.x, 1.1, ks.z, 3.8);
       if (ks.wobble > 0) {
         ks.wobble = Math.max(0, ks.wobble - dt);
         ks.mesh.rotation.z = Math.sin(time * 42) * ks.wobble * 0.28;
@@ -930,35 +986,38 @@ export class DungeonBuilder {
           const isHalf = targetY < 0.7;
           if (isHalf) halfCount++;
           else fullCount++;
+          const wallInView = inView(w.x, 1.0, w.z, 4.0);
 
           if (w.isWallSolid && w.solidBatch && w.halfBatch) {
             if (isHalf !== w.isHalf) {
               w.isHalf = isHalf;
-              w.solidBatch.setVisible(w.solidIdx, !isHalf);
-              w.halfBatch.setVisible(w.solidIdx, isHalf);
             }
+            w.solidBatch.setVisible(w.solidIdx, wallInView && !isHalf);
+            w.halfBatch.setVisible(w.solidIdx, wallInView && isHalf);
             w.currentScaleY = isHalf ? 0.42 : 1.0;
           } else if (w.isWallSolid && w.halfMesh) {
             // Legacy mesh fallback
-            w.mesh.visible = !isHalf;
+            w.mesh.visible = wallInView && !isHalf;
             w.mesh.scale.y = 1.0;
-            w.halfMesh.visible = isHalf;
+            w.halfMesh.visible = wallInView && isHalf;
             w.halfMesh.scale.y = 1.0;
             w.currentScaleY = isHalf ? 0.42 : 1.0;
           } else if (w.cornerBatch) {
+            w.cornerBatch.setVisible(w.cornerIdx, wallInView);
             const nextScaleY = w.currentScaleY + (targetY - w.currentScaleY) * damp;
             if (Math.abs(nextScaleY - w.currentScaleY) > 0.002) {
               w.currentScaleY = nextScaleY;
               w.cornerBatch.setScaleY(w.cornerIdx, nextScaleY);
             }
           } else if (w.mesh) {
+            w.mesh.visible = wallInView;
             w.currentScaleY += (targetY - w.currentScaleY) * damp;
             w.mesh.scale.y = w.currentScaleY;
           }
 
-          // Hide mounted torch meshes on cutaway walls (NEVER toggle PointLight visibility!)
+          // Hide mounted torch meshes on cutaway walls or off-screen walls (NEVER toggle PointLight visibility!)
           if (w.torches && w.torches.length > 0) {
-            const showTorch = w.currentScaleY > 0.65;
+            const showTorch = wallInView && w.currentScaleY > 0.65;
             for (let j = 0; j < w.torches.length; j++) {
               const t = w.torches[j];
               t.mesh.visible = !t.destroyed && showTorch;
@@ -986,6 +1045,7 @@ export class DungeonBuilder {
           }
           bw.currentScaleY += (targetY - bw.currentScaleY) * damp;
           bw.mesh.scale.y = bw.currentScaleY;
+          if (frustum) bw.mesh.visible = inView(bw.x, 0.7, bw.z, 3.6);
         }
       }
     }
@@ -1026,5 +1086,9 @@ export class DungeonBuilder {
     this.fullWallsCount = 0;
     this.voidCapsCount = 0;
     this._instancedBatches = [];
+    this._cullVoidCaps = null;
+    this._cullArches = null;
+    this._cullPillars = null;
+    this._cullFloors = [];
   }
 }

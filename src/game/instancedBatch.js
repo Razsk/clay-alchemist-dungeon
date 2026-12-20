@@ -8,8 +8,9 @@ const _worldMat = new THREE.Matrix4();
 const _finalMat = new THREE.Matrix4();
 
 /**
- * Lightweight multi-primitive THREE.InstancedMesh batch helper for cloned glTF dungeon
- * architecture (floor slabs, void caps, perimeter walls, corners, pillars, archways).
+ * Lightweight multi-primitive THREE.InstancedMesh batch helper with dense slot compaction.
+ * Hidden instances are swapped out of `[0, activeCount)` and excluded via `im.count = activeCount`
+ * so the GPU spends ZERO vertex-shader or rasterization work on hidden/culled instances.
  * Never disposes shared AssetStore geometries or materials — only instancing buffers.
  */
 export function createInstancedBatch(templateRoot, instances, options = {}) {
@@ -19,6 +20,7 @@ export function createInstancedBatch(templateRoot, instances, options = {}) {
     return {
       group,
       count: 0,
+      getActiveCount: () => 0,
       setVisible() {},
       setScaleY() {},
       setTransform() {},
@@ -60,13 +62,19 @@ export function createInstancedBatch(templateRoot, instances, options = {}) {
 
     const localMatrix = invRoot.clone().multiply(c.matrixWorld);
     const im = new THREE.InstancedMesh(c.geometry, mat, count);
-    im.count = count;
+    im.count = 0;
     im.frustumCulled = false;
     im.castShadow = castShadow !== null ? Boolean(castShadow) : Boolean(c.castShadow);
     im.receiveShadow = receiveShadow !== null ? Boolean(receiveShadow) : Boolean(c.receiveShadow);
     group.add(im);
     prims.push({ im, localMatrix });
   });
+
+  // Dense compaction tables: slot <-> instance index
+  const visibleIds = new Int32Array(count);
+  const idToSlot = new Int32Array(count);
+  idToSlot.fill(-1);
+  let activeCount = 0;
 
   // Normalized per-instance transform state for zero-alloc incremental updates
   const states = new Array(count);
@@ -84,45 +92,76 @@ export function createInstancedBatch(templateRoot, instances, options = {}) {
     };
   }
 
-  const writeInstance = (idx) => {
+  const writeSlot = (slot, idx) => {
     const st = states[idx];
     _pos.set(st.x, st.y, st.z);
-    if (!st.visible) {
-      _quat.identity();
-      _scale.set(0, 0, 0);
-    } else {
-      _euler.set(0, st.rotY, 0);
-      _quat.setFromEuler(_euler);
-      _scale.set(st.scaleX, st.scaleY, st.scaleZ);
-    }
+    _euler.set(0, st.rotY, 0);
+    _quat.setFromEuler(_euler);
+    _scale.set(st.scaleX, st.scaleY, st.scaleZ);
     _worldMat.compose(_pos, _quat, _scale);
     for (let p = 0; p < prims.length; p++) {
       const prim = prims[p];
       _finalMat.multiplyMatrices(_worldMat, prim.localMatrix);
-      prim.im.setMatrixAt(idx, _finalMat);
+      prim.im.setMatrixAt(slot, _finalMat);
       prim.im.instanceMatrix.needsUpdate = true;
     }
   };
 
+  const syncCounts = () => {
+    for (let p = 0; p < prims.length; p++) {
+      prims[p].im.count = activeCount;
+    }
+  };
+
+  // Initial pack of visible instances only
   for (let i = 0; i < count; i++) {
-    writeInstance(i);
+    if (states[i].visible) {
+      const slot = activeCount++;
+      visibleIds[slot] = i;
+      idToSlot[i] = slot;
+      writeSlot(slot, i);
+    }
   }
+  syncCounts();
 
   return {
     group,
     count,
+    getActiveCount: () => activeCount,
     setVisible(idx, visible) {
       if (idx < 0 || idx >= count) return;
       const next = Boolean(visible);
-      if (states[idx].visible === next) return;
-      states[idx].visible = next;
-      writeInstance(idx);
+      const curSlot = idToSlot[idx];
+      if (next) {
+        if (curSlot !== -1) return;
+        const slot = activeCount++;
+        visibleIds[slot] = idx;
+        idToSlot[idx] = slot;
+        states[idx].visible = true;
+        writeSlot(slot, idx);
+        syncCounts();
+      } else {
+        if (curSlot === -1) return;
+        const lastSlot = --activeCount;
+        const lastIdx = visibleIds[lastSlot];
+        idToSlot[idx] = -1;
+        states[idx].visible = false;
+        if (curSlot !== lastSlot) {
+          visibleIds[curSlot] = lastIdx;
+          idToSlot[lastIdx] = curSlot;
+          writeSlot(curSlot, lastIdx);
+        }
+        syncCounts();
+      }
     },
     setScaleY(idx, scaleY) {
       if (idx < 0 || idx >= count) return;
       if (Math.abs(states[idx].scaleY - scaleY) < 1e-4) return;
       states[idx].scaleY = scaleY;
-      writeInstance(idx);
+      const slot = idToSlot[idx];
+      if (slot !== -1) {
+        writeSlot(slot, idx);
+      }
     },
     setTransform(idx, x, y, z, rotY, scaleX = 1, scaleY = 1, scaleZ = 1) {
       if (idx < 0 || idx >= count) return;
@@ -134,13 +173,17 @@ export function createInstancedBatch(templateRoot, instances, options = {}) {
       st.scaleX = scaleX;
       st.scaleY = scaleY;
       st.scaleZ = scaleZ;
-      writeInstance(idx);
+      const slot = idToSlot[idx];
+      if (slot !== -1) {
+        writeSlot(slot, idx);
+      }
     },
     dispose() {
       for (let p = 0; p < prims.length; p++) {
         prims[p].im.dispose();
       }
       prims.length = 0;
+      activeCount = 0;
     },
   };
 }

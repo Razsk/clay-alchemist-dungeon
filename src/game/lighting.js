@@ -45,10 +45,10 @@ export function createLightingRig(scene, renderer) {
   const keyLight = new THREE.DirectionalLight(0xffd699, 2.35);
   keyLight.position.set(14, 22, 12);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(2048, 2048);
+  keyLight.shadow.mapSize.set(1024, 1024);
   keyLight.shadow.camera.near = 2;
-  keyLight.shadow.camera.far = 64;
-  const d = 22;
+  keyLight.shadow.camera.far = 56;
+  const d = 16;
   keyLight.shadow.camera.left = -d;
   keyLight.shadow.camera.right = d;
   keyLight.shadow.camera.top = d;
@@ -74,10 +74,10 @@ export function createLightingRig(scene, renderer) {
   flashLight.visible = true;
   scene.add(flashLight);
 
-  // Pooled local torch point lights (wider softer warm pools!)
+  // Pooled local torch point lights (4 closest — cuts per-pixel point-light cost significantly!)
   // CRITICAL: Keep all PointLights permanently in scene with visible=true so NUM_POINT_LIGHTS never changes!
   const torchLights = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 4; i++) {
     const tl = new THREE.PointLight(0xff8e2c, 0, 13.5, 1.45);
     tl.visible = true;
     scene.add(tl);
@@ -86,7 +86,7 @@ export function createLightingRig(scene, renderer) {
 
   // Pooled breach-wall glow point lights (eliminates WebGL shader recompilation on secret-wall breach!)
   const breachLights = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 2; i++) {
     const bl = new THREE.PointLight(0xff761e, 0, 9.6, 1.45);
     bl.visible = true;
     scene.add(bl);
