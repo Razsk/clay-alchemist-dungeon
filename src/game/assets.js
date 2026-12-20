@@ -17,6 +17,7 @@ export const MODEL_LIST = [
   'kiln_furnace', 'clay_crucible', 'drying_rack',
   'wishing_well', 'moss_lantern',
   'weapon_rack', 'powder_crate_stack', 'banner_goblin',
+  'planter_bed', 'glass_bell_jar', 'watering_can',
 ];
 
 const TEXTURE_KEYS = [
@@ -222,6 +223,14 @@ export class AssetStore {
           mat.emissive.setHex(0xffffff);
           mat.emissiveIntensity = spec.emissiveIntensity;
         }
+      } else if (slug === 'glass_bell_jar' && name.includes('goggle_lens')) {
+        mat.color.setHex(0xc8f2e8);
+        mat.roughness = 0.14;
+        mat.metalness = 0.08;
+        mat.transparent = true;
+        mat.opacity = 0.30;
+        mat.depthWrite = false;
+        mat.envMapIntensity = 0.9;
       } else if (name.includes('reagent_moss_bud')) {
         mat.color.setHex(0x5ef0a8);
         mat.emissive.setHex(0x3ce096);

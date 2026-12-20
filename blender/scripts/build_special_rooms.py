@@ -42,6 +42,9 @@ def make_mats():
         "twine": make_clay_material("mat_twine", (0.70, 0.62, 0.44), roughness=0.92),
         "keg_red": make_clay_material("mat_keg_red", (0.48, 0.13, 0.09), roughness=0.84),
         "burlap": make_clay_material("mat_burlap", (0.62, 0.49, 0.31), roughness=0.94),
+        "moss_bud": make_clay_material("mat_reagent_moss_bud", (0.14, 0.78, 0.44), roughness=0.26, coat=0.68, emission_color=(0.18, 0.86, 0.48), emission_strength=0.95),
+        "reagent_aether": make_clay_material("mat_reagent_aether", (0.58, 0.06, 0.42), roughness=0.14, coat=0.95, emission_color=(0.74, 0.08, 0.54), emission_strength=1.10),
+        "cloche_glass": make_clay_material("mat_goggle_lens", (0.52, 0.82, 0.80), roughness=0.08, coat=1.0),
     }
 
 
@@ -381,10 +384,113 @@ def build_banner_goblin():
     export_asset("banner_goblin", all_objs)
 
 
+def build_planter_bed():
+    """Raised chunky brick soil bed (~1.22 x 0.80 x 0.72m, <= 1600 tris) with named 'HerbCluster' node."""
+    clear_scene()
+    m = make_mats()
+    root = make_empty("Root")
+    parts = [
+        # Recessed dark mortar & soil bed slab
+        sculpt_clay(add_prim("BedCore", 'box', loc=(0, 0, 0.19), size=(1.12, 0.70, 0.38), mat=m["mortar"], parent=root), bevel_width=0.020, bevel_segments=1, subsurf=0, lump_amp=0.008, seed=1400),
+        # Overflowing lumpy dark clay soil mound
+        sculpt_clay(add_prim("SoilMound", 'box', loc=(0, 0, 0.39), size=(1.04, 0.62, 0.12), mat=m["leather"], parent=root), bevel_width=0.032, bevel_segments=1, subsurf=0, lump_amp=0.016, lump_freq=6.0, seed=1401),
+    ]
+    # 2 courses of chunky terracotta/stone rim bricks framing the raised planter
+    for cz in (0.11, 0.29):
+        for sx in (-0.42, 0.0, 0.42):
+            for sy in (-0.36, 0.36):
+                bm = m["terracotta"] if (int(sx * 10) + int(cz * 10)) % 2 == 0 else m["terracotta_dark"]
+                parts.append(sculpt_clay(add_prim(f"BrkX_{cz}_{sx}_{sy}", 'box', loc=(sx, sy, cz), size=(0.40, 0.12, 0.16), mat=bm, parent=root), bevel_width=0.020, bevel_segments=1, subsurf=0, lump_amp=0.008, seed=1405 + int(sx * 10)))
+        for sx in (-0.56, 0.56):
+            for sy in (-0.18, 0.18):
+                parts.append(sculpt_clay(add_prim(f"BrkY_{cz}_{sx}_{sy}", 'box', loc=(sx, sy, cz), size=(0.12, 0.34, 0.16), mat=m["stone_alt"], parent=root), bevel_width=0.018, bevel_segments=1, subsurf=0, lump_amp=0.008, seed=1412 + int(sy * 10)))
+    # Forest-olive fern fronds draped along planter corners (stay even if herbs are harvested/scorched)
+    for fi, (fx, fy, rot_z) in enumerate([(-0.42, -0.22, 0.4), (0.44, -0.20, -0.5), (-0.40, 0.22, 2.2), (0.42, 0.20, -2.1)]):
+        parts.append(sculpt_clay(add_prim(f"Fern_{fi}", 'sphere', loc=(fx, fy, 0.46), rot=(0.2, 0.15, rot_z), scale=(0.16, 0.09, 0.06), u_seg=7, v_seg=5, mat=m["moss"], parent=root), subsurf=0, lump_amp=0.012, seed=1420 + fi))
+    join_objects(parts, "PlanterBedBodyMesh")
+
+    # Separate named HerbCluster mesh: glowing teal/emerald Glow-Moss buds hidden on harvest/scorch!
+    herb_parts = []
+    spots = [
+        (-0.24, -0.06, 0.58, 0.072, 0.16),
+        (0.0, 0.04, 0.64, 0.088, 0.22),
+        (0.24, -0.05, 0.59, 0.076, 0.17),
+        (-0.10, 0.12, 0.55, 0.058, 0.14),
+        (0.14, 0.13, 0.56, 0.060, 0.15),
+    ]
+    for i, (hx, hy, hz, r, sh) in enumerate(spots):
+        herb_parts.append(sculpt_clay(add_prim(f"HStem_{i}", 'cylinder', loc=(hx, hy, hz - sh * 0.5), r1=0.024, r2=0.016, depth=sh, segments=6, mat=m["moss"], parent=root), subsurf=0, lump_amp=0.004, seed=1430 + i))
+        herb_parts.append(sculpt_clay(add_prim(f"HBud_{i}", 'sphere', loc=(hx, hy, hz), scale=(r, r, r * 0.85), u_seg=8, v_seg=6, mat=m["moss_bud"] if i % 2 == 0 else m["portal_teal"], parent=root), subsurf=0, lump_amp=0.005, seed=1440 + i))
+    join_objects(herb_parts, "HerbCluster")
+
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("planter_bed", all_objs)
+
+
+def build_glass_bell_jar():
+    """Blown-glass cloche bell dome (~0.64 x 0.64 x 0.92m, <= 1200 tris) sheltering crystal mushroom."""
+    clear_scene()
+    m = make_mats()
+    root = make_empty("Root")
+    parts = [
+        # Chunky wooden plinth base + brass collar trim
+        sculpt_clay(add_prim("Plinth", 'cylinder', loc=(0, 0, 0.08), r1=0.33, r2=0.31, depth=0.16, segments=14, mat=m["wood"], parent=root), bevel_width=0.020, bevel_segments=1, subsurf=0, lump_amp=0.007, seed=1450),
+        sculpt_clay(add_prim("BrassTrim", 'torus', loc=(0, 0, 0.16), major=0.305, minor=0.022, major_seg=14, min_seg=6, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.003, seed=1451),
+        # Glowing crystal mushroom sheltered inside (prominent silhouette!)
+        sculpt_clay(add_prim("ShroomStem", 'cylinder', loc=(0, 0, 0.34), r1=0.068, r2=0.044, depth=0.30, segments=8, mat=m["ochre"], parent=root), subsurf=0, lump_amp=0.005, seed=1454),
+        sculpt_clay(add_prim("ShroomCap", 'sphere', loc=(0, 0, 0.50), scale=(0.19, 0.19, 0.125), u_seg=10, v_seg=7, mat=m["reagent_aether"], parent=root), subsurf=0, lump_amp=0.008, seed=1455),
+        sculpt_clay(add_prim("ShroomSpotA", 'sphere', loc=(-0.09, -0.08, 0.56), radius=0.032, u_seg=7, v_seg=5, mat=m["portal_teal"], parent=root), subsurf=0, lump_amp=0.002, seed=1456),
+        sculpt_clay(add_prim("ShroomSpotB", 'sphere', loc=(0.08, -0.05, 0.58), radius=0.026, u_seg=7, v_seg=5, mat=m["portal_teal"], parent=root), subsurf=0, lump_amp=0.002, seed=1457),
+        # Blown-glass cloche rim arch + sleek top finial knob (kept open/thin so inner crystal mushroom gleams!)
+        sculpt_clay(add_prim("ClocheDome", 'lathe', loc=(0, 0, 0.16), profile=[
+            (0.285, 0.0), (0.280, 0.40), (0.245, 0.54), (0.165, 0.65), (0.06, 0.70), (0.02, 0.71)
+        ], segments=14, cap_bottom=False, cap_top=True, mat=m["cloche_glass"], parent=root), subsurf=0, lump_amp=0.004, seed=1458),
+        sculpt_clay(add_prim("Finial", 'sphere', loc=(0, 0, 0.89), radius=0.052, u_seg=8, v_seg=6, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.003, seed=1459),
+    ]
+    # Make cloche glass semi-transparent in Blender material Principled BSDF Alpha
+    glass_mat = m["cloche_glass"]
+    bsdf = glass_mat.node_tree.nodes.get("Principled BSDF")
+    if bsdf and "Alpha" in bsdf.inputs:
+        bsdf.inputs["Alpha"].default_value = 0.28
+    if hasattr(glass_mat, 'blend_method'):
+        glass_mat.blend_method = 'BLEND'
+    join_objects(parts, "GlassBellJarMesh")
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("glass_bell_jar", all_objs)
+
+
+def build_watering_can():
+    """Chunky terracotta clay watering can (~0.68 x 0.44 x 0.56m, <= 1000 tris) with brass rose."""
+    clear_scene()
+    m = make_mats()
+    root = make_empty("Root")
+    parts = [
+        # Squat rounded terracotta belly body
+        sculpt_clay(add_prim("CanBody", 'lathe', loc=(-0.05, 0, 0.0), profile=[
+            (0.16, 0.0), (0.21, 0.14), (0.20, 0.34), (0.14, 0.42), (0.16, 0.45)
+        ], segments=12, cap_bottom=True, cap_top=True, mat=m["terracotta"], parent=root), subsurf=0, lump_amp=0.009, seed=1470),
+        sculpt_clay(add_prim("CanBand", 'torus', loc=(-0.05, 0, 0.24), major=0.205, minor=0.020, major_seg=12, min_seg=5, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.003, seed=1471),
+        # Long curved angled pouring spout reaching right (+X)
+        sculpt_clay(add_prim("Spout", 'cylinder', loc=(0.20, 0, 0.28), rot=(0, 0.92, 0), r1=0.056, r2=0.032, depth=0.38, segments=8, mat=m["terracotta_dark"], parent=root), subsurf=0, lump_amp=0.005, seed=1472),
+        # Flared perforated brass sprinkler rose tip
+        sculpt_clay(add_prim("RoseHead", 'cylinder', loc=(0.35, 0, 0.40), rot=(0, 0.92, 0), r1=0.034, r2=0.088, depth=0.085, segments=10, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.003, seed=1473),
+        # Chunky arched carrying handle on back/top
+        sculpt_clay(add_prim("Handle", 'torus', loc=(-0.23, 0, 0.26), rot=(math.pi * 0.5, 0, 0), major=0.14, minor=0.026, major_seg=12, min_seg=5, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.004, seed=1474),
+        sculpt_clay(add_prim("TopArc", 'torus', loc=(-0.05, 0, 0.44), rot=(math.pi * 0.5, 0, 0), major=0.13, minor=0.022, major_seg=10, min_seg=5, mat=m["terracotta_dark"], parent=root), subsurf=0, lump_amp=0.003, seed=1475),
+    ]
+    join_objects(parts, "WateringCanMesh")
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("watering_can", all_objs)
+
+
 ROOMS = {
     "master_kiln": [build_kiln_furnace, build_clay_crucible, build_drying_rack],
     "wishing_well": [build_wishing_well, build_moss_lantern],
     "goblin_armory": [build_weapon_rack, build_powder_crate_stack, build_banner_goblin],
+    "apothecary_greenhouse": [build_planter_bed, build_glass_bell_jar, build_watering_can],
 }
 
 

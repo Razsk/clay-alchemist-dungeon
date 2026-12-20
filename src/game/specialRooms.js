@@ -83,6 +83,14 @@ export class SpecialRoomManager {
     this.cratesDetonated = 0;
     this.armoryClaimed = false;
 
+    // Apothecary Greenhouse state
+    this.planters = [];
+    this.bellJars = [];
+    this.wateringCans = [];
+    this.plantersHarvested = 0;
+    this.plantersScorched = 0;
+    this.bellJarsBroken = 0;
+
     this._tmpVec = new THREE.Vector3();
   }
 
@@ -100,6 +108,82 @@ export class SpecialRoomManager {
       this._spawnWishingWell(this.room, toWorld);
     } else if (this.room.type === 'goblin_armory') {
       this._spawnGoblinArmory(this.room, toWorld);
+    } else if (this.room.type === 'apothecary_greenhouse') {
+      this._spawnApothecaryGreenhouse(this.room, toWorld);
+    }
+  }
+
+  _spawnApothecaryGreenhouse(room, toWorld) {
+    const rawProps = Array.isArray(room.props) ? room.props : [];
+    let planterDefs = rawProps.filter((p) => (p.type || p.slug) === 'planter_bed');
+    const bellDefs = rawProps.filter((p) => (p.type || p.slug) === 'glass_bell_jar');
+    const canDefs = rawProps.filter((p) => (p.type || p.slug) === 'watering_can');
+
+    if (planterDefs.length === 0) {
+      planterDefs = [{ type: 'planter_bed', tx: room.centerTx, tz: room.centerTz, rotY: 0 }];
+    }
+
+    for (const pd of planterDefs) {
+      const pp = toWorld(pd.tx, pd.tz);
+      const pMesh = this.assets.clone('planter_bed');
+      pMesh.position.set(pp.x, 0, pp.z);
+      const rotY = pd.rotY || 0;
+      pMesh.rotation.y = rotY;
+      pMesh.add(this.effects.createContactShadow(0.76, 0.90));
+      const pGlow = this.effects.createGlowPool(0x38e296, 0.85, 0.30);
+      pGlow.position.set(0, 0.04, 0);
+      pMesh.add(pGlow);
+      this.group.add(pMesh);
+
+      const rotated = Math.abs(Math.sin(rotY)) > 0.7;
+      const rec = {
+        mesh: pMesh,
+        herbNode: findNode(pMesh, 'HerbCluster'),
+        glow: pGlow,
+        x: pp.x,
+        z: pp.z,
+        harvested: false,
+        scorched: false,
+        phase: Math.random() * 6,
+      };
+      this.planters.push(rec);
+      this.props.push(rec);
+      this.colliders.push({
+        x: pp.x,
+        z: pp.z,
+        hx: rotated ? 0.36 : 0.58,
+        hz: rotated ? 0.58 : 0.36,
+      });
+    }
+
+    for (const bd of bellDefs) {
+      const bp = toWorld(bd.tx, bd.tz);
+      const bMesh = this.assets.clone('glass_bell_jar');
+      bMesh.position.set(bp.x, 0, bp.z);
+      bMesh.rotation.y = bd.rotY || 0;
+      bMesh.add(this.effects.createContactShadow(0.42, 0.88));
+      const bGlow = this.effects.createGlowPool(0xc966ff, 0.62, 0.28);
+      bGlow.position.set(0, 0.04, 0);
+      bMesh.add(bGlow);
+      this.group.add(bMesh);
+      const collider = { x: bp.x, z: bp.z, hx: 0.30, hz: 0.30, active: true };
+      const rec = { mesh: bMesh, glow: bGlow, x: bp.x, z: bp.z, broken: false, collider };
+      this.bellJars.push(rec);
+      this.props.push(rec);
+      this.colliders.push(collider);
+    }
+
+    for (const cd of canDefs) {
+      const cp = toWorld(cd.tx, cd.tz);
+      const cMesh = this.assets.clone('watering_can');
+      cMesh.position.set(cp.x, 0, cp.z);
+      cMesh.rotation.y = cd.rotY || 0;
+      cMesh.add(this.effects.createContactShadow(0.38, 0.86));
+      this.group.add(cMesh);
+      const rec = { mesh: cMesh, x: cp.x, z: cp.z };
+      this.wateringCans.push(rec);
+      this.props.push(rec);
+      this.colliders.push({ x: cp.x, z: cp.z, hx: 0.28, hz: 0.28 });
     }
   }
 
@@ -372,6 +456,17 @@ export class SpecialRoomManager {
     for (const b of this.banners) {
       b.mesh.rotation.z = Math.sin(stepT * 2.6 + b.phase) * 0.04;
     }
+
+    for (const p of this.planters) {
+      if (p.harvested || p.scorched) continue;
+      if (p.glow) {
+        p.glow.material.opacity = 0.24 + Math.sin(stepT * 4.0 + p.phase) * 0.08;
+      }
+      if (p.herbNode) {
+        const hs = 0.96 + Math.sin(stepT * 3.8 + p.phase) * 0.05;
+        p.herbNode.scale.set(hs, 1.0 + Math.cos(stepT * 4.2 + p.phase) * 0.06, hs);
+      }
+    }
   }
 
   getNearestInteract(px, pz) {
@@ -410,6 +505,24 @@ export class SpecialRoomManager {
           text: '[F] Claim Armory Cache',
           worldPos: { x: this.weaponRack.x, y: 1.95, z: this.weaponRack.z },
           ref: this.weaponRack,
+        };
+      }
+    }
+    if (this.room.type === 'apothecary_greenhouse') {
+      let best = null;
+      let bestD = 2.15;
+      for (const p of this.planters) {
+        if (p.harvested || p.scorched) continue;
+        const d = Math.hypot(px - p.x, pz - p.z);
+        if (d < bestD) { bestD = d; best = p; }
+      }
+      if (best) {
+        return {
+          kind: 'special',
+          roomType: 'apothecary_greenhouse',
+          text: '[F] Harvest Herbs',
+          worldPos: { x: best.x, y: 1.45, z: best.z },
+          ref: best,
         };
       }
     }
@@ -474,6 +587,29 @@ export class SpecialRoomManager {
       }
       return true;
     }
+    if (this.room.type === 'apothecary_greenhouse' && target.ref && !target.ref.harvested && !target.ref.scorched) {
+      const p = target.ref;
+      p.harvested = true;
+      this.plantersHarvested++;
+      if (p.herbNode) p.herbNode.visible = false;
+      if (p.glow) p.glow.material.opacity = 0;
+
+      const player = this.entities.player;
+      if (player) {
+        player.reagents.moss = (player.reagents.moss || 0) + 1;
+        player.reagents.sulfur = (player.reagents.sulfur || 0) + 1;
+        this.entities._reagents = { ...player.reagents };
+        this.entities.onReagentsChange?.(player.reagents, player.wardKits);
+        this.entities.onPotionsChange?.(this.entities.getPotionsState());
+      }
+      this.audio?.playReagentPickup?.();
+      this._tmpVec.set(p.x, 0.85, p.z);
+      this.effects.spawnHealSparkles(this._tmpVec, 7);
+      this._tmpVec.set(p.x, 1.5, p.z);
+      this.effects.spawnPopup('HERBS HARVESTED!', this._tmpVec, '#66f5b0');
+      this.entities.banter?.trigger('special_greenhouse_harvest', player);
+      return true;
+    }
     return false;
   }
 
@@ -527,6 +663,39 @@ export class SpecialRoomManager {
           if (this.cratesDetonated === 1) {
             this.entities.banter?.trigger('special_armory_blast', this.entities.player);
           }
+        }
+      }
+    }
+    if (this.room?.type === 'apothecary_greenhouse') {
+      if (palette === 'ember') {
+        for (const p of this.planters) {
+          if (p.harvested || p.scorched) continue;
+          if (Math.hypot(p.x - x, p.z - z) <= radius + 0.85) {
+            p.scorched = true;
+            this.plantersScorched++;
+            if (p.herbNode) p.herbNode.visible = false;
+            if (p.glow) p.glow.material.opacity = 0;
+            p.mesh.scale.set(1.0, 0.86, 1.0);
+            this._tmpVec.set(p.x, 1.45, p.z);
+            this.effects.spawnPopup('SCORCHED HERBS!', this._tmpVec, '#ff8e52');
+            if (this.plantersScorched === 1) {
+              this.entities.banter?.trigger('special_greenhouse_scorch', this.entities.player);
+            }
+          }
+        }
+      }
+      for (const b of this.bellJars) {
+        if (b.broken) continue;
+        if (Math.hypot(b.x - x, b.z - z) <= radius + 0.65) {
+          b.broken = true;
+          b.collider.active = false;
+          this.bellJarsBroken++;
+          this.group.remove(b.mesh);
+          this.audio?.playUrnBreak?.();
+          this._tmpVec.set(b.x, 0.55, b.z);
+          this.effects.spawnDebris('urn_shard_a', this._tmpVec, 3, 5.2);
+          this.entities._spawnSingleLoot(b.x, b.z, 'aether', 1, 1.8);
+          this.entities._spawnSingleLoot(b.x, b.z, 'moss', 1, 2.0);
         }
       }
     }
@@ -683,7 +852,7 @@ export class SpecialRoomManager {
 
   getDebugState() {
     if (!this.room) return null;
-    const anchor = this.kiln || this.well || this.weaponRack || this.centerWorld;
+    const anchor = this.kiln || this.well || this.weaponRack || this.planters[0] || this.centerWorld;
     return {
       type: this.room.type,
       name: this.room.name,
@@ -701,6 +870,10 @@ export class SpecialRoomManager {
       cratesTotal: this.crates.length,
       cratesDetonated: this.cratesDetonated,
       armoryClaimed: this.armoryClaimed,
+      plantersTotal: this.planters.length,
+      plantersHarvested: this.plantersHarvested,
+      plantersScorched: this.plantersScorched,
+      bellJarsBroken: this.bellJarsBroken,
       propsCount: this.props.length,
     };
   }
@@ -728,5 +901,11 @@ export class SpecialRoomManager {
     this.banners = [];
     this.cratesDetonated = 0;
     this.armoryClaimed = false;
+    this.planters = [];
+    this.bellJars = [];
+    this.wateringCans = [];
+    this.plantersHarvested = 0;
+    this.plantersScorched = 0;
+    this.bellJarsBroken = 0;
   }
 }

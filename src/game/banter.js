@@ -198,6 +198,18 @@ const BANTER_BANK = {
     'Oops, chain reaction! Mind the flying helmet.',
     'Who stacks blasting powder right beside the clubs?!',
   ],
+  special_greenhouse_harvest: [
+    'Lush glow-moss and fresh sulfur — straight to the satchel!',
+    'Gardening with gentle hands! A rare occasion for me.',
+    'Smells like damp clay and dazzling alchemy!',
+    'Harvested crisp and un-singed!',
+  ],
+  special_greenhouse_scorch: [
+    'Oops! Roasted the herb garden into crispy kiln-salad!',
+    'Ember flasks and delicate ferns do NOT mix!',
+    'Well… at least the soot smells faintly minty.',
+    'Note to self: skip the fireball in the greenhouse!',
+  ],
 };
 
 const EVENT_THEMES = {
@@ -233,6 +245,8 @@ const EVENT_THEMES = {
   special_well_curse: 'alchemist',
   special_armory_clean: 'alchemist',
   special_armory_blast: 'alchemist',
+  special_greenhouse_harvest: 'alchemist',
+  special_greenhouse_scorch: 'alchemist',
 };
 
 const VALID_THEMES = ['alchemist', 'goblin', 'bomber', 'brute', 'thief'];
@@ -246,7 +260,7 @@ const DEFAULT_HEIGHTS = {
 };
 
 const HIGH_PRIORITY_EVENTS = new Set([
-  'room_demo', 'thief_killed', 'wall_breach', 'floor_start', 'gas_ignite', 'pentagram_root', 'boss_spot', 'boss_defeated', 'special_kiln_temper', 'special_kiln_ignite', 'special_well_bless', 'special_well_curse', 'special_armory_clean', 'special_armory_blast',
+  'room_demo', 'thief_killed', 'wall_breach', 'floor_start', 'gas_ignite', 'pentagram_root', 'boss_spot', 'boss_defeated', 'special_kiln_temper', 'special_kiln_ignite', 'special_well_bless', 'special_well_curse', 'special_armory_clean', 'special_armory_blast', 'special_greenhouse_harvest', 'special_greenhouse_scorch',
 ]);
 const MAX_ACTIVE_BUBBLES = 4;
 const GLOBAL_COOLDOWN = 1.4;

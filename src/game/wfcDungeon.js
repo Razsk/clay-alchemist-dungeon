@@ -64,11 +64,12 @@ const FLOOR_THEMES = [
   { id: 'obsidian', name: 'Obsidian Vault', floorTint: 0xc8c2dc, wallTint: 0x9c96b2, fogHex: 0x100e1c },
 ];
 
-export const SPECIAL_ROOM_TYPES = ['master_kiln', 'wishing_well', 'goblin_armory'];
+export const SPECIAL_ROOM_TYPES = ['master_kiln', 'wishing_well', 'goblin_armory', 'apothecary_greenhouse'];
 export const SPECIAL_ROOM_NAMES = {
   master_kiln: 'The Master Kiln',
   wishing_well: 'The Wishing Well',
   goblin_armory: 'The Goblin Armory',
+  apothecary_greenhouse: 'The Apothecary Greenhouse',
 };
 
 /** Seeded mulberry32 PRNG */
@@ -1029,6 +1030,23 @@ export function generateWfcFloor(floorNum = 1, seed = null, options = {}) {
           const p = propSpots[2];
           reserve(p.tx, p.tz);
           specialProps.push({ slug: 'banner_goblin', tx: p.tx, tz: p.tz, rotY: 0, role: 'banner' });
+        }
+      } else if (specialType === 'apothecary_greenhouse') {
+        specialProps.push({ slug: 'planter_bed', tx: cx, tz: cz, rotY: 0, role: 'planter' });
+        if (propSpots[0]) {
+          const p = propSpots[0];
+          reserve(p.tx, p.tz);
+          specialProps.push({ slug: 'planter_bed', tx: p.tx, tz: p.tz, rotY: Math.PI * 0.5, role: 'planter' });
+        }
+        if (propSpots[1]) {
+          const p = propSpots[1];
+          reserve(p.tx, p.tz);
+          specialProps.push({ slug: 'glass_bell_jar', tx: p.tx, tz: p.tz, rotY: 0, role: 'bell_jar' });
+        }
+        if (propSpots[2]) {
+          const p = propSpots[2];
+          reserve(p.tx, p.tz);
+          specialProps.push({ slug: 'watering_can', tx: p.tx, tz: p.tz, rotY: 0.6, role: 'watering_can' });
         }
       }
     }
