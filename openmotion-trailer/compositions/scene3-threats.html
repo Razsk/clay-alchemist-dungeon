@@ -1,0 +1,214 @@
+<template id="scene3-threats-template">
+  <div data-hf-id="hf-6z9s"
+    data-composition-id="scene3-threats"
+    data-width="1920"
+    data-height="1080"
+    data-duration="5.5"
+  >
+    <div data-hf-id="hf-01w3" class="s3-stage">
+      <div data-hf-id="hf-8wgf" class="s3-scrim"></div>
+
+      <!-- Phase A (0.15s - 2.65s): 4 Kiln Traps Showcase -->
+      <div data-hf-id="hf-9ie4" class="s3-traps-panel">
+        <div data-hf-id="hf-vel3" class="s3-kicker">DUNGEON HAZARDS</div>
+        <div data-hf-id="hf-8uhl" class="s3-heading">4 KILN TRAPS</div>
+        <div data-hf-id="hf-gmea" class="s3-chip-row">
+          <div data-hf-id="hf-95t3" class="s3-chip s3-c-spike">SPIKES</div>
+          <div data-hf-id="hf-jmz5" class="s3-chip s3-c-flame">FLAME VENT</div>
+          <div data-hf-id="hf-7y4r" class="s3-chip s3-c-goo">GOO BASIN</div>
+          <div data-hf-id="hf-g9rn" class="s3-chip s3-c-penta">PENTAGRAM ROOT</div>
+        </div>
+        <div data-hf-id="hf-kze8" class="s3-note">Counter with flasks or disarm with Trap Ward Kits [6]</div>
+      </div>
+
+      <!-- Phase B (2.35s - 5.2s): Lone Goblin Thief + Hollow Chests -->
+      <div data-hf-id="hf-w3bw" class="s3-thief-panel">
+        <div data-hf-id="hf-lae6" class="s3-wanted">★ WANTED ROGUE</div>
+        <div data-hf-id="hf-itqq" class="s3-heading">LONE GOBLIN THIEF</div>
+        <div data-hf-id="hf-vxuv" class="s3-note">Steals loose gold into a growing sack — defeat him to reclaim it all!</div>
+      </div>
+
+      <div data-hf-id="hf-58vc" class="s3-chest-badge">
+        <span data-hf-id="hf-cmxg" class="s3-gold-dot"></span>
+        <span data-hf-id="hf-3z7x">HOLLOW ANIMATED CHESTS • OPEN WITH [F]</span>
+      </div>
+    </div>
+
+    <style>
+      [data-composition-id="scene3-threats"] .s3-stage {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+      }
+      [data-composition-id="scene3-threats"] .s3-scrim {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          180deg,
+          rgba(14, 10, 20, 0.56) 0%,
+          rgba(14, 10, 20, 0) 32%,
+          rgba(14, 10, 20, 0) 68%,
+          rgba(14, 10, 20, 0.72) 100%
+        );
+      }
+      [data-composition-id="scene3-threats"] .s3-traps-panel {
+        position: absolute;
+        top: 66px;
+        left: 84px;
+        max-width: 900px;
+        padding: 22px 30px;
+        border-radius: 20px;
+        background: rgba(24, 18, 34, 0.88);
+        border: 2px solid rgba(255, 166, 92, 0.58);
+        border-left: 10px solid #ff7a42;
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52);
+        opacity: 0;
+      }
+      [data-composition-id="scene3-threats"] .s3-kicker {
+        font-size: 16px;
+        font-weight: 800;
+        letter-spacing: 0.22em;
+        color: #ffae62;
+        margin-bottom: 4px;
+      }
+      [data-composition-id="scene3-threats"] .s3-heading {
+        font-size: 50px;
+        font-weight: 900;
+        line-height: 1;
+        color: #fff3df;
+        letter-spacing: -0.01em;
+      }
+      [data-composition-id="scene3-threats"] .s3-chip-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 16px;
+      }
+      [data-composition-id="scene3-threats"] .s3-chip {
+        padding: 9px 18px;
+        border-radius: 10px;
+        font-size: 17px;
+        font-weight: 900;
+        letter-spacing: 0.1em;
+        background: rgba(255, 255, 255, 0.08);
+        border: 2px solid rgba(255, 255, 255, 0.25);
+        color: #fff6e8;
+        opacity: 0;
+      }
+      [data-composition-id="scene3-threats"] .s3-c-spike { border-color: #cbd5e1; }
+      [data-composition-id="scene3-threats"] .s3-c-flame { border-color: #ff942e; color: #ffdaa2; }
+      [data-composition-id="scene3-threats"] .s3-c-goo { border-color: #c67bff; color: #f0d6ff; }
+      [data-composition-id="scene3-threats"] .s3-c-penta { border-color: #ff6be4; color: #ffd4f8; }
+      [data-composition-id="scene3-threats"] .s3-note {
+        font-size: 20px;
+        font-weight: 700;
+        color: #e4d8eb;
+        margin-top: 14px;
+      }
+      [data-composition-id="scene3-threats"] .s3-thief-panel {
+        position: absolute;
+        top: 66px;
+        left: 84px;
+        max-width: 760px;
+        padding: 22px 30px;
+        border-radius: 20px;
+        background: rgba(34, 20, 48, 0.9);
+        border: 2px solid rgba(255, 210, 92, 0.78);
+        border-left: 10px solid #ffd15c;
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.56);
+        opacity: 0;
+      }
+      [data-composition-id="scene3-threats"] .s3-wanted {
+        display: inline-block;
+        padding: 5px 14px;
+        border-radius: 8px;
+        background: rgba(255, 209, 92, 0.22);
+        border: 1.5px solid rgba(255, 209, 92, 0.72);
+        font-size: 16px;
+        font-weight: 900;
+        letter-spacing: 0.16em;
+        color: #ffe28a;
+        margin-bottom: 10px;
+      }
+      [data-composition-id="scene3-threats"] .s3-chest-badge {
+        position: absolute;
+        right: 84px;
+        bottom: 68px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 16px 28px;
+        border-radius: 16px;
+        background: rgba(28, 22, 34, 0.9);
+        border: 2px solid rgba(255, 209, 92, 0.74);
+        font-size: 22px;
+        font-weight: 900;
+        letter-spacing: 0.1em;
+        color: #ffe49c;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.56);
+        opacity: 0;
+      }
+      [data-composition-id="scene3-threats"] .s3-gold-dot {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #ffd15c;
+        box-shadow: 0 0 12px #ffd15c;
+      }
+    </style>
+
+    <script>
+      (function () {
+        const root = '[data-composition-id="scene3-threats"] ';
+        const tl = gsap.timeline({ paused: true });
+
+        // Phase A: Traps panel + 4 chips stagger in
+        tl.fromTo(
+          root + ".s3-traps-panel",
+          { opacity: 0, x: -46 },
+          { opacity: 1, x: 0, duration: 0.42, ease: "power3.out" },
+          0.16,
+        );
+        tl.fromTo(
+          root + ".s3-chip",
+          { opacity: 0, y: 14, scale: 0.9 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.3, stagger: 0.09, ease: "back.out(1.7)" },
+          0.35,
+        );
+
+        // Transition Phase A out as camera pans onto Thief & Chest
+        tl.to(
+          root + ".s3-traps-panel",
+          { opacity: 0, x: -30, duration: 0.3, ease: "power2.in" },
+          2.25,
+        );
+
+        // Phase B: Lone Goblin Thief & Hollow Chests
+        tl.fromTo(
+          root + ".s3-thief-panel",
+          { opacity: 0, x: -48, scale: 0.94 },
+          { opacity: 1, x: 0, scale: 1, duration: 0.44, ease: "back.out(1.5)" },
+          2.45,
+        );
+        tl.fromTo(
+          root + ".s3-chest-badge",
+          { opacity: 0, y: 30, scale: 0.92 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.42, ease: "back.out(1.5)" },
+          3.15,
+        );
+
+        // Clean exit
+        tl.to(
+          root + ".s3-thief-panel, " + root + ".s3-chest-badge",
+          { opacity: 0, y: 12, duration: 0.28, ease: "power2.in" },
+          5.1,
+        );
+
+        tl.set({}, {}, 5.5);
+        window.__timelines = window.__timelines || {};
+        window.__timelines["scene3-threats"] = tl;
+      })();
+    </script>
+  </div>
+</template>

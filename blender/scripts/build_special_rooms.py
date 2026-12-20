@@ -1,0 +1,218 @@
+"""
+Modular Claymation Special Rooms GLB builder (Rooms 1-8).
+Supports `-- --room <id>` to rebuild a single room in ~3 seconds, or omit to build all.
+Follows Shared Coordinate Contract: 1 unit = 1m, forward = -Y (+Z Three.js), up = +Z (+Y Three.js),
+standing assets min_z == 0.0, centered XY.
+"""
+import argparse
+import math
+import os
+import random
+import sys
+import bpy
+from mathutils import Vector
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+
+from common_clay import (
+    clear_scene, add_prim, make_empty, make_clay_material,
+    sculpt_clay, join_objects, ground_root, export_asset,
+)
+
+
+def make_mats():
+    return {
+        "terracotta": make_clay_material("mat_terracotta", (0.62, 0.27, 0.14), roughness=0.80),
+        "terracotta_dark": make_clay_material("mat_terracotta_dark", (0.40, 0.16, 0.09), roughness=0.85),
+        "charred": make_clay_material("mat_wall_charred", (0.18, 0.16, 0.17), roughness=0.93),
+        "stone": make_clay_material("mat_floor_stone", (0.42, 0.44, 0.48), roughness=0.88),
+        "stone_alt": make_clay_material("mat_wall_stone_alt", (0.36, 0.32, 0.29), roughness=0.90),
+        "mortar": make_clay_material("mat_mortar", (0.10, 0.09, 0.11), roughness=0.96),
+        "iron": make_clay_material("mat_iron_arch", (0.15, 0.15, 0.18), roughness=0.58, metallic=0.42),
+        "brass": make_clay_material("mat_brass", (0.84, 0.60, 0.20), roughness=0.34, metallic=0.72),
+        "wood": make_clay_material("mat_timber", (0.32, 0.20, 0.11), roughness=0.84),
+        "leather": make_clay_material("mat_leather", (0.52, 0.33, 0.18), roughness=0.88),
+        "ochre": make_clay_material("mat_ochre", (0.62, 0.44, 0.24), roughness=0.88),
+        "glow": make_clay_material("mat_crack_glow", (1.0, 0.48, 0.08), roughness=0.28, emission_color=(1.0, 0.44, 0.06), emission_strength=2.3),
+        "flame_core": make_clay_material("mat_flame_core", (1.0, 0.78, 0.24), roughness=0.25, emission_color=(1.0, 0.72, 0.18), emission_strength=2.2),
+    }
+
+
+def build_kiln_furnace():
+    """Oversized domed terracotta beehive kiln (~1.65 x 1.65 x 2.15m, <= 3200 tris) with named 'CoalCore' mesh."""
+    clear_scene()
+    m = make_mats()
+    rng = random.Random(1101)
+    root = make_empty("Root")
+
+    parts = [
+        # Chunky octagonal charred stone hearth plinth
+        sculpt_clay(add_prim("HearthPlinth", 'cylinder', loc=(0, 0, 0.11), r1=0.82, r2=0.78, depth=0.22, segments=12, mat=m["charred"], parent=root), bevel_width=0.032, bevel_segments=1, subsurf=0, lump_amp=0.014, lump_freq=4.5, seed=1101),
+        # Domed beehive kiln shell body
+        sculpt_clay(add_prim("KilnDome", 'lathe', loc=(0, 0, 0.20), profile=[
+            (0.72, 0.0), (0.76, 0.24), (0.74, 0.56), (0.64, 0.90),
+            (0.46, 1.18), (0.28, 1.36), (0.22, 1.46)
+        ], segments=14, cap_bottom=True, cap_top=True, mat=m["terracotta"], parent=root), subsurf=0, lump_amp=0.018, lump_freq=4.8, seed=1102),
+        # Forged iron tension bands wrapping the beehive dome (placed cleanly above the hearth arch!)
+        sculpt_clay(add_prim("BandLow", 'torus', loc=(0, 0, 0.72), major=0.755, minor=0.036, major_seg=14, min_seg=6, mat=m["iron"], parent=root), subsurf=0, lump_amp=0.004, seed=1103),
+        sculpt_clay(add_prim("BandMid", 'torus', loc=(0, 0, 1.04), major=0.665, minor=0.034, major_seg=14, min_seg=6, mat=m["iron"], parent=root), subsurf=0, lump_amp=0.004, seed=1104),
+        sculpt_clay(add_prim("BandTop", 'torus', loc=(0, 0, 1.32), major=0.520, minor=0.030, major_seg=14, min_seg=6, mat=m["iron"], parent=root), subsurf=0, lump_amp=0.004, seed=1105),
+        # Tall forged iron flue chimney stack + flared damper collar + brass rim
+        sculpt_clay(add_prim("FlueStack", 'cylinder', loc=(0, 0.06, 1.84), r1=0.22, r2=0.17, depth=0.62, segments=10, mat=m["iron"], parent=root), subsurf=0, lump_amp=0.008, seed=1106),
+        sculpt_clay(add_prim("FlueCollar", 'torus', loc=(0, 0.06, 1.56), major=0.23, minor=0.032, major_seg=12, min_seg=6, mat=m["charred"], parent=root), subsurf=0, lump_amp=0.004, seed=1107),
+        sculpt_clay(add_prim("FlueRim", 'torus', loc=(0, 0.06, 2.14), major=0.185, minor=0.028, major_seg=12, min_seg=6, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.003, seed=1108),
+    ]
+
+    # Chunky beveled terracotta clay bricks wrapping lower front arch framing the hearth opening (-Y forward)
+    arch_bricks = 7
+    for i in range(arch_bricks):
+        t = i / (arch_bricks - 1)
+        ang = math.pi * (0.08 + 0.84 * t)
+        bx = math.cos(ang) * 0.38
+        bz = 0.34 + math.sin(ang) * 0.36
+        mat = m["terracotta_dark"] if i % 2 == 0 else m["charred"]
+        parts.append(sculpt_clay(add_prim(f"ArchBrick_{i}", 'box', loc=(bx, -0.68, bz), rot=(0, math.pi * 0.5 - ang, 0), size=(0.18, 0.24, 0.14), mat=mat, parent=root), bevel_width=0.020, bevel_segments=1, subsurf=0, lump_amp=0.008, seed=1110 + i))
+    # Dark soot arch tunnel backing + short hearth loading lip
+    parts.append(sculpt_clay(add_prim("HearthLip", 'box', loc=(0, -0.78, 0.20), size=(0.82, 0.32, 0.12), mat=m["charred"], parent=root), bevel_width=0.022, bevel_segments=1, subsurf=0, lump_amp=0.008, seed=1118))
+    parts.append(sculpt_clay(add_prim("ArchRecess", 'cylinder', loc=(0, -0.64, 0.42), rot=(math.pi * 0.5, 0, 0), r1=0.30, r2=0.30, depth=0.16, segments=10, mat=m["mortar"], parent=root), subsurf=0, lump_amp=0.005, seed=1119))
+
+    # Scatter a few embossed masonry clay bricks along dome sides for rich silhouette texture
+    for bi in range(6):
+        ang = bi * (2.0 * math.pi / 6.0) + 0.52
+        if math.sin(ang) < -0.55:
+            continue
+        bx, by = math.cos(ang) * 0.72, math.sin(ang) * 0.72
+        bz = 0.62 if bi % 2 == 0 else 1.02
+        parts.append(sculpt_clay(add_prim(f"KilnBrick_{bi}", 'box', loc=(bx * (0.94 if bz > 0.9 else 1.0), by * (0.94 if bz > 0.9 else 1.0), bz), rot=(0, 0, ang), size=(0.12, 0.28, 0.16), mat=m["terracotta_dark"], parent=root), bevel_width=0.018, bevel_segments=1, subsurf=0, lump_amp=0.008, seed=1122 + bi))
+
+    # Wooden leather bellows strapped onto the right side (+X) pumping air into the kiln
+    parts.append(sculpt_clay(add_prim("BellowsNozzle", 'cylinder', loc=(0.66, -0.18, 0.34), rot=(0, math.pi * 0.5 - 0.18, 0.25), r1=0.045, r2=0.068, depth=0.28, segments=8, mat=m["iron"], parent=root), subsurf=0, lump_amp=0.004, seed=1130))
+    parts.append(sculpt_clay(add_prim("BellowsBag", 'box', loc=(0.86, -0.12, 0.44), rot=(0.10, -0.45, 0.22), size=(0.30, 0.28, 0.20), mat=m["leather"], parent=root), bevel_width=0.032, bevel_segments=1, subsurf=0, lump_amp=0.012, seed=1131))
+    parts.append(sculpt_clay(add_prim("BellowsPaddleTop", 'box', loc=(0.90, -0.12, 0.56), rot=(0.10, -0.58, 0.22), size=(0.36, 0.30, 0.055), mat=m["wood"], parent=root), bevel_width=0.010, bevel_segments=1, subsurf=0, lump_amp=0.005, seed=1132))
+    parts.append(sculpt_clay(add_prim("BellowsPaddleBot", 'box', loc=(0.82, -0.12, 0.32), rot=(0.10, -0.32, 0.22), size=(0.36, 0.30, 0.055), mat=m["wood"], parent=root), bevel_width=0.010, bevel_segments=1, subsurf=0, lump_amp=0.005, seed=1133))
+    parts.append(sculpt_clay(add_prim("BellowsHandle", 'cylinder', loc=(1.04, -0.10, 0.64), rot=(0, 0.98, 0.22), r1=0.030, r2=0.026, depth=0.22, segments=6, mat=m["wood"], parent=root), subsurf=0, lump_amp=0.003, seed=1134))
+
+    join_objects(parts, "KilnFurnaceBodyMesh")
+
+    # Separate named CoalCore mesh for pulsing ember animation in Three.js!
+    coal_parts = [
+        sculpt_clay(add_prim("CoalBed", 'sphere', loc=(0, -0.66, 0.36), scale=(0.24, 0.14, 0.13), u_seg=10, v_seg=7, mat=m["glow"], parent=root), subsurf=0, lump_amp=0.014, lump_freq=9.5, seed=1140),
+        sculpt_clay(add_prim("CoalEmberA", 'icosphere', loc=(-0.10, -0.71, 0.39), sub=1, radius=0.072, mat=m["flame_core"], parent=root), subsurf=0, lump_amp=0.010, seed=1141),
+        sculpt_clay(add_prim("CoalEmberB", 'icosphere', loc=(0.11, -0.70, 0.38), sub=1, radius=0.068, mat=m["flame_core"], parent=root), subsurf=0, lump_amp=0.010, seed=1142),
+        sculpt_clay(add_prim("CoalEmberC", 'icosphere', loc=(0.0, -0.72, 0.44), sub=1, radius=0.078, mat=m["glow"], parent=root), subsurf=0, lump_amp=0.012, seed=1143),
+    ]
+    join_objects(coal_parts, "CoalCore")
+
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("kiln_furnace", all_objs)
+
+
+def build_clay_crucible():
+    """Squat bubbling stone/iron crucible vat (~0.88 x 0.88 x 0.82m, <= 1800 tris) with named 'MoltenGlaze' mesh."""
+    clear_scene()
+    m = make_mats()
+    root = make_empty("Root")
+
+    parts = [
+        # Heavy stone base ring with 4 squat stubby legs
+        sculpt_clay(add_prim("CrucibleBase", 'cylinder', loc=(0, 0, 0.08), r1=0.40, r2=0.38, depth=0.16, segments=12, mat=m["charred"], parent=root), bevel_width=0.022, bevel_segments=1, subsurf=0, lump_amp=0.010, seed=1150),
+        # Squat rounded iron/stone cauldron vat belly
+        sculpt_clay(add_prim("VatBody", 'lathe', loc=(0, 0, 0.14), profile=[
+            (0.32, 0.0), (0.43, 0.16), (0.44, 0.36), (0.39, 0.54), (0.43, 0.62), (0.35, 0.64), (0.32, 0.50), (0.14, 0.40)
+        ], segments=14, cap_bottom=True, cap_top=True, mat=m["iron"], parent=root), subsurf=0, lump_amp=0.012, lump_freq=5.5, seed=1151),
+        # Forged brass collar hoop & twin chunky side lifting lugs
+        sculpt_clay(add_prim("VatHoop", 'torus', loc=(0, 0, 0.46), major=0.435, minor=0.028, major_seg=14, min_seg=6, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.004, seed=1152),
+        sculpt_clay(add_prim("VatLip", 'torus', loc=(0, 0, 0.74), major=0.395, minor=0.036, major_seg=14, min_seg=6, mat=m["stone_alt"], parent=root), subsurf=0, lump_amp=0.006, seed=1153),
+    ]
+    for s in (-1, 1):
+        parts.append(sculpt_clay(add_prim(f"Lug_{s}", 'torus', loc=(s * 0.44, 0, 0.56), rot=(0, math.pi * 0.5, 0), major=0.088, minor=0.024, major_seg=10, min_seg=5, mat=m["iron"], parent=root), subsurf=0, lump_amp=0.003, seed=1155 + s))
+    join_objects(parts, "ClayCrucibleBodyMesh")
+
+    # Named MoltenGlaze mesh overflowing the lip with bubbling glaze drips!
+    glaze_parts = [
+        sculpt_clay(add_prim("GlazePool", 'cylinder', loc=(0, 0, 0.72), r1=0.35, r2=0.36, depth=0.08, segments=14, mat=m["glow"], parent=root), subsurf=0, lump_amp=0.012, lump_freq=6.5, seed=1160),
+        sculpt_clay(add_prim("GlazeBubbleA", 'sphere', loc=(-0.12, -0.06, 0.78), radius=0.082, u_seg=10, v_seg=7, mat=m["flame_core"], parent=root), subsurf=0, lump_amp=0.006, seed=1161),
+        sculpt_clay(add_prim("GlazeBubbleB", 'sphere', loc=(0.14, 0.08, 0.77), radius=0.064, u_seg=9, v_seg=6, mat=m["flame_core"], parent=root), subsurf=0, lump_amp=0.005, seed=1162),
+        sculpt_clay(add_prim("GlazeBubbleC", 'sphere', loc=(0.02, -0.18, 0.765), radius=0.048, u_seg=8, v_seg=6, mat=m["glow"], parent=root), subsurf=0, lump_amp=0.004, seed=1163),
+        # Overflowing molten glaze drips creeping down outer stone lip
+        sculpt_clay(add_prim("GlazeDripA", 'sphere', loc=(0.06, -0.40, 0.67), scale=(0.065, 0.042, 0.13), u_seg=8, v_seg=6, mat=m["glow"], parent=root), subsurf=0, lump_amp=0.006, seed=1164),
+        sculpt_clay(add_prim("GlazeDripB", 'sphere', loc=(-0.22, -0.34, 0.69), scale=(0.052, 0.036, 0.10), u_seg=8, v_seg=6, mat=m["glow"], parent=root), subsurf=0, lump_amp=0.005, seed=1165),
+    ]
+    join_objects(glaze_parts, "MoltenGlaze")
+
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("clay_crucible", all_objs)
+
+
+def build_drying_rack():
+    """Wooden workshop shelf (~1.25 x 0.56 x 1.25m, <= 1800 tris) holding unfired clay flasks, pots & molds."""
+    clear_scene()
+    m = make_mats()
+    root = make_empty("Root")
+    parts = []
+
+    # 4 sturdy upright corner posts
+    for sx in (-0.56, 0.56):
+        for sy in (-0.22, 0.22):
+            parts.append(sculpt_clay(add_prim(f"Post_{sx}_{sy}", 'box', loc=(sx, sy, 0.62), size=(0.088, 0.088, 1.24), mat=m["wood"], parent=root), bevel_width=0.014, bevel_segments=1, subsurf=0, lump_amp=0.005, seed=1170))
+    # 3 wooden plank shelves + diagonal back brace
+    for si, sz in enumerate((0.18, 0.62, 1.06)):
+        parts.append(sculpt_clay(add_prim(f"Shelf_{si}", 'box', loc=(0, 0, sz), size=(1.24, 0.54, 0.064), mat=m["wood"], parent=root), bevel_width=0.014, bevel_segments=1, subsurf=0, lump_amp=0.006, seed=1172 + si))
+    parts.append(sculpt_clay(add_prim("BackBrace", 'box', loc=(0, 0.24, 0.62), rot=(0, 0.72, 0), size=(1.32, 0.044, 0.065), mat=m["wood"], parent=root), bevel_width=0.008, bevel_segments=1, subsurf=0, lump_amp=0.004, seed=1176))
+
+    # Row of unfired clay flasks, pots & stone molds across all 3 shelves
+    # Bottom shelf (z top ~0.21): large unfired ochre/stone pots & mold block
+    parts.append(sculpt_clay(add_prim("PotBigA", 'lathe', loc=(-0.34, 0.0, 0.21), profile=[
+        (0.09, 0.0), (0.145, 0.12), (0.12, 0.25), (0.075, 0.30), (0.095, 0.34)
+    ], segments=10, cap_bottom=True, cap_top=True, mat=m["ochre"], parent=root), subsurf=0, lump_amp=0.006, seed=1180))
+    parts.append(sculpt_clay(add_prim("PotBigB", 'lathe', loc=(0.04, 0.02, 0.21), profile=[
+        (0.10, 0.0), (0.155, 0.10), (0.135, 0.21), (0.11, 0.26)
+    ], segments=10, cap_bottom=True, cap_top=True, mat=m["stone"], parent=root), subsurf=0, lump_amp=0.006, seed=1181))
+    parts.append(sculpt_clay(add_prim("MoldBlock", 'box', loc=(0.36, -0.02, 0.30), size=(0.24, 0.26, 0.18), mat=m["stone"], parent=root), bevel_width=0.018, bevel_segments=1, subsurf=0, lump_amp=0.005, seed=1182))
+
+    # Middle shelf (z top ~0.65): 4 unfired terracotta/ochre round flasks
+    for i, (fx, fm, sc) in enumerate([(-0.40, m["terracotta"], 1.0), (-0.14, m["ochre"], 0.88), (0.14, m["terracotta"], 0.94), (0.39, m["stone"], 0.86)]):
+        parts.append(sculpt_clay(add_prim(f"MidFlask_{i}", 'lathe', loc=(fx, (i % 2 - 0.5) * 0.06, 0.65), profile=[
+            (0.06 * sc, 0.0), (0.10 * sc, 0.09 * sc), (0.085 * sc, 0.18 * sc), (0.038 * sc, 0.25 * sc), (0.052 * sc, 0.29 * sc)
+        ], segments=9, cap_bottom=True, cap_top=True, mat=fm, parent=root), subsurf=0, lump_amp=0.004, seed=1184 + i))
+
+    # Top shelf (z top ~1.09): 3 drying clay bowls/jars
+    for i, (tx, tm) in enumerate([(-0.34, m["ochre"]), (0.0, m["terracotta"]), (0.34, m["ochre"])]):
+        parts.append(sculpt_clay(add_prim(f"TopJar_{i}", 'lathe', loc=(tx, 0.0, 1.09), profile=[
+            (0.075, 0.0), (0.115, 0.06), (0.105, 0.14), (0.085, 0.16)
+        ], segments=10, cap_bottom=True, cap_top=True, mat=tm, parent=root), subsurf=0, lump_amp=0.004, seed=1190 + i))
+
+    join_objects(parts, "DryingRackMesh")
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("drying_rack", all_objs)
+
+
+ROOMS = {
+    "master_kiln": [build_kiln_furnace, build_clay_crucible, build_drying_rack],
+}
+
+
+def main():
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--room", default=None)
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    args, _ = parser.parse_known_args(argv)
+    if args.room:
+        if args.room not in ROOMS:
+            print(f"Unknown room '{args.room}'. Available: {sorted(ROOMS)}")
+            sys.exit(1)
+        for fn in ROOMS[args.room]:
+            fn()
+    else:
+        for fns in ROOMS.values():
+            for fn in fns:
+                fn()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Clay Alchemist Dungeon — Official 30s Trailer (OpenMotion)</title>
+    <script src="./vendor/gsap/gsap.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #120e18;
+        font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+        color: #f6e7d0;
+        -webkit-font-smoothing: antialiased;
+      }
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #120e18;
+      }
+      .bg-video {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 1920px;
+        height: 1080px;
+        object-fit: cover;
+        z-index: 1;
+      }
+      .scene-layer {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 1920px;
+        height: 1080px;
+        z-index: 10;
+        pointer-events: none;
+      }
+      /* Global subtle filmic overlays */
+      #global-vignette {
+        position: absolute;
+        inset: 0;
+        z-index: 40;
+        pointer-events: none;
+        background: radial-gradient(
+          ellipse 78% 72% at 50% 50%,
+          rgba(18, 14, 24, 0) 48%,
+          rgba(14, 10, 20, 0.56) 100%
+        );
+      }
+      .letterbox {
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 38px;
+        background: #0d0a12;
+        z-index: 42;
+        pointer-events: none;
+      }
+      #lb-top {
+        top: 0;
+        border-bottom: 1px solid rgba(255, 180, 96, 0.22);
+      }
+      #lb-bot {
+        bottom: 0;
+        border-top: 1px solid rgba(255, 180, 96, 0.22);
+      }
+      #transition-flash {
+        position: absolute;
+        inset: 0;
+        z-index: 50;
+        pointer-events: none;
+        opacity: 0;
+        background: radial-gradient(
+          circle at 50% 50%,
+          rgba(255, 222, 150, 0.96) 0%,
+          rgba(255, 138, 36, 0.92) 48%,
+          rgba(180, 62, 18, 0.85) 100%
+        );
+      }
+      #final-fade {
+        position: absolute;
+        inset: 0;
+        z-index: 55;
+        pointer-events: none;
+        background: #0d0a12;
+        opacity: 0;
+      }
+      #corner-tag {
+        position: absolute;
+        top: 52px;
+        right: 68px;
+        z-index: 44;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 18px;
+        border-radius: 999px;
+        background: rgba(20, 15, 28, 0.72);
+        border: 1.5px solid rgba(255, 186, 102, 0.42);
+        font-size: 16px;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        color: #ffdaa0;
+      }
+      #corner-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #ff942e;
+        box-shadow: 0 0 10px #ff942e;
+      }
+    </style>
+  </head>
+  <body>
+    <div data-hf-id="hf-4l7j"
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="30"
+      data-width="1920"
+      data-height="1080"
+      data-fps="30"
+    >
+      <!-- Track 0: Top-level raw gameplay video clips (owned by Hyperframes media engine) -->
+      <video data-hf-id="hf-mru5"
+        id="clip-shot-1"
+        class="clip bg-video"
+        src="assets/clips/shot_1.mp4"
+        muted
+        playsinline
+        preload="auto"
+        data-start="0"
+        data-duration="4.5"
+        data-track-index="0"
+      ></video>
+
+      <video data-hf-id="hf-lw2w"
+        id="clip-shot-2"
+        class="clip bg-video"
+        src="assets/clips/shot_2.mp4"
+        muted
+        playsinline
+        preload="auto"
+        data-start="4.5"
+        data-duration="5"
+        data-track-index="0"
+      ></video>
+
+      <video data-hf-id="hf-tqq2"
+        id="clip-shot-3"
+        class="clip bg-video"
+        src="assets/clips/shot_3.mp4"
+        muted
+        playsinline
+        preload="auto"
+        data-start="9.5"
+        data-duration="5.5"
+        data-track-index="0"
+      ></video>
+
+      <video data-hf-id="hf-ra6c"
+        id="clip-shot-5"
+        class="clip bg-video"
+        src="assets/clips/shot_5.mp4"
+        muted
+        playsinline
+        preload="auto"
+        data-start="20.5"
+        data-duration="5"
+        data-track-index="0"
+      ></video>
+
+      <!-- Track 1: Master 30.00s Voice-Over + Score + SFX Audio -->
+      <audio data-hf-id="hf-9dvl"
+        id="master-audio"
+        class="clip"
+        src="assets/audio/master_mix_30s.m4a"
+        data-start="0"
+        data-duration="30"
+        data-track-index="1"
+        data-volume="1"
+      ></audio>
+
+      <!-- Track 2: 6 Modular GSAP Motion-Graphics Scene Compositions -->
+      <div data-hf-id="hf-w0rg"
+        id="scene-1"
+        class="clip scene-layer"
+        data-composition-id="scene1-hook"
+        data-composition-src="compositions/scene1-hook.html"
+        data-start="0"
+        data-duration="4.5"
+        data-track-index="2"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+
+      <div data-hf-id="hf-hebs"
+        id="scene-2"
+        class="clip scene-layer"
+        data-composition-id="scene2-arsenal"
+        data-composition-src="compositions/scene2-arsenal.html"
+        data-start="4.5"
+        data-duration="5"
+        data-track-index="2"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+
+      <div data-hf-id="hf-k6gf"
+        id="scene-3"
+        class="clip scene-layer"
+        data-composition-id="scene3-threats"
+        data-composition-src="compositions/scene3-threats.html"
+        data-start="9.5"
+        data-duration="5.5"
+        data-track-index="2"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+
+      <div data-hf-id="hf-1q1u"
+        id="scene-4"
+        class="clip scene-layer"
+        data-composition-id="scene4-wfc-craft"
+        data-composition-src="compositions/scene4-wfc-craft.html"
+        data-start="15"
+        data-duration="5.5"
+        data-track-index="2"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+
+      <div data-hf-id="hf-08vf"
+        id="scene-5"
+        class="clip scene-layer"
+        data-composition-id="scene5-demolition"
+        data-composition-src="compositions/scene5-demolition.html"
+        data-start="20.5"
+        data-duration="5"
+        data-track-index="2"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+
+      <div data-hf-id="hf-3ult"
+        id="scene-6"
+        class="clip scene-layer"
+        data-composition-id="scene6-title"
+        data-composition-src="compositions/scene6-title.html"
+        data-start="25.5"
+        data-duration="4.5"
+        data-track-index="2"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+
+      <!-- Track 3: Global cinema framing & flash transitions -->
+      <div data-hf-id="hf-p8i7" id="global-vignette"></div>
+      <div data-hf-id="hf-8vsd" id="lb-top" class="letterbox"></div>
+      <div data-hf-id="hf-7y4r" id="lb-bot" class="letterbox"></div>
+      <div data-hf-id="hf-za85" id="corner-tag">
+        <span data-hf-id="hf-igyj" id="corner-dot"></span>
+        <span data-hf-id="hf-76rj">OFFICIAL TRAILER</span>
+      </div>
+      <div data-hf-id="hf-y045" id="transition-flash"></div>
+      <div data-hf-id="hf-41cy" id="final-fade"></div>
+    </div>
+
+    <script>
+      (function () {
+        window.__timelines = window.__timelines || {};
+        const tl = gsap.timeline({ paused: true });
+
+        // Hide the corner tag on the final hero title card (25.5s+)
+        tl.to("#corner-tag", { opacity: 0, duration: 0.25, ease: "power2.in" }, 25.2);
+
+        // Amber kiln flash cuts at scene boundaries
+        const flashCut = (t, peak = 0.72, dur = 0.12) => {
+          tl.fromTo(
+            "#transition-flash",
+            { opacity: 0 },
+            { opacity: peak, duration: dur * 0.45, ease: "power2.out", immediateRender: false },
+            t - dur * 0.45,
+          );
+          tl.to(
+            "#transition-flash",
+            { opacity: 0, duration: dur * 1.45, ease: "power2.in" },
+            t,
+          );
+        };
+
+        flashCut(4.5, 0.58, 0.16);
+        flashCut(9.5, 0.52, 0.16);
+        flashCut(15.0, 0.65, 0.18);
+        flashCut(20.5, 0.78, 0.20);
+        flashCut(25.5, 0.85, 0.24);
+
+        // Quick cold-open fade in and smooth final fade out
+        tl.fromTo(
+          "#final-fade",
+          { opacity: 1 },
+          { opacity: 0, duration: 0.35, ease: "power2.out" },
+          0,
+        );
+        tl.to("#final-fade", { opacity: 1, duration: 0.45, ease: "power2.in" }, 29.55);
+
+        // Extend timeline to exact 30.00s duration
+        tl.set({}, {}, 30);
+
+        window.__timelines["main"] = tl;
+      })();
+    </script>
+  </body>
+</html>

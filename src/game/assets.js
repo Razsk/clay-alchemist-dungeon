@@ -14,6 +14,7 @@ export const MODEL_LIST = [
   'wall_solid', 'wall_half', 'wall_corner', 'wall_broken_a', 'wall_broken_b', 'wall_broken_corner', 'wall_arch', 'wall_cracked', 'void_cap',
   'pillar_solid', 'pillar_keystone',
   'rubble_chunk_a', 'rubble_chunk_b', 'timber_beam', 'exit_stairs', 'boss_kiln_golem',
+  'kiln_furnace', 'clay_crucible', 'drying_rack',
 ];
 
 const TEXTURE_KEYS = [
@@ -145,7 +146,18 @@ export class AssetStore {
   }
 
   _enhanceClayMaterials(root, slug) {
-    const isFloor = slug.startsWith('floor_');
+    const noShadowSlug =
+      slug.startsWith('floor_') ||
+      slug === 'void_cap' ||
+      slug === 'torch_sconce' ||
+      slug === 'clay_puff' ||
+      slug === 'coin_clay' ||
+      slug === 'gem_clay' ||
+      slug.startsWith('reagent_') ||
+      slug === 'trap_pentagram' ||
+      slug === 'trap_goo' ||
+      slug === 'trap_spikes';
+    const pruneTinyShadow = slug === 'alchemist' || slug.startsWith('goblin_') || slug.startsWith('chest_');
     const isEye = (matName) => matName.includes('eye_bead') || matName.includes('lens') || matName.includes('ruby');
     const isGlowing = (matName) =>
       matName.includes('potion_') || matName.includes('vial_') ||
@@ -162,7 +174,17 @@ export class AssetStore {
 
     root.traverse((obj) => {
       if (!obj.isMesh) return;
-      obj.castShadow = !isFloor;
+      const matNameLower = (obj.material?.name || '').toLowerCase();
+      let cast = !noShadowSlug && !isGlowing(matNameLower) && !isEye(matNameLower);
+      if (cast && pruneTinyShadow && obj.geometry) {
+        if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+        const bb = obj.geometry.boundingBox;
+        if (bb) {
+          const maxSpan = Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z);
+          if (maxSpan < 0.16) cast = false;
+        }
+      }
+      obj.castShadow = cast;
       obj.receiveShadow = true;
 
       const orig = obj.material;

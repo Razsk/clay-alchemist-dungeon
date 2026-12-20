@@ -339,13 +339,13 @@ export class PlayerAnimator {
     this.throwElapsed = 0;
   }
 
-  _setActionWeights(weights) {
-    for (const [key, act] of Object.entries(this._actions)) {
-      if (!act) continue;
-      const w = weights[key] ?? 0;
-      act.setEffectiveWeight(w);
-      act.enabled = w > 0;
-    }
+  _setActionWeights(idleW = 0, walkW = 0, walkLowerW = 0, throwW = 0, throwUpperW = 0) {
+    const a = this._actions;
+    if (a.idle) { a.idle.setEffectiveWeight(idleW); a.idle.enabled = idleW > 0; }
+    if (a.walk) { a.walk.setEffectiveWeight(walkW); a.walk.enabled = walkW > 0; }
+    if (a.walkLower) { a.walkLower.setEffectiveWeight(walkLowerW); a.walkLower.enabled = walkLowerW > 0; }
+    if (a.throw) { a.throw.setEffectiveWeight(throwW); a.throw.enabled = throwW > 0; }
+    if (a.throwUpper) { a.throwUpper.setEffectiveWeight(throwUpperW); a.throwUpper.enabled = throwUpperW > 0; }
   }
 
   _restoreAllRest() {
@@ -505,19 +505,19 @@ export class PlayerAnimator {
       if (this.state === 'idle' && this._actions.idle) {
         const dur = Math.max(1e-4, this._clips.idle.duration || 1);
         this._actions.idle.time = qAnimTime % dur;
-        this._setActionWeights({ idle: 1 });
+        this._setActionWeights(1, 0, 0, 0, 0);
         this.mixer.update(0);
         handledByMixer = true;
       } else if (this.state === 'walk' && this._actions.walk) {
         const dur = Math.max(1e-4, this._clips.walk.duration || 0.667);
         this._actions.walk.time = qWalkTime % dur;
-        this._setActionWeights({ walk: 1 });
+        this._setActionWeights(0, 1, 0, 0, 0);
         this.mixer.update(0);
         handledByMixer = true;
       } else if (this.state === 'throw' && this._actions.throw) {
         const dur = Math.max(1e-4, this._clips.throw.duration || 0.5);
         this._actions.throw.time = Math.min(dur, qThrowProgress * dur);
-        this._setActionWeights({ throw: 1 });
+        this._setActionWeights(0, 0, 0, 1, 0);
         this.mixer.update(0);
         handledByMixer = true;
       } else if (this.state === 'walk_throw') {
@@ -526,14 +526,14 @@ export class PlayerAnimator {
           const tDur = Math.max(1e-4, this._clips.throw.duration || 0.5);
           this._actions.walkLower.time = qWalkTime % wDur;
           this._actions.throwUpper.time = Math.min(tDur, qThrowProgress * tDur);
-          this._setActionWeights({ walkLower: 1, throwUpper: 1 });
+          this._setActionWeights(0, 0, 1, 0, 1);
           this.mixer.update(0);
           handledByMixer = true;
         } else if (this._actions.walk) {
           // Hybrid fallback: glTF Walk legs underneath + procedural upper-body throw whip
           const wDur = Math.max(1e-4, this._clips.walk.duration || 0.667);
           this._actions.walk.time = qWalkTime % wDur;
-          this._setActionWeights({ walk: 1 });
+          this._setActionWeights(0, 1, 0, 0, 0);
           this.mixer.update(0);
           this._applyProceduralThrowUpper(qThrowProgress, Math.abs(Math.sin(qWalkTime * 9.5)) * 0.07);
           handledByMixer = true;
@@ -543,7 +543,7 @@ export class PlayerAnimator {
       if (handledByMixer) {
         this._applyRootScaleForState(this.state, qWalkTime, qThrowProgress);
       } else {
-        this._setActionWeights({});
+        this._setActionWeights(0, 0, 0, 0, 0);
         this._restoreAllRest();
         if (this.state === 'dash') {
           this._applyProceduralDash(qAnimTime);

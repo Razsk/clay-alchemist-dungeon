@@ -86,9 +86,12 @@ export class DungeonNavigator {
     this._bfsMinThreat = new Float32Array(0);
     this._bfsCurStamp = 1;
 
-    // Reusable tiny scratch objects
+    // Reusable tiny scratch objects & segment collider filter buffer
     this._tmpTile = { tx: 0, tz: 0 };
     this._tmpWorld = { x: 0, z: 0 };
+    this._nextSolid = new Uint8Array(0);
+    this._nextProp = new Uint8Array(0);
+    this._segColliders = [];
   }
 
   _ensureCapacity(W, H) {
@@ -100,6 +103,8 @@ export class DungeonNavigator {
 
     this.solidMask = new Uint8Array(size);
     this.propMask = new Uint8Array(size);
+    this._nextSolid = new Uint8Array(size);
+    this._nextProp = new Uint8Array(size);
     this.hazardCost = new Float32Array(size);
     this.connectivity = new Uint8Array(size);
 
@@ -154,18 +159,20 @@ export class DungeonNavigator {
     const layout = dungeon?.layout;
     if (!layout || !layout.tiles) return;
     const { W, H, tiles } = layout;
+    const prevSize = this.size;
     this._ensureCapacity(W, H);
     this.layout = layout;
 
-    const solid = this.solidMask;
-    const prop = this.propMask;
+    const prevSolid = this.solidMask;
+    const prevProp = this.propMask;
+    const solid = this._nextSolid;
+    const prop = this._nextProp;
     const hazard = this.hazardCost;
     const conn = this.connectivity;
 
     solid.fill(0);
     prop.fill(0);
     hazard.fill(0);
-    conn.fill(0);
 
     // 1. Base void / floor tiles
     for (let tz = 0; tz < H; tz++) {
@@ -227,6 +234,24 @@ export class DungeonNavigator {
       markProps(entities.tables);
     }
 
+    // Detect if solid or prop grid actually changed before rebuilding connectivity
+    let gridDirty = prevSize !== this.size;
+    if (!gridDirty) {
+      const len = solid.length;
+      for (let i = 0; i < len; i++) {
+        if (solid[i] !== prevSolid[i] || prop[i] !== prevProp[i]) {
+          gridDirty = true;
+          break;
+        }
+      }
+    }
+    if (gridDirty) {
+      this.solidMask = solid;
+      this.propMask = prop;
+      this._nextSolid = prevSolid;
+      this._nextProp = prevProp;
+    }
+
     // 4. Active trap hazards
     const traps = entities?.traps?.traps || [];
     for (let i = 0; i < traps.length; i++) {
@@ -272,21 +297,24 @@ export class DungeonNavigator {
       }
     }
 
-    // 6. Cardinal connectivity count of clear walkable tiles (for anti-corner-trap Thief escapes)
-    for (let tz = 0; tz < H; tz++) {
-      for (let tx = 0; tx < W; tx++) {
-        const idx = tz * W + tx;
-        if (solid[idx]) continue;
-        let cnt = 0;
-        for (let d = 0; d < 4; d++) {
-          const nx = tx + DIRS_4[d].dx;
-          const nz = tz + DIRS_4[d].dz;
-          if (nx >= 0 && nx < W && nz >= 0 && nz < H) {
-            const nIdx = nz * W + nx;
-            if (!solid[nIdx] && !prop[nIdx]) cnt++;
+    // 6. Cardinal connectivity count of clear walkable tiles (only rebuild when grid changed!)
+    if (gridDirty) {
+      conn.fill(0);
+      for (let tz = 0; tz < H; tz++) {
+        for (let tx = 0; tx < W; tx++) {
+          const idx = tz * W + tx;
+          if (solid[idx]) continue;
+          let cnt = 0;
+          for (let d = 0; d < 4; d++) {
+            const nx = tx + DIRS_4[d].dx;
+            const nz = tz + DIRS_4[d].dz;
+            if (nx >= 0 && nx < W && nz >= 0 && nz < H) {
+              const nIdx = nz * W + nx;
+              if (!solid[nIdx] && !prop[nIdx]) cnt++;
+            }
           }
+          conn[idx] = cnt;
         }
-        conn[idx] = cnt;
       }
     }
   }
@@ -377,17 +405,31 @@ export class DungeonNavigator {
     const steps = Math.max(1, Math.ceil(dist / 0.45));
     const colliders = dungeon?.colliders || null;
     const checkHazards = hazardWeight > 0.6;
+    const segMinX = (x0 < x1 ? x0 : x1) - shoulder;
+    const segMaxX = (x0 > x1 ? x0 : x1) + shoulder;
+    const segMinZ = (z0 < z1 ? z0 : z1) - shoulder;
+    const segMaxZ = (z0 > z1 ? z0 : z1) + shoulder;
 
-    const pointHitsCollider = (px, pz) => {
-      if (!colliders) return false;
+    const segColliders = this._segColliders;
+    segColliders.length = 0;
+    if (colliders) {
       for (let i = 0; i < colliders.length; i++) {
         const c = colliders[i];
         if (!c || !c.active) continue;
+        if (c.x + c.hx < segMinX || c.x - c.hx > segMaxX || c.z + c.hz < segMinZ || c.z - c.hz > segMaxZ) continue;
+        segColliders.push(c);
+      }
+    }
+
+    const r2 = entityRadius * entityRadius;
+    const pointHitsCollider = (px, pz) => {
+      for (let i = 0; i < segColliders.length; i++) {
+        const c = segColliders[i];
         const cx = Math.max(c.x - c.hx, Math.min(px, c.x + c.hx));
         const cz = Math.max(c.z - c.hz, Math.min(pz, c.z + c.hz));
         const ddx = px - cx;
         const ddz = pz - cz;
-        if (ddx * ddx + ddz * ddz < entityRadius * entityRadius) return true;
+        if (ddx * ddx + ddz * ddz < r2) return true;
       }
       return false;
     };
@@ -398,6 +440,7 @@ export class DungeonNavigator {
         const obj = arr[i];
         if (!obj) continue;
         const minD = (obj.radius || 0.5) + shoulder;
+        if (obj.x + minD < segMinX || obj.x - minD > segMaxX || obj.z + minD < segMinZ || obj.z - minD > segMaxZ) continue;
         const ddx = px - obj.x;
         const ddz = pz - obj.z;
         if (ddx * ddx + ddz * ddz < minD * minD) return true;

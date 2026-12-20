@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "historyId": "4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62",
+  "currentRevision": "9ec78851-0b7c-4b17-8302-df191a4d41de",
+  "pendingChanges": false,
+  "files": {
+    "Motion.md": {
+      "hash": "6e9ad676fb4ae1e2113227d486f1d4dfda8bc0c001f50c2a41620c24e83f6c77",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\6e\\6e9ad676fb4ae1e2113227d486f1d4dfda8bc0c001f50c2a41620c24e83f6c77"
+    },
+    "assets/audio/master_mix_30s.m4a": {
+      "hash": "d247ad39b6ce329137a604be646fe28d874cba25740d0cfe6fb361234fb22bbf",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\d2\\d247ad39b6ce329137a604be646fe28d874cba25740d0cfe6fb361234fb22bbf"
+    },
+    "assets/icons/reagent_aether.png": {
+      "hash": "67194b6a8cfc187e1719ff3e5127aac431af3967921e32c26b619d41a6b4860e",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\67\\67194b6a8cfc187e1719ff3e5127aac431af3967921e32c26b619d41a6b4860e"
+    },
+    "assets/icons/reagent_iron.png": {
+      "hash": "0614858ab32d8729466482c25f8eadc51bbf22bef9f1b010ff179d0253804f91",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\06\\0614858ab32d8729466482c25f8eadc51bbf22bef9f1b010ff179d0253804f91"
+    },
+    "assets/icons/reagent_moss.png": {
+      "hash": "89b1b5f9b08b260aa9d76b6ae007230c74a31843241f66d68b24de9e4de3e6fb",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\89\\89b1b5f9b08b260aa9d76b6ae007230c74a31843241f66d68b24de9e4de3e6fb"
+    },
+    "assets/icons/reagent_sulfur.png": {
+      "hash": "7b5e2599bf040044820fff5ab0fe2513dae89f9a1e6344b0ecb57cfd613254ea",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\7b\\7b5e2599bf040044820fff5ab0fe2513dae89f9a1e6344b0ecb57cfd613254ea"
+    },
+    "assets/images/boss_kiln_overseer.png": {
+      "hash": "82db5ea6ec0e63fe019ed50f0f1fb4af61af97deb29b0a6ab5d7e4e8039a2ebe",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\82\\82db5ea6ec0e63fe019ed50f0f1fb4af61af97deb29b0a6ab5d7e4e8039a2ebe"
+    },
+    "assets/images/concept_dungeon_overview.jpg": {
+      "hash": "6cf6211d1e1fbddbae143e9914d4f59e3ef2e88685cfd5880587df6fdc54290b",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\6c\\6cf6211d1e1fbddbae143e9914d4f59e3ef2e88685cfd5880587df6fdc54290b"
+    },
+    "assets/images/concept_hero_cast.jpg": {
+      "hash": "5a6f4a95d5582f7625e8382f5f5327d8e7c2792232f528e583eaf9671e3f05e2",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\5a\\5a6f4a95d5582f7625e8382f5f5327d8e7c2792232f528e583eaf9671e3f05e2"
+    },
+    "assets/images/concept_room_explosion.jpg": {
+      "hash": "0e03a5c7e60c85d471693d5cadb5ec4ddce374429b222d4b28c9d98365f0d302",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\0e\\0e03a5c7e60c85d471693d5cadb5ec4ddce374429b222d4b28c9d98365f0d302"
+    },
+    "assets/images/dungeon_floorplan.svg": {
+      "hash": "4527b1115e52d0afa685d32f9097bfa4c66cf3381e0dfd5de638d83c66c9f860",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\45\\4527b1115e52d0afa685d32f9097bfa4c66cf3381e0dfd5de638d83c66c9f860"
+    },
+    "assets/images/gameplay_hud.png": {
+      "hash": "0754abefa6be384572674372ab7fb5d87c57dcdb122f832157e1e688a3ab7837",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\07\\0754abefa6be384572674372ab7fb5d87c57dcdb122f832157e1e688a3ab7837"
+    },
+    "assets/images/room_demolition_broken_walls.png": {
+      "hash": "720a7f0c58c13f298a37bd1a624a4b1edee8a2c1996348ac60f630be704069e0",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\72\\720a7f0c58c13f298a37bd1a624a4b1edee8a2c1996348ac60f630be704069e0"
+    },
+    "compositions/scene1-hook.html": {
+      "hash": "3de6aa7084a669f29ce89a71c4fdc59156f96f9683b9bcf973d42a711815a2bd",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\3d\\3de6aa7084a669f29ce89a71c4fdc59156f96f9683b9bcf973d42a711815a2bd"
+    },
+    "compositions/scene2-arsenal.html": {
+      "hash": "3a2ab5d349336bc94074cf16970d00bde080c78b53c3710eed7bb145d73f722a",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\3a\\3a2ab5d349336bc94074cf16970d00bde080c78b53c3710eed7bb145d73f722a"
+    },
+    "compositions/scene3-threats.html": {
+      "hash": "af5687312736041ad64c008f22c9c7c0fc22926cca3a03ca1301ecd42ae0577f",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\af\\af5687312736041ad64c008f22c9c7c0fc22926cca3a03ca1301ecd42ae0577f"
+    },
+    "compositions/scene4-wfc-craft.html": {
+      "hash": "573ef20b7c2c9470ce57e1a60adf92e15aa8d4bbca5adb6f249c458326ffd9da",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\57\\573ef20b7c2c9470ce57e1a60adf92e15aa8d4bbca5adb6f249c458326ffd9da"
+    },
+    "compositions/scene5-demolition.html": {
+      "hash": "a5b81033ff970a8e943f890f5cee8c98e80ac24cf4cdcdd78e0b5542c95994fe",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\a5\\a5b81033ff970a8e943f890f5cee8c98e80ac24cf4cdcdd78e0b5542c95994fe"
+    },
+    "compositions/scene6-title.html": {
+      "hash": "09e5a75854ecc65378bd051759b05315371b4e281256138c2848477dac419ec0",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\09\\09e5a75854ecc65378bd051759b05315371b4e281256138c2848477dac419ec0"
+    },
+    "index.html": {
+      "hash": "88aff5e3cb9e7db5d540dbd75bf5a7a75dba9a67b9511e2b258823aec40ee9d9",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\88\\88aff5e3cb9e7db5d540dbd75bf5a7a75dba9a67b9511e2b258823aec40ee9d9"
+    },
+    "vendor/gsap/gsap.min.js": {
+      "hash": "92bb9a96476f983d212a2bc4f54c889039c1696dd4461d40a736860938570fbb",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\92\\92bb9a96476f983d212a2bc4f54c889039c1696dd4461d40a736860938570fbb"
+    },
+    "assets/audio/master_mix_30s.wav": {
+      "hash": "03af56a70dc5d77f0055ed51b6fef84531bc0c306cba612a7d688cd952c637dd",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\03\\03af56a70dc5d77f0055ed51b6fef84531bc0c306cba612a7d688cd952c637dd"
+    },
+    "assets/clips/shot_1.mp4": {
+      "hash": "804641378fa2090ce3dd6905f065b8ecd92071c79ab7d8b987f255978526495f",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\80\\804641378fa2090ce3dd6905f065b8ecd92071c79ab7d8b987f255978526495f"
+    },
+    "assets/clips/shot_2.mp4": {
+      "hash": "b4f79a8e191e70729f005400d632a3efff17dc5b4a961bcfe6341cfcc706c90f",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\b4\\b4f79a8e191e70729f005400d632a3efff17dc5b4a961bcfe6341cfcc706c90f"
+    },
+    "assets/clips/shot_3.mp4": {
+      "hash": "9a366dfad6f7e258506d854156eb4da9f5a877d730e4d972ce7701cfd9ad3a01",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\9a\\9a366dfad6f7e258506d854156eb4da9f5a877d730e4d972ce7701cfd9ad3a01"
+    },
+    "assets/clips/shot_5.mp4": {
+      "hash": "9968d2cc4702f4aa6f3aea7f8171852c5f9952906454bdf4d844ebeb0ed2199c",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\99\\9968d2cc4702f4aa6f3aea7f8171852c5f9952906454bdf4d844ebeb0ed2199c"
+    },
+    "assets/images/final_action.png": {
+      "hash": "f7c41b8f38fe0b95fd559ded8139d6c3d398f72737e87b8e779394c4adf78185",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\f7\\f7c41b8f38fe0b95fd559ded8139d6c3d398f72737e87b8e779394c4adf78185"
+    },
+    "assets/images/final_room_blast.png": {
+      "hash": "3be681a81b405a6494a245a979c9327a016b2a539854c0e38c4f882f60afb8a6",
+      "content": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\3b\\3be681a81b405a6494a245a979c9327a016b2a539854c0e38c4f882f60afb8a6"
+    }
+  },
+  "revisions": {
+    "9ec78851-0b7c-4b17-8302-df191a4d41de": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1797749586974,
+      "endedAt": 1797749587007,
+      "files": {
+        "compositions/scene2-arsenal.html": {
+          "before": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\27\\27a94c3fab90982b432c8580694e5321f0ea886c4e244d97766245f35e68f94f",
+          "after": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\3a\\3a2ab5d349336bc94074cf16970d00bde080c78b53c3710eed7bb145d73f722a"
+        },
+        "compositions/scene5-demolition.html": {
+          "before": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\86\\86e4c7ca8635aad8332abfa1f953b7c6629526a34980e750f179d77748522883",
+          "after": "C:\\Users\\Benjamin Hinnum\\.cache\\hyperframes\\history\\4deb9fe6-4b27-4d4e-b5a2-f2a4efb73b62\\blobs\\a5\\a5b81033ff970a8e943f890f5cee8c98e80ac24cf4cdcdd78e0b5542c95994fe"
+        }
+      }
+    }
+  },
+  "checks": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "snapshots": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "renders": {
+    "latest": {
+      "id": "d9a5984b-c82d-48af-be72-3eedce2ad7a5",
+      "completedAt": 1797749701596,
+      "output": "c:\\Users\\Benjamin Hinnum\\Documents\\Vibe Coding\\Clay Alchemist Dungeon\\openmotion-trailer\\out\\clay_alchemist_openmotion_trailer_30s.mp4",
+      "status": "completed",
+      "revision": "9ec78851-0b7c-4b17-8302-df191a4d41de"
+    },
+    "retainedRevisions": [
+      "9ec78851-0b7c-4b17-8302-df191a4d41de"
+    ]
+  },
+  "pendingArtifactCleanup": []
+}

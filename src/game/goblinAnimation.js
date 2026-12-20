@@ -274,13 +274,13 @@ export class GoblinAnimator {
     this.attackElapsed = 0;
   }
 
-  _setActionWeights(weights) {
-    for (const [key, act] of Object.entries(this._actions)) {
-      if (!act) continue;
-      const w = weights[key] ?? 0;
-      act.setEffectiveWeight(w);
-      act.enabled = w > 0;
-    }
+  _setActionWeights(idleW = 0, walkW = 0, walkLowerW = 0, attackW = 0, attackUpperW = 0) {
+    const a = this._actions;
+    if (a.idle) { a.idle.setEffectiveWeight(idleW); a.idle.enabled = idleW > 0; }
+    if (a.walk) { a.walk.setEffectiveWeight(walkW); a.walk.enabled = walkW > 0; }
+    if (a.walkLower) { a.walkLower.setEffectiveWeight(walkLowerW); a.walkLower.enabled = walkLowerW > 0; }
+    if (a.attack) { a.attack.setEffectiveWeight(attackW); a.attack.enabled = attackW > 0; }
+    if (a.attackUpper) { a.attackUpper.setEffectiveWeight(attackUpperW); a.attackUpper.enabled = attackUpperW > 0; }
   }
 
   _restoreAllRest() {
@@ -406,19 +406,19 @@ export class GoblinAnimator {
         if (this.state === 'idle' && this._actions.idle) {
           const dur = Math.max(1e-4, this._clips.idle.duration || 1);
           this._actions.idle.time = qAnimTime % dur;
-          this._setActionWeights({ idle: 1 });
+          this._setActionWeights(1, 0, 0, 0, 0);
           this.mixer.update(0);
           handled = true;
         } else if (this.state === 'walk' && this._actions.walk) {
           const dur = Math.max(1e-4, this._clips.walk.duration || 0.667);
           this._actions.walk.time = qWalkTime % dur;
-          this._setActionWeights({ walk: 1 });
+          this._setActionWeights(0, 1, 0, 0, 0);
           this.mixer.update(0);
           handled = true;
         } else if (this.state === 'attack' && this._actions.attack) {
           const dur = Math.max(1e-4, this._clips.attack.duration || 0.583);
           this._actions.attack.time = Math.min(dur, qAttackProgress * dur);
-          this._setActionWeights({ attack: 1 });
+          this._setActionWeights(0, 0, 0, 1, 0);
           this.mixer.update(0);
           handled = true;
         } else if (this.state === 'walk_attack' && this._actions.walkLower && this._actions.attackUpper && this._hasLowerWalkClip && this._hasUpperClip) {
@@ -426,13 +426,13 @@ export class GoblinAnimator {
           const aDur = Math.max(1e-4, this._clips.attack.duration || 0.583);
           this._actions.walkLower.time = qWalkTime % wDur;
           this._actions.attackUpper.time = Math.min(aDur, qAttackProgress * aDur);
-          this._setActionWeights({ walkLower: 1, attackUpper: 1 });
+          this._setActionWeights(0, 0, 1, 0, 1);
           this.mixer.update(0);
           handled = true;
         }
 
         if (!handled) {
-          this._setActionWeights({});
+          this._setActionWeights(0, 0, 0, 0, 0);
           this._applyProcedural(this.state, qAnimTime, qWalkTime, qAttackProgress);
         }
       }

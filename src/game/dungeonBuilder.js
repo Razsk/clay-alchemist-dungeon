@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TILE_SIZE } from './dungeonLayouts.js';
 import { quantizeTime } from './animTiming.js';
+import { createInstancedBatch } from './instancedBatch.js';
 
 /**
  * Instantiates Blender claymation dungeon architecture from a floor layout.
@@ -30,6 +31,7 @@ export class DungeonBuilder {
     this.halfWallsCount = 0;
     this.fullWallsCount = 0;
     this.voidCapsCount = 0;
+    this._instancedBatches = [];
   }
 
   build(layout) {
@@ -47,6 +49,9 @@ export class DungeonBuilder {
     }
     const floorTintMatCache = new Map();
     const wallTintMatCache = new Map();
+    const floorTintColor = theme && theme.floorTint && theme.floorTint !== 0xffffff ? new THREE.Color(theme.floorTint) : null;
+    const vaultTintColor = new THREE.Color(1.08, 0.98, 0.88);
+    const wallTintColor = theme && theme.wallTint && theme.wallTint !== 0xffffff ? new THREE.Color(theme.wallTint) : null;
     const applyTintCached = (obj, tintHex, cache) => {
       if (!tintHex || tintHex === 0xffffff) return;
       const tintColor = new THREE.Color(tintHex);
@@ -94,32 +99,60 @@ export class DungeonBuilder {
       return null;
     };
 
-    // 1. Place chunky miniature diorama floor slabs (max_y === 0.0)
+    // 1. Batch chunky miniature diorama floor slabs (max_y === 0.0) into InstancedMesh groups
+    const floorBuckets = new Map();
+    const floorPending = [];
     for (let tz = 0; tz < H; tz++) {
       for (let tx = 0; tx < W; tx++) {
         const t = tiles[tz][tx];
         if (t === 0) continue;
         const pos = toWorld(tx, tz);
         const slug = t === 2 ? 'floor_cracked' : ((tx + tz) % 2 === 0 ? 'floor_tile_a' : 'floor_tile_b');
-        const slab = this.assets.clone(slug);
-        slab.position.set(pos.x, 0, pos.z);
-        if (t !== 2) {
-          slab.rotation.y = (((tx * 7 + tz * 13) & 3) * Math.PI) * 0.5;
+        const rotY = t !== 2 ? (((tx * 7 + tz * 13) & 3) * Math.PI) * 0.5 : 0;
+        const tintKey = t === 3 ? 'vault' : (floorTintColor ? 'theme' : 'base');
+        const bucketKey = `${slug}|${tintKey}`;
+        let bucket = floorBuckets.get(bucketKey);
+        if (!bucket) {
+          bucket = {
+            slug,
+            tintColor: t === 3 ? vaultTintColor : floorTintColor,
+            instances: [],
+          };
+          floorBuckets.set(bucketKey, bucket);
         }
-        // Subtle warm golden tint for Secret Vault floor
-        if (t === 3) {
-          slab.traverse((c) => {
-            if (c.isMesh && c.material.isMeshStandardMaterial) {
-              c.material = c.material.clone();
-              c.material.color.multiply(new THREE.Color(1.08, 0.98, 0.88));
-            }
-          });
-        } else if (theme && theme.floorTint !== 0xffffff) {
-          applyTintCached(slab, theme.floorTint, floorTintMatCache);
-        }
-        this.group.add(slab);
-        this.floorMeshes.set(`${tx},${tz}`, { mesh: slab, tx, tz, x: pos.x, z: pos.z, type: t });
+        const instIdx = bucket.instances.length;
+        bucket.instances.push({ x: pos.x, y: 0, z: pos.z, rotY, visible: true });
+        floorPending.push({ key: `${tx},${tz}`, bucketKey, instIdx, tx, tz, x: pos.x, z: pos.z, rotY, type: t });
       }
+    }
+    const floorBatchMap = new Map();
+    for (const [bucketKey, bucket] of floorBuckets) {
+      const tpl = this.assets.models.get(bucket.slug);
+      if (!tpl || bucket.instances.length === 0) continue;
+      const batch = createInstancedBatch(tpl, bucket.instances, {
+        castShadow: false,
+        receiveShadow: true,
+        tintColor: bucket.tintColor,
+        tintCache: floorTintMatCache,
+      });
+      this.group.add(batch.group);
+      this._instancedBatches.push(batch);
+      floorBatchMap.set(bucketKey, batch);
+    }
+    for (let i = 0; i < floorPending.length; i++) {
+      const fp = floorPending[i];
+      this.floorMeshes.set(fp.key, {
+        pool: floorBatchMap.get(fp.bucketKey) || null,
+        instIdx: fp.instIdx,
+        mesh: null,
+        tx: fp.tx,
+        tz: fp.tz,
+        x: fp.x,
+        z: fp.z,
+        y: 0,
+        rotY: fp.rotY,
+        type: fp.type,
+      });
     }
 
     // 1b. Issue #6: Flood-fill exterior void from a 1-tile border around (W, H)
@@ -142,24 +175,39 @@ export class DungeonBuilder {
         q.push([nx, nz]);
       }
     }
-    this.voidCapsCount = 0;
+    const voidCapInsts = [];
     for (let tz = 0; tz < H; tz++) {
       for (let tx = 0; tx < W; tx++) {
         if (tiles[tz][tx] !== 0) continue;
         if (extVisited[tz + 1][tx + 1]) continue;
         const pos = toWorld(tx, tz);
-        const cap = this.assets.clone('void_cap');
-        cap.position.set(pos.x, 0, pos.z);
-        cap.rotation.y = (((tx * 5 + tz * 11) & 3) * Math.PI) * 0.5;
-        this.group.add(cap);
-        this.voidCapsCount++;
+        voidCapInsts.push({
+          x: pos.x,
+          y: 0,
+          z: pos.z,
+          rotY: (((tx * 5 + tz * 11) & 3) * Math.PI) * 0.5,
+          visible: true,
+        });
       }
     }
+    this.voidCapsCount = voidCapInsts.length;
+    if (voidCapInsts.length > 0 && this.assets.models.get('void_cap')) {
+      const voidBatch = createInstancedBatch(this.assets.models.get('void_cap'), voidCapInsts, {
+        castShadow: false,
+        receiveShadow: true,
+      });
+      this.group.add(voidBatch.group);
+      this._instancedBatches.push(voidBatch);
+    }
 
-    // 2. Place perimeter walls around floor tiles (only on edges bordering void!)
-    // Use camera-friendly wall heights; front/south walls slightly lower only when needed, keeping full silhouette diorama look.
+    // 2. Collect perimeter walls (instanced wall_solid, wall_half, wall_corner) around floor tiles
     let torchCounter = 0;
     const placedCorners = new Set();
+    const solidWallInsts = [];
+    const halfWallInsts = [];
+    const solidWallRecs = [];
+    const cornerInsts = [];
+    const cornerRecs = [];
 
     const addWallEdge = (tx, tz, dir) => {
       const pos = toWorld(tx, tz);
@@ -178,21 +226,14 @@ export class DungeonBuilder {
       if (dir === 'e') { wx += half; rotY = -Math.PI * 0.5; hx = 0.34; hz = TILE_SIZE * 0.5; inwardX = -1; }
 
       const isFrontOuter = (dir === 's');
-      const wall = this.assets.clone('wall_solid');
-      wall.position.set(wx, 0, wz);
-      wall.rotation.y = rotY;
-      if (theme && theme.wallTint !== 0xffffff) applyTintCached(wall, theme.wallTint, wallTintMatCache);
-      // Issue #7: True 2-course half-wall mesh swapped cleanly in update() (zero brick squashing!)
-      const halfMesh = this.assets.clone('wall_half');
-      halfMesh.position.set(wx, 0, wz);
-      halfMesh.rotation.y = rotY;
-      halfMesh.visible = false;
-      if (theme && theme.wallTint !== 0xffffff) applyTintCached(halfMesh, theme.wallTint, wallTintMatCache);
-      this.group.add(wall);
-      this.group.add(halfMesh);
+      const solidIdx = solidWallInsts.length;
+      solidWallInsts.push({ x: wx, y: 0, z: wz, rotY, visible: true });
+      halfWallInsts.push({ x: wx, y: 0, z: wz, rotY, visible: false });
 
       const rec = {
-        mesh: wall, halfMesh, x: wx, z: wz, hx, hz, dir, rotY,
+        mesh: null, halfMesh: null,
+        solidBatch: null, halfBatch: null, solidIdx, isHalf: false,
+        x: wx, z: wz, hx, hz, dir, rotY,
         inwardX, inwardZ,
         outwardX: -inwardX, outwardZ: -inwardZ,
         isWallSolid: true,
@@ -208,6 +249,7 @@ export class DungeonBuilder {
       rec.collider = { x: wx, z: wz, hx, hz, active: true, kind: 'wall', ref: rec };
       this.colliders.push(rec.collider);
       this.walls.push(rec);
+      solidWallRecs.push(rec);
 
       // Corner buttress capstones ONLY at genuine outer 90° back-wall corners (never clipping arches, breach walls, alcoves, or cutaway lips!)
       const nearSouthVoid = !hasFloor(tx, tz + 1);
@@ -227,15 +269,15 @@ export class DungeonBuilder {
         const ckey = `${Math.round(cx * 2)},${Math.round(cz * 2)}`;
         if (!placedCorners.has(ckey)) {
           placedCorners.add(ckey);
-          const corner = this.assets.clone('wall_corner');
-          corner.position.set(cx, 0, cz);
-          if (theme && theme.wallTint !== 0xffffff) applyTintCached(corner, theme.wallTint, wallTintMatCache);
-          this.group.add(corner);
+          const cornerIdx = cornerInsts.length;
+          cornerInsts.push({ x: cx, y: 0, z: cz, rotY: 0, scaleY: 1.0, visible: true });
           const cdx = cx - pos.x;
           const cdz = cz - pos.z;
           const clen = Math.hypot(cdx, cdz) || 1;
-          this.walls.push({
-            mesh: corner, x: cx, z: cz, hx: 0, hz: 0, rotY: 0,
+          const cRec = {
+            mesh: null,
+            cornerBatch: null, cornerIdx,
+            x: cx, z: cz, hx: 0, hz: 0, rotY: 0,
             inwardX: -cdx / clen, inwardZ: -cdz / clen,
             outwardX: cdx / clen, outwardZ: cdz / clen,
             isWallSolid: false,
@@ -246,7 +288,9 @@ export class DungeonBuilder {
             destructibleByRoom: room && room.destructible,
             destroyed: false,
             collider: null,
-          });
+          };
+          this.walls.push(cRec);
+          cornerRecs.push(cRec);
         }
       }
 
@@ -289,9 +333,44 @@ export class DungeonBuilder {
       }
     }
 
-    // 3. Place dramatic stone archways marking doorways between rooms (driven by layout.archSpots)
-    // Auto-align rotY against actual neighboring floor axis so arches always frame passages cleanly:
-    //   wall_arch.glb jambs span +-X at rotY=0 (opening runs N-S along Z), and +-Z at rotY=PI/2 (opening runs E-W along X).
+    if (solidWallInsts.length > 0 && this.assets.models.get('wall_solid') && this.assets.models.get('wall_half')) {
+      const wallSolidBatch = createInstancedBatch(this.assets.models.get('wall_solid'), solidWallInsts, {
+        castShadow: true,
+        receiveShadow: true,
+        tintColor: wallTintColor,
+        tintCache: wallTintMatCache,
+      });
+      const wallHalfBatch = createInstancedBatch(this.assets.models.get('wall_half'), halfWallInsts, {
+        castShadow: true,
+        receiveShadow: true,
+        tintColor: wallTintColor,
+        tintCache: wallTintMatCache,
+      });
+      this.group.add(wallSolidBatch.group);
+      this.group.add(wallHalfBatch.group);
+      this._instancedBatches.push(wallSolidBatch, wallHalfBatch);
+      for (let i = 0; i < solidWallRecs.length; i++) {
+        solidWallRecs[i].solidBatch = wallSolidBatch;
+        solidWallRecs[i].halfBatch = wallHalfBatch;
+      }
+    }
+
+    if (cornerInsts.length > 0 && this.assets.models.get('wall_corner')) {
+      const wallCornerBatch = createInstancedBatch(this.assets.models.get('wall_corner'), cornerInsts, {
+        castShadow: true,
+        receiveShadow: true,
+        tintColor: wallTintColor,
+        tintCache: wallTintMatCache,
+      });
+      this.group.add(wallCornerBatch.group);
+      this._instancedBatches.push(wallCornerBatch);
+      for (let i = 0; i < cornerRecs.length; i++) {
+        cornerRecs[i].cornerBatch = wallCornerBatch;
+      }
+    }
+
+    // 3. Place dramatic stone archways marking doorways between rooms (instanced!)
+    const archInsts = [];
     for (const a of archList) {
       if (!hasFloor(a.tx, a.tz)) continue;
       const fN = hasFloor(a.tx, a.tz - 1);
@@ -303,11 +382,17 @@ export class DungeonBuilder {
       else if (fW && fE && !fN && !fS) rotY = Math.PI * 0.5;
       else continue; // skip if not a clean 2-wall doorway tile
       const p = toWorld(a.tx, a.tz);
-      const arch = this.assets.clone('wall_arch');
-      arch.position.set(p.x, 0, p.z);
-      arch.rotation.y = rotY;
-      if (theme && theme.wallTint !== 0xffffff) applyTintCached(arch, theme.wallTint, wallTintMatCache);
-      this.group.add(arch);
+      archInsts.push({ x: p.x, y: 0, z: p.z, rotY, visible: true });
+    }
+    if (archInsts.length > 0 && this.assets.models.get('wall_arch')) {
+      const archBatch = createInstancedBatch(this.assets.models.get('wall_arch'), archInsts, {
+        castShadow: true,
+        receiveShadow: true,
+        tintColor: wallTintColor,
+        tintCache: wallTintMatCache,
+      });
+      this.group.add(archBatch.group);
+      this._instancedBatches.push(archBatch);
     }
 
     // 4. Place Cracked Breach Walls (destructible secret doors!)
@@ -344,14 +429,22 @@ export class DungeonBuilder {
       this.crackedWalls.push(rec);
     }
 
-    // 5. Place Solid Pillars
+    // 5. Place Solid Pillars (instanced!)
+    const pillarInsts = [];
     for (const pl of layout.pillars) {
       const p = toWorld(pl.tx, pl.tz);
-      const m = this.assets.clone('pillar_solid');
-      m.position.set(p.x, 0, p.z);
-      if (theme && theme.wallTint !== 0xffffff) applyTintCached(m, theme.wallTint, wallTintMatCache);
-      this.group.add(m);
+      pillarInsts.push({ x: p.x, y: 0, z: p.z, rotY: 0, visible: true });
       this.colliders.push({ x: p.x, z: p.z, hx: 0.45, hz: 0.45, active: true, kind: 'pillar' });
+    }
+    if (pillarInsts.length > 0 && this.assets.models.get('pillar_solid')) {
+      const pillarBatch = createInstancedBatch(this.assets.models.get('pillar_solid'), pillarInsts, {
+        castShadow: true,
+        receiveShadow: true,
+        tintColor: wallTintColor,
+        tintCache: wallTintMatCache,
+      });
+      this.group.add(pillarBatch.group);
+      this._instancedBatches.push(pillarBatch);
     }
 
     // 6. Place Volatile Load-Bearing Keystone Pillars (destroying triggers FULL ROOM DETONATION!)
@@ -479,7 +572,10 @@ export class DungeonBuilder {
           else if (w.dir === 'w' || w.dir === 'e') w.collider.hx = 0.28;
         }
         const pos = new THREE.Vector3(w.x, 1.1, w.z);
-        this.group.remove(w.mesh);
+        if (w.solidBatch) w.solidBatch.setVisible(w.solidIdx, false);
+        if (w.halfBatch) w.halfBatch.setVisible(w.solidIdx, false);
+        if (w.cornerBatch) w.cornerBatch.setVisible(w.cornerIdx, false);
+        if (w.mesh) this.group.remove(w.mesh);
         if (w.halfMesh) this.group.remove(w.halfMesh);
 
         // Spawn permanent low jagged clay ruin stub flush on blasted rim
@@ -535,20 +631,38 @@ export class DungeonBuilder {
         const inSafe = room.safeCenter &&
           tx >= room.safeCenter.x0 && tx <= room.safeCenter.x1 &&
           tz >= room.safeCenter.z0 && tz <= room.safeCenter.z1;
-        if (!inSafe && (tx === room.x0 || tx === room.x1 || tz === room.z0 || tz === room.z1)) {
-          // Slight cutaway drop for outer blasted rim (still slightly steppable visually, or charred cracked slab!)
-          entry.mesh.position.y = -0.06;
-          entry.mesh.rotation.x = (Math.random() - 0.5) * 0.14;
-          entry.mesh.rotation.z = (Math.random() - 0.5) * 0.14;
-        }
+        const tilted = !inSafe && (tx === room.x0 || tx === room.x1 || tz === room.z0 || tz === room.z1);
+        const yOff = tilted ? -0.06 : (entry.y || 0);
+        const rx = tilted ? (Math.random() - 0.5) * 0.14 : 0;
+        const rz = tilted ? (Math.random() - 0.5) * 0.14 : 0;
         if (entry.type !== 2) {
           const cracked = this.assets.clone('floor_cracked');
-          cracked.position.copy(entry.mesh.position);
-          cracked.rotation.copy(entry.mesh.rotation);
-          this.group.remove(entry.mesh);
+          cracked.position.set(entry.x, yOff, entry.z);
+          cracked.rotation.set(rx, entry.rotY || 0, rz);
+          if (entry.pool) {
+            entry.pool.setVisible(entry.instIdx, false);
+            entry.pool = null;
+          } else if (entry.mesh) {
+            this.group.remove(entry.mesh);
+          }
           this.group.add(cracked);
           entry.mesh = cracked;
+          entry.y = yOff;
           entry.type = 2;
+        } else if (entry.mesh && tilted) {
+          entry.mesh.position.y = -0.06;
+          entry.mesh.rotation.x = rx;
+          entry.mesh.rotation.z = rz;
+          entry.y = -0.06;
+        } else if (entry.pool && tilted) {
+          const cracked = this.assets.clone('floor_cracked');
+          cracked.position.set(entry.x, yOff, entry.z);
+          cracked.rotation.set(rx, entry.rotY || 0, rz);
+          entry.pool.setVisible(entry.instIdx, false);
+          entry.pool = null;
+          this.group.add(cracked);
+          entry.mesh = cracked;
+          entry.y = yOff;
         }
       }
     }
@@ -642,6 +756,10 @@ export class DungeonBuilder {
   testProjectileWallHit(prevX, prevZ, nextX, nextZ, radius = 0.16) {
     const dx = nextX - prevX;
     const dz = nextZ - prevZ;
+    const segMinX = prevX < nextX ? prevX : nextX;
+    const segMaxX = prevX > nextX ? prevX : nextX;
+    const segMinZ = prevZ < nextZ ? prevZ : nextZ;
+    const segMaxZ = prevZ > nextZ ? prevZ : nextZ;
     let bestT = Infinity;
     let best = null;
 
@@ -656,6 +774,7 @@ export class DungeonBuilder {
       const maxX = c.x + ex;
       const minZ = c.z - ez;
       const maxZ = c.z + ez;
+      if (maxX < segMinX || minX > segMaxX || maxZ < segMinZ || minZ > segMaxZ) continue;
 
       let txMin;
       let txMax;
@@ -812,14 +931,27 @@ export class DungeonBuilder {
           if (isHalf) halfCount++;
           else fullCount++;
 
-          if (w.isWallSolid && w.halfMesh) {
-            // Issue #7: Swap full 5-course wall_solid <-> authentic 2-course wall_half (zero brick squash!)
+          if (w.isWallSolid && w.solidBatch && w.halfBatch) {
+            if (isHalf !== w.isHalf) {
+              w.isHalf = isHalf;
+              w.solidBatch.setVisible(w.solidIdx, !isHalf);
+              w.halfBatch.setVisible(w.solidIdx, isHalf);
+            }
+            w.currentScaleY = isHalf ? 0.42 : 1.0;
+          } else if (w.isWallSolid && w.halfMesh) {
+            // Legacy mesh fallback
             w.mesh.visible = !isHalf;
             w.mesh.scale.y = 1.0;
             w.halfMesh.visible = isHalf;
             w.halfMesh.scale.y = 1.0;
             w.currentScaleY = isHalf ? 0.42 : 1.0;
-          } else {
+          } else if (w.cornerBatch) {
+            const nextScaleY = w.currentScaleY + (targetY - w.currentScaleY) * damp;
+            if (Math.abs(nextScaleY - w.currentScaleY) > 0.002) {
+              w.currentScaleY = nextScaleY;
+              w.cornerBatch.setScaleY(w.cornerIdx, nextScaleY);
+            }
+          } else if (w.mesh) {
             w.currentScaleY += (targetY - w.currentScaleY) * damp;
             w.mesh.scale.y = w.currentScaleY;
           }
@@ -860,6 +992,25 @@ export class DungeonBuilder {
   }
 
   clear() {
+    if (this._instancedBatches) {
+      for (let i = 0; i < this._instancedBatches.length; i++) {
+        this._instancedBatches[i].dispose();
+      }
+      this._instancedBatches.length = 0;
+    }
+    if (this.plinth) {
+      const disposedMats = new Set();
+      this.plinth.traverse((c) => {
+        if (c.isMesh) {
+          c.geometry?.dispose?.();
+          if (c.material && !disposedMats.has(c.material)) {
+            disposedMats.add(c.material);
+            c.material.dispose?.();
+          }
+        }
+      });
+      this.plinth = null;
+    }
     while (this.group.children.length > 0) {
       this.group.remove(this.group.children[0]);
     }
@@ -874,5 +1025,6 @@ export class DungeonBuilder {
     this.halfWallsCount = 0;
     this.fullWallsCount = 0;
     this.voidCapsCount = 0;
+    this._instancedBatches = [];
   }
 }

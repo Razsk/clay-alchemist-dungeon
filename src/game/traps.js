@@ -737,6 +737,10 @@ export class TrapManager {
   }
 
   clear() {
+    for (const t of this.traps) {
+      t.emberGlow?.material?.dispose?.();
+      t.starGlow?.material?.dispose?.();
+    }
     while (this.group.children.length > 0) {
       this.group.remove(this.group.children[0]);
     }

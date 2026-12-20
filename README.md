@@ -18,7 +18,7 @@ A 3D **stop-motion claymation twin-stick dungeon crawler** built with **Three.js
 - **54 Hand-Sculpted Stop-Motion Clay Assets (`.glb`)** — Procedurally generated in Blender with beveled thumbprint clay PBR textures, grounded at `y = 0`, audited via `scripts/audit_glbs.py`, including authentic 2-course foreground half-walls (`wall_half.glb`), sculpted subterranean void caps (`void_cap.glb`), jagged demolished-room ruin walls (`wall_broken_a/b/corner.glb`), hollow animated treasure chests, 4 crafting reagents, 4 trap archetypes, and the hulking **Kiln Overseer** boss (`boss_kiln_golem.glb`).
 - **True Seeded Wave Function Collapse (WFC) Dungeons** — Every floor generates a connected 30×20 diorama with AC-3 constraint propagation, BFS reachability validation, secret breach vaults, volatile keystone chambers, and incrementing per-floor seeds (`kiln-2410 → kiln-2411`).
 - **3 Rotating Floor Biomes & Mini-Boss** — Progress through **Terracotta Cellars**, **Sulfur Kilns**, and **Obsidian Vault**; every 3rd floor spawns the **Kiln Overseer** with telegraphed ember-slam attacks and rich loot drops.
-- **4 Wall-Bouncing Alchemical Potions + Friendly Fire** — Reflected parabolic aim arcs bounce flasks off tall masonry while lobbing cleanly over low cover (`sarcophagus`, `brazier`, indestructible `alchemy_table`). Each potion has its own cooldown, pickup charge bypass, tactical pros/cons, and real friendly-fire risk:
+- **4 Wall-Bouncing Alchemical Potions + Friendly Fire** — Reflected parabolic aim arcs bounce flasks off tall masonry while lobbing cleanly over low cover (`sarcophagus`, `brazier`, indestructible `alchemy_table`). Click the **middle mouse button** (without scrolling) for **Bouncing Mode**, where flasks hop and ricochet off walls indefinitely until striking a goblin, the alchemist, an urn, or a chest. Each potion has its own cooldown, pickup charge bypass, tactical pros/cons, and real friendly-fire risk:
   - **Ember (`1`)** — Fast fiery blast; crusts Goo traps, ignites powder kegs & Gas clouds.
   - **Cluster (`2`)** — Splits into bouncing bomblets; disrupts Pentagram rune circles.
   - **Breach (`3`)** — Heavy demolition charge; cracks secret walls, Keystones, Spikes & Pentagrams.
@@ -44,10 +44,11 @@ A 3D **stop-motion claymation twin-stick dungeon crawler** built with **Three.js
 | --- | --- | --- |
 | Move (camera-relative) | `W` `A` `S` `D` | Left Stick |
 | Aim & Throw Potion | Mouse + Left Click, or Arrow Keys | Right Stick / `RT` |
+| Throw Potion (Bouncing Mode) | Middle Click (without scrolling) | — |
 | Switch Potion (`Ember` / `Cluster` / `Breach` / `Gas`) | `1`–`4`, Mouse Wheel, or `Tab` | `Y` |
 | Drink Pocketed Healing Elixir | `5` | — |
 | Deploy Trap Ward Kit | `6` | — |
-| Clean Open Chest / Alchemy Station / Disarm Trap | `F` | — |
+| Clean Open Chest / Alchemy Station / Disarm Trap | `F` or Left Click (when close & hovering) | — |
 | Clay Roll Dash | `Space` / `Shift` | `A` / `LT` |
 | Rotate Camera / Reset (45° default) | `Q` / `E`, Right/Middle Drag, `R` | `LB` / `RB` |
 | Toggle Minimap | `M` | — |

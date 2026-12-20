@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TrapManager } from './traps.js';
+import { SpecialRoomManager } from './specialRooms.js';
 import { PlayerAnimator } from './playerAnimation.js';
 import { GoblinAnimator } from './goblinAnimation.js';
 import { DungeonNavigator } from './goblinNavigation.js';
@@ -26,6 +27,32 @@ export const POTION_SPECS = {
 };
 
 const POTION_IDS = ['ember', 'cluster', 'breach', 'gas'];
+
+const BOUNCE_SPEEDS = { ember: 11.5, cluster: 10.5, breach: 9.0, gas: 10.5 };
+const BOUNCE_GRAVITY = 22.0;
+const BOUNCE_FLOOR_Y = 0.18;
+const BOUNCE_HOP_VY = 5.4;
+const BOUNCE_HIT_RADIUS = 0.22;
+const MAX_BOUNCING_PROJECTILES = 24;
+
+const CHEST_INTERACT_DIST = 1.65;
+const STATION_INTERACT_DIST = 2.15;
+const TRAP_INTERACT_DIST = 2.1;
+
+export function pointToSegmentDistSq(px, pz, ax, az, bx, bz) {
+  const abx = bx - ax;
+  const abz = bz - az;
+  const lenSq = abx * abx + abz * abz;
+  let t = 0;
+  if (lenSq > 1e-10) {
+    t = Math.max(0, Math.min(1, ((px - ax) * abx + (pz - az) * abz) / lenSq));
+  }
+  const cx = ax + abx * t;
+  const cz = az + abz * t;
+  const dx = px - cx;
+  const dz = pz - cz;
+  return { distSq: dx * dx + dz * dz, t, cx, cz };
+}
 
 const REAGENT_META = {
   sulfur: { slug: 'reagent_sulfur', color: 0xffb830, popupColor: '#ffcf66', label: 'SULFUR' },
@@ -107,6 +134,7 @@ export class EntityManager {
     this.scene.add(this.group);
 
     this.traps = new TrapManager(scene, assets, effects, audio);
+    this.specialRooms = new SpecialRoomManager(scene, assets, dungeon, effects, audio, this);
     this.navigator = new DungeonNavigator();
     this._aiCtx = {
       navigator: this.navigator,
@@ -157,9 +185,11 @@ export class EntityManager {
     this.loot = [];
 
     this.nearestInteractChest = null;
+    this.nearestInteractSpecial = null;
     this.nearestInteractStation = null;
     this.nearestInteractTrap = null;
     this.nearestInteractTarget = null;
+    this.hoveredInteractTarget = null;
 
     this._carriedHeal = false;
     this._wardKits = 1;
@@ -195,6 +225,7 @@ export class EntityManager {
     this._raycaster = new THREE.Raycaster();
     this._groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     this._hitVec = new THREE.Vector3();
+    this._hoverCenterVec = new THREE.Vector3();
     this._tmpVec = new THREE.Vector3();
     this._projBarVec = new THREE.Vector3();
     this._mutedAimBase = new THREE.Color(0x7c7684);
@@ -228,6 +259,10 @@ export class EntityManager {
       this.arcDots.push(m);
     }
 
+    this.interactHandGroup = this._createInteractHandMesh();
+    this.interactHandGroup.visible = false;
+    this.scene.add(this.interactHandGroup);
+
     this.aimPos = new THREE.Vector3();
     this.banter = null;
     this.onToast = null;
@@ -238,6 +273,7 @@ export class EntityManager {
     this.onPotionsChange = null;
     this.onReagentsChange = null;
     this.onOpenAlchemyStation = null;
+    this.onOpenSpecialModal = null;
     this.cleanMode = false;
   }
 
@@ -298,6 +334,7 @@ export class EntityManager {
       this.player.carriedHeal = false;
       this.player.wardKits = 1;
       this.player.overcharged = false;
+      this.player.temperBuff = null;
       this.player.reagents = { sulfur: 2, moss: 2, iron: 1, aether: 1 };
       for (const id of POTION_IDS) {
         this.player.potions[id].cooldown = 0;
@@ -312,7 +349,8 @@ export class EntityManager {
   _getEffectiveCooldown(potionId) {
     const spec = POTION_SPECS[potionId];
     if (!spec) return 1.0;
-    return spec.cooldown * this.cooldownMultiplier * (this.player?.overcharged ? 0.75 : 1.0);
+    const temperCd = (potionId === 'breach' && this.player?.temperBuff === 'breach_cd') ? 0.75 : 1.0;
+    return spec.cooldown * this.cooldownMultiplier * (this.player?.overcharged ? 0.75 : 1.0) * temperCd;
   }
 
   setCooldownMultiplier(mult) {
@@ -341,13 +379,173 @@ export class EntityManager {
     out.wardKits = this.player ? this.player.wardKits : this._wardKits;
     out.carriedHeal = this.player ? Boolean(this.player.carriedHeal) : this._carriedHeal;
     out.overcharged = Boolean(this.player?.overcharged);
+    out.temperBuff = this.player?.temperBuff || null;
     return out;
+  }
+
+  _createInteractHandMesh() {
+    const group = new THREE.Group();
+    const handPivot = new THREE.Group();
+    const fingersPivot = new THREE.Group();
+
+    const gloveMat = new THREE.MeshStandardMaterial({
+      color: 0xf4dbb8,
+      emissive: 0xffb85c,
+      emissiveIntensity: 0.28,
+      roughness: 0.78,
+      metalness: 0.04,
+    });
+    const cuffMat = new THREE.MeshStandardMaterial({
+      color: 0x5c52b8,
+      emissive: 0x382e80,
+      emissiveIntensity: 0.18,
+      roughness: 0.84,
+      metalness: 0.04,
+    });
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xffcf54,
+      emissive: 0xffae2b,
+      emissiveIntensity: 0.35,
+      roughness: 0.62,
+      metalness: 0.18,
+    });
+
+    // Indigo wrist cuff + gold trim ring
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.16, 12), cuffMat);
+    cuff.position.set(0, -0.22, 0);
+    const cuffTrim = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.022, 8, 18), goldMat);
+    cuffTrim.rotation.x = Math.PI * 0.5;
+    cuffTrim.position.set(0, -0.145, 0);
+
+    // Sculpted clay palm
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.165, 12, 10), gloveMat);
+    palm.scale.set(1.12, 1.05, 0.56);
+    palm.position.set(0, 0.0, 0);
+
+    // Angled thumb
+    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.11, 6, 8), gloveMat);
+    thumb.position.set(-0.205, 0.02, 0.03);
+    thumb.rotation.z = 0.72;
+    thumb.rotation.x = 0.22;
+
+    // 4 slightly splayed, gently curled fingers mounted on fingersPivot
+    fingersPivot.position.set(0, 0.11, 0);
+    const fingerSpecs = [
+      { x: -0.115, y: 0.125, len: 0.17, r: 0.038, rz: 0.12 }, // index
+      { x: -0.038, y: 0.155, len: 0.21, r: 0.040, rz: 0.03 }, // middle
+      { x: 0.042, y: 0.142, len: 0.19, r: 0.038, rz: -0.04 }, // ring
+      { x: 0.118, y: 0.105, len: 0.14, r: 0.034, rz: -0.14 }, // pinky
+    ];
+    for (const fs of fingerSpecs) {
+      const finger = new THREE.Mesh(new THREE.CapsuleGeometry(fs.r, fs.len, 6, 8), gloveMat);
+      finger.position.set(fs.x, fs.y, 0.015);
+      finger.rotation.z = fs.rz;
+      finger.rotation.x = 0.18;
+      fingersPivot.add(finger);
+    }
+
+    handPivot.add(cuff, cuffTrim, palm, thumb, fingersPivot);
+    handPivot.rotation.x = 0.30;
+    group.add(handPivot);
+
+    // Ground halo ring on XZ plane at y = 0.035
+    const baseRingGeo = new THREE.RingGeometry(0.56, 0.70, 28);
+    baseRingGeo.rotateX(-Math.PI * 0.5);
+    const baseRingMat = new THREE.MeshBasicMaterial({
+      color: 0xffd25a,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    });
+    const baseRing = new THREE.Mesh(baseRingGeo, baseRingMat);
+    baseRing.position.set(0, 0.035, 0);
+    group.add(baseRing);
+
+    group.userData = { handPivot, fingersPivot, baseRing };
+    return group;
+  }
+
+  _triggerInteractTarget(target) {
+    if (!target || !this.player) return false;
+    if (target.kind === 'chest') {
+      if (!target.ref || target.ref.opened) return false;
+      this._openChestRecord(target.ref, false);
+      if (this.nearestInteractChest === target.ref) {
+        this.nearestInteractChest = null;
+        this.nearestInteractTarget = null;
+        this.onInteractPrompt?.(null);
+      }
+      return true;
+    }
+    if (target.kind === 'special') {
+      return this.specialRooms.interact(target);
+    }
+    if (target.kind === 'station') {
+      this.onOpenAlchemyStation?.(target.ref);
+      return true;
+    }
+    if (target.kind === 'trap') {
+      return this.useWardKit();
+    }
+    return false;
+  }
+
+  _findHoveredInteractable(hitPoint) {
+    if (!this.player || !hitPoint) return null;
+    const px = this.player.x;
+    const pz = this.player.z;
+    const ray = this._raycaster.ray;
+    let best = null;
+    let bestScore = Infinity;
+    let bestPriority = Infinity;
+
+    const consider = (kind, ref, cy, sphereR, groundR, priority) => {
+      this._hoverCenterVec.set(ref.x, cy, ref.z);
+      const rayDistSq = ray.distanceSqToPoint(this._hoverCenterVec);
+      const groundDist = Math.hypot(hitPoint.x - ref.x, hitPoint.z - ref.z);
+      const hitRay = rayDistSq <= sphereR * sphereR;
+      const hitGround = groundDist <= groundR;
+      if (!hitRay && !hitGround) return;
+      const rayNorm = Math.sqrt(rayDistSq) / sphereR;
+      const groundNorm = groundDist / groundR;
+      const score = Math.min(rayNorm, groundNorm);
+      if (score < bestScore - 1e-4 || (Math.abs(score - bestScore) <= 1e-4 && priority < bestPriority)) {
+        bestScore = score;
+        bestPriority = priority;
+        best = { kind, ref };
+      }
+    };
+
+    for (const c of this.chests) {
+      if (c.opened) continue;
+      if (Math.hypot(px - c.x, pz - c.z) < CHEST_INTERACT_DIST) {
+        consider('chest', c, 0.45, 0.78, 0.78, 0);
+      }
+    }
+    for (const tb of this.tables) {
+      if (Math.hypot(px - tb.x, pz - tb.z) < STATION_INTERACT_DIST) {
+        consider('station', tb, 0.50, 0.98, 0.98, 1);
+      }
+    }
+    if (this.player.wardKits > 0) {
+      const traps = this.traps?.traps || [];
+      for (const t of traps) {
+        if (t.disarmed) continue;
+        if (Math.hypot(px - t.x, pz - t.z) < TRAP_INTERACT_DIST) {
+          const sr = Math.max(0.90, t.radius || 0.94);
+          const gr = Math.max(0.95, t.radius || 0.94);
+          consider('trap', t, 0.15, sr, gr, 2);
+        }
+      }
+    }
+    return best;
   }
 
   setCleanMode(flag) {
     this.cleanMode = flag;
     this.reticleGroup.visible = !flag;
     this.arcDots.forEach((d) => { d.visible = !flag; });
+    if (flag && this.interactHandGroup) this.interactHandGroup.visible = false;
     if (this.hpBarsContainer) {
       this.hpBarsContainer.style.visibility = flag ? 'hidden' : '';
     }
@@ -477,6 +675,7 @@ export class EntityManager {
       carriedHeal: prevCarriedHeal,
       wardKits: prevWardKits,
       overcharged: false,
+      temperBuff: null,
       reagents: { ...prevReagents },
       potions: {
         ember: { cooldown: 0, charges: prevCharges.ember || 0 },
@@ -647,8 +846,9 @@ export class EntityManager {
       this.reagentPickups.push({ mesh, glow, kind, x: pos.x, z: pos.z, picked: false, phase: Math.random() * 6 });
     }
 
-    // 9. Traps (Spikes, Flame Vent, Goo Basin, Pentagram)
+    // 9. Traps (Spikes, Flame Vent, Goo Basin, Pentagram) & Special Room centerpiece
     this.traps.spawn(layout.traps || [], toWorld);
+    this.specialRooms.spawn(layout);
 
     // 10. Goblins (3 claymation archetypes with patrol AI!)
     for (const g of (layout.goblins || [])) {
@@ -804,9 +1004,12 @@ export class EntityManager {
 
     this.aimPos.set(pSpawn.x + 4.0, 0, pSpawn.z);
     this.nearestInteractChest = null;
+    this.nearestInteractSpecial = null;
     this.nearestInteractStation = null;
     this.nearestInteractTrap = null;
     this.nearestInteractTarget = null;
+    this.hoveredInteractTarget = null;
+    if (this.interactHandGroup) this.interactHandGroup.visible = false;
     this.onInteractPrompt?.(null);
   }
 
@@ -1069,7 +1272,7 @@ export class EntityManager {
     return this.craftRecipe('heal_elixir');
   }
 
-  _tryPlayerThrow(potionId) {
+  _tryPlayerThrow(potionId, bouncing = false) {
     if (!this.player) return false;
     const spec = POTION_SPECS[potionId];
     const slot = this.player.potions[potionId];
@@ -1091,7 +1294,7 @@ export class EntityManager {
       return false;
     }
 
-    this.spawnProjectile(this.player.x, this.player.z, 1.05, this.aimPos.x, this.aimPos.z, potionId, false);
+    this.spawnProjectile(this.player.x, this.player.z, bouncing ? 0.95 : 1.05, this.aimPos.x, this.aimPos.z, potionId, false, null, null, false, bouncing);
     this.player.throwCooldown = 0.20; // tiny global throw cadence gate
     this.player.throwAnim = 0.42;
     this.player.animator?.triggerThrow(0.42);
@@ -1099,7 +1302,7 @@ export class EntityManager {
     return true;
   }
 
-  throwPotion(targetX, targetZ, potionId = 'ember', isEnemy = false) {
+  throwPotion(targetX, targetZ, potionId = 'ember', isEnemy = false, bouncing = false) {
     const startX = isEnemy ? targetX : this.player.x;
     const startZ = isEnemy ? targetZ : this.player.z;
     if (!isEnemy && this.player) {
@@ -1112,14 +1315,89 @@ export class EntityManager {
         this.aimPos.set(targetX, 0, targetZ);
       }
     }
-    return this.spawnProjectile(startX, startZ, 1.05, targetX, targetZ, potionId, isEnemy);
+    return this.spawnProjectile(startX, startZ, bouncing ? 0.95 : 1.05, targetX, targetZ, potionId, isEnemy, null, null, false, bouncing);
   }
 
-  spawnProjectile(sx, sz, sy, tx, tz, potionId = 'ember', isEnemy = false, customFlight = null, customArc = null, isClusterChild = false) {
+  _disposeProjectileGlow(pr) {
+    if (pr && pr.groundGlow) {
+      this.group.remove(pr.groundGlow);
+      pr.groundGlow.geometry?.dispose?.();
+      pr.groundGlow.material?.dispose?.();
+      pr.groundGlow = null;
+    }
+  }
+
+  spawnProjectile(sx, sz, sy, tx, tz, potionId = 'ember', isEnemy = false, customFlight = null, customArc = null, isClusterChild = false, bouncing = false) {
     const spec = POTION_SPECS[potionId] || POTION_SPECS.ember;
     const dx = tx - sx;
     const dz = tz - sz;
     const dist = Math.hypot(dx, dz);
+
+    if (bouncing) {
+      let dirX;
+      let dirZ;
+      if (dist >= 0.05) {
+        dirX = dx / dist;
+        dirZ = dz / dist;
+      } else {
+        const f = this.player?.facing || 0;
+        dirX = Math.sin(f);
+        dirZ = Math.cos(f);
+      }
+      const speed = BOUNCE_SPEEDS[potionId] || 10.5;
+
+      // Enforce MAX_BOUNCING_PROJECTILES by removing oldest bouncing flask
+      let bouncingCount = 0;
+      let oldestIdx = -1;
+      for (let i = 0; i < this.projectiles.length; i++) {
+        if (this.projectiles[i].bouncing) {
+          if (oldestIdx === -1) oldestIdx = i;
+          bouncingCount++;
+        }
+      }
+      if (bouncingCount >= MAX_BOUNCING_PROJECTILES && oldestIdx !== -1) {
+        const old = this.projectiles.splice(oldestIdx, 1)[0];
+        this.group.remove(old.mesh);
+        this._disposeProjectileGlow(old);
+      }
+
+      const m = this.assets.clone(isEnemy ? 'potion_ember' : spec.slug);
+      m.scale.setScalar(1.05);
+      m.position.set(sx, sy, sz);
+      this.group.add(m);
+
+      const groundGlow = this.effects.createGlowPool?.(spec.color, 0.34, 0.52) || null;
+      if (groundGlow) {
+        groundGlow.position.set(sx, 0.035, sz);
+        this.group.add(groundGlow);
+      }
+
+      const pr = {
+        mesh: m,
+        groundGlow,
+        x: sx, y: sy, z: sz,
+        vx: dirX * speed, vy: 3.2, vz: dirZ * speed,
+        gravity: BOUNCE_GRAVITY,
+        ex: tx, ez: tz,
+        bounces: 0,
+        age: 0,
+        maxAge: Infinity,
+        potionId,
+        spec,
+        isEnemy,
+        isClusterChild,
+        bouncing: true,
+        bounceSpeed: speed,
+        hitRadius: BOUNCE_HIT_RADIUS,
+        canHitPlayer: false,
+        squashTimer: 0,
+        wallBanterDone: false,
+      };
+      this.projectiles.push(pr);
+      if (!isClusterChild) this.audio.playThrow();
+      return pr;
+    }
+
     const maxRange = isEnemy ? 7.0 : spec.maxRange;
     let ex = tx;
     let ez = tz;
@@ -1138,8 +1416,9 @@ export class EntityManager {
     m.position.set(sx, sy, sz);
     this.group.add(m);
 
-    this.projectiles.push({
+    const pr = {
       mesh: m,
+      groundGlow: null,
       x: sx, y: sy, z: sz,
       vx: launch.vx, vy: launch.vy, vz: launch.vz,
       gravity: launch.gravity,
@@ -1151,8 +1430,143 @@ export class EntityManager {
       spec,
       isEnemy,
       isClusterChild,
-    });
+      bouncing: false,
+    };
+    this.projectiles.push(pr);
     if (!isClusterChild) this.audio.playThrow();
+    return pr;
+  }
+
+  _findBouncingHit(pr, prevX, prevZ, curX, curZ) {
+    let best = null;
+    const check = (kind, target) => {
+      if (!target) return;
+      const rad = (target.radius || 0.36) + pr.hitRadius;
+      const res = pointToSegmentDistSq(target.x, target.z, prevX, prevZ, curX, curZ);
+      if (res.distSq <= rad * rad && (!best || res.t < best.t)) {
+        best = { kind, target, cx: res.cx, cz: res.cz, t: res.t };
+      }
+    };
+
+    for (const g of this.goblins) {
+      if (!g.dead) check('goblin', g);
+    }
+    if (this.thief && !this.thief.dead) {
+      check('thief', this.thief);
+    }
+    if (this.boss && !this.boss.dead) {
+      check('boss', this.boss);
+    }
+    if (this.player && pr.canHitPlayer) {
+      check('player', this.player);
+    }
+    for (const u of this.urns) {
+      if (!u.broken) check('urn', u);
+    }
+    for (const c of this.chests) {
+      check('chest', c);
+    }
+    return best;
+  }
+
+  _stepBouncingProjectile(pr, dt) {
+    pr.age += dt;
+    pr.squashTimer = Math.max(0, (pr.squashTimer || 0) - dt);
+    const subSteps = Math.max(1, Math.min(4, Math.ceil((pr.bounceSpeed * dt) / 0.22)));
+    const subDt = dt / subSteps;
+
+    for (let s = 0; s < subSteps; s++) {
+      const prevX = pr.x;
+      const prevZ = pr.z;
+      const nx = pr.x + pr.vx * subDt;
+      const nz = pr.z + pr.vz * subDt;
+      pr.vy -= pr.gravity * subDt;
+      pr.y += pr.vy * subDt;
+
+      // Floor hop (never detonates on the floor)
+      if (pr.y <= BOUNCE_FLOOR_Y) {
+        pr.y = BOUNCE_FLOOR_Y;
+        if (pr.vy < 0) {
+          pr.vy = BOUNCE_HOP_VY;
+          pr.squashTimer = 0.14;
+          this.audio.playPotionBounce?.(true);
+          this._tmpVec.set(pr.x, 0.12, pr.z);
+          this.effects.spawnBounceSpark?.(this._tmpVec, pr.spec.palette);
+        }
+      }
+
+      // Wall ricochet (never detonates on walls; preserves constant horizontal speed)
+      const hit = this.dungeon.testProjectileWallHit?.(prevX, prevZ, nx, nz, 0.16);
+      if (hit && hit.hit) {
+        const dot = pr.vx * hit.nx + pr.vz * hit.nz;
+        if (dot < 0) {
+          pr.vx -= 2 * dot * hit.nx;
+          pr.vz -= 2 * dot * hit.nz;
+          const spd = Math.hypot(pr.vx, pr.vz);
+          if (spd > 1e-5) {
+            pr.vx = (pr.vx / spd) * pr.bounceSpeed;
+            pr.vz = (pr.vz / spd) * pr.bounceSpeed;
+          }
+        }
+        pr.x = hit.x + hit.nx * 0.06;
+        pr.z = hit.z + hit.nz * 0.06;
+        pr.bounces++;
+        pr.squashTimer = 0.14;
+        this.audio.playPotionBounce?.(false);
+        this._tmpVec.set(hit.x, Math.max(0.25, pr.y), hit.z);
+        this.effects.spawnBounceSpark?.(this._tmpVec, pr.spec.palette);
+        if (!pr.wallBanterDone && !pr.isEnemy && !pr.isClusterChild) {
+          pr.wallBanterDone = true;
+          this._triggerBanter('wall_bounce', this.player);
+        }
+      } else {
+        pr.x = nx;
+        pr.z = nz;
+      }
+
+      // Walkable-bounds safeguard so flasks never escape diorama edges
+      if (!this._isWalkableTile(pr.x, pr.z) && this.dungeon.resolveCircleCollision) {
+        const safe = this.dungeon.resolveCircleCollision(pr.x, pr.z, 0.16);
+        const rnx = safe.x - pr.x;
+        const rnz = safe.z - pr.z;
+        const rlen = Math.hypot(rnx, rnz);
+        if (rlen > 1e-5) {
+          const inx = rnx / rlen;
+          const inz = rnz / rlen;
+          const dot = pr.vx * inx + pr.vz * inz;
+          if (dot < 0) {
+            pr.vx -= 2 * dot * inx;
+            pr.vz -= 2 * dot * inz;
+            const spd = Math.hypot(pr.vx, pr.vz);
+            if (spd > 1e-5) {
+              pr.vx = (pr.vx / spd) * pr.bounceSpeed;
+              pr.vz = (pr.vz / spd) * pr.bounceSpeed;
+            }
+          }
+        }
+        pr.x = safe.x;
+        pr.z = safe.z;
+      }
+
+      // Arm protagonist hit once clear of spawn or rebounding back toward player
+      if (!pr.canHitPlayer && this.player) {
+        const distToPlayer = Math.hypot(pr.x - this.player.x, pr.z - this.player.z);
+        const clearDist = this.player.radius + pr.hitRadius + 0.28;
+        const movingTowardPlayer = (this.player.x - pr.x) * pr.vx + (this.player.z - pr.z) * pr.vz > 0;
+        if (distToPlayer > clearDist || (pr.bounces > 0 && movingTowardPlayer)) {
+          pr.canHitPlayer = true;
+        }
+      }
+
+      // Detonate on goblin, thief, boss, protagonist (when armed), urn, or chest
+      const targetHit = this._findBouncingHit(pr, prevX, prevZ, pr.x, pr.z);
+      if (targetHit) {
+        pr.x = targetHit.cx;
+        pr.z = targetHit.cz;
+        return true;
+      }
+    }
+    return false;
   }
 
   _spawnGasCloud(x, z) {
@@ -1253,8 +1667,9 @@ export class EntityManager {
     this.effects.spawnExplosion(this._tmpVec, radius, palette, this.lighting.flashLight);
     this._playBlastSfx(palette, radius);
 
-    // Notify traps (Ember->goo, Gas->flame, Breach->spikes/pentagram, Cluster->pentagram)
+    // Notify traps (Ember->goo, Gas->flame, Breach->spikes/pentagram, Cluster->pentagram) & special rooms
     this.traps.onExplosionAt(x, z, radius, palette);
+    this.specialRooms.onExplosionAt(x, z, radius, palette);
 
     // Ignite Gas Clouds if Ember explosion overlaps!
     if (palette === 'ember') {
@@ -1601,6 +2016,9 @@ export class EntityManager {
         }
       }
     }
+    if (this.specialRooms?.resolveCollisions) {
+      return this.specialRooms.resolveCollisions(rx, rz, entityRadius);
+    }
     return { x: rx, z: rz };
   }
 
@@ -1788,8 +2206,11 @@ export class EntityManager {
     const activePotionId = POTION_SPECS[controls.selectedPotion] ? controls.selectedPotion : 'ember';
     const activeSpec = POTION_SPECS[activePotionId];
     const stickAim = controls.getStickAim();
+    const wantsBounceThrow = Boolean(controls.consumeBounceFire?.());
+    const leftClicked = Boolean(controls.consumeLeftClick?.());
     let wantsThrow = false;
     if (stickAim) {
+      this.hoveredInteractTarget = null;
       const clampedDist = Math.min(activeSpec.maxRange, stickAim.dist);
       this.aimPos.set(
         this.player.x + stickAim.dirX * clampedDist,
@@ -1807,9 +2228,25 @@ export class EntityManager {
         if (d > 0.05) {
           this.aimPos.set(this.player.x + (dx / d) * clamped, 0, this.player.z + (dz / d) * clamped);
         }
+        this.hoveredInteractTarget = this._findHoveredInteractable(this._hitVec);
+      } else {
+        this.hoveredInteractTarget = null;
       }
-      wantsThrow = controls.wantsMouseFire();
+
+      if (this.hoveredInteractTarget) {
+        wantsThrow = false;
+        if (leftClicked) {
+          this._triggerInteractTarget(this.hoveredInteractTarget);
+          controls.suppressMouseFireUntilRelease?.();
+          this.hoveredInteractTarget = this._findHoveredInteractable(this._hitVec);
+        } else {
+          controls.wantsMouseFire();
+        }
+      } else {
+        wantsThrow = controls.wantsMouseFire();
+      }
     } else {
+      this.hoveredInteractTarget = null;
       controls.wantsMouseFire();
     }
 
@@ -1819,8 +2256,8 @@ export class EntityManager {
       this.player.facing = Math.atan2(aimDx, aimDz);
     }
 
-    if (wantsThrow && this.player.throwCooldown <= 0) {
-      this._tryPlayerThrow(controls.selectedPotion);
+    if ((wantsBounceThrow || wantsThrow) && this.player.throwCooldown <= 0) {
+      this._tryPlayerThrow(controls.selectedPotion, wantsBounceThrow);
     }
 
     // Update Alchemist transform & stepped 12-fps stop-motion limbs
@@ -1841,41 +2278,64 @@ export class EntityManager {
       this._animateCharacter(this.player.rig, this.player.mesh, this.player.moving ? quantizeSteps(this.player.walkPhase, 2) : 0, this.player.throwAnim > 0, this.player.dashTimer > 0);
     }
 
-    // Update Aim Reticle & Reflected Wall-Bounce Arc Preview
+    // Update Aim Reticle & Reflected Wall-Bounce Arc Preview (or 3D Clay Hand Icon when hovering interactable)
     if (!this.cleanMode) {
-      const landed = this._simulateAimPreview(activeSpec);
-      const effRadius = activeSpec.radius * (this.player.overcharged ? 1.25 : 1.0);
-      const selfRisk = (activeSpec.selfDmg > 0 || activeSpec.palette === 'gas')
-        && Math.hypot(landed.x - this.player.x, landed.z - this.player.z) < effRadius * 0.85;
-      const blastCol = selfRisk ? 0xff2c2c : activeSpec.color;
-      const activeSlot = this.player.potions?.[activePotionId];
-      const aimMuted = Boolean(activeSlot && activeSlot.cooldown > 0 && (activeSlot.charges || 0) <= 0);
-      this.reticleGroup.position.set(landed.x, 0, landed.z);
-      this.reticleBlast.scale.setScalar(effRadius / 2.5);
-      if (aimMuted) {
-        this._tmpAimCol.setHex(activeSpec.color).lerp(this._mutedAimBase, 0.72).multiplyScalar(0.75);
-        this.reticleInner.material.color.copy(this._tmpAimCol);
-        this.reticleInner.material.opacity = 0.34;
-        if (selfRisk) {
-          this.reticleBlast.material.color.setHex(0xff2c2c).lerp(this._mutedAimBase, 0.72).multiplyScalar(0.75);
-        } else {
-          this.reticleBlast.material.color.copy(this._tmpAimCol);
-        }
-        this.reticleBlast.material.opacity = selfRisk ? 0.26 : 0.14;
+      if (this.hoveredInteractTarget) {
+        this.reticleGroup.visible = false;
         for (let i = 0; i < this.arcDots.length; i++) {
-          this.arcDots[i].position.set(this._previewPts[i].x, Math.max(0.08, this._previewPts[i].y), this._previewPts[i].z);
-          this.arcDots[i].material.color.copy(this._tmpAimCol);
-          this.arcDots[i].material.opacity = 0.28;
+          this.arcDots[i].visible = false;
         }
+        const { kind, ref } = this.hoveredInteractTarget;
+        this.interactHandGroup.visible = true;
+        this.interactHandGroup.position.set(ref.x, 0, ref.z);
+        const { handPivot, fingersPivot, baseRing } = this.interactHandGroup.userData;
+        const bob = Math.sin(stepTime * 5.2) * 0.09;
+        const baseH = kind === 'station' ? 1.48 : (kind === 'trap' ? 0.96 : 1.32);
+        handPivot.position.y = baseH + bob;
+        handPivot.rotation.y = Math.atan2(camera.position.x - ref.x, camera.position.z - ref.z);
+        fingersPivot.rotation.x = 0.28 + Math.sin(stepTime * 5.2) * 0.16;
+        const ringBase = kind === 'station' ? 1.22 : (kind === 'trap' ? 1.30 : 1.0);
+        baseRing.scale.setScalar(ringBase * (1 + Math.sin(stepTime * 5.2) * 0.06));
       } else {
-        this.reticleInner.material.color.setHex(activeSpec.color);
-        this.reticleInner.material.opacity = 0.85;
-        this.reticleBlast.material.color.setHex(blastCol);
-        this.reticleBlast.material.opacity = selfRisk ? 0.65 : 0.34;
+        this.interactHandGroup.visible = false;
+        this.reticleGroup.visible = true;
         for (let i = 0; i < this.arcDots.length; i++) {
-          this.arcDots[i].position.set(this._previewPts[i].x, Math.max(0.08, this._previewPts[i].y), this._previewPts[i].z);
-          this.arcDots[i].material.color.setHex(activeSpec.color);
-          this.arcDots[i].material.opacity = 0.72;
+          this.arcDots[i].visible = true;
+        }
+        const landed = this._simulateAimPreview(activeSpec);
+        const effRadius = activeSpec.radius * (this.player.overcharged ? 1.25 : 1.0);
+        const selfRisk = (activeSpec.selfDmg > 0 || activeSpec.palette === 'gas')
+          && Math.hypot(landed.x - this.player.x, landed.z - this.player.z) < effRadius * 0.85;
+        const blastCol = selfRisk ? 0xff2c2c : activeSpec.color;
+        const activeSlot = this.player.potions?.[activePotionId];
+        const aimMuted = Boolean(activeSlot && activeSlot.cooldown > 0 && (activeSlot.charges || 0) <= 0);
+        this.reticleGroup.position.set(landed.x, 0, landed.z);
+        this.reticleBlast.scale.setScalar(effRadius / 2.5);
+        if (aimMuted) {
+          this._tmpAimCol.setHex(activeSpec.color).lerp(this._mutedAimBase, 0.72).multiplyScalar(0.75);
+          this.reticleInner.material.color.copy(this._tmpAimCol);
+          this.reticleInner.material.opacity = 0.34;
+          if (selfRisk) {
+            this.reticleBlast.material.color.setHex(0xff2c2c).lerp(this._mutedAimBase, 0.72).multiplyScalar(0.75);
+          } else {
+            this.reticleBlast.material.color.copy(this._tmpAimCol);
+          }
+          this.reticleBlast.material.opacity = selfRisk ? 0.26 : 0.14;
+          for (let i = 0; i < this.arcDots.length; i++) {
+            this.arcDots[i].position.set(this._previewPts[i].x, Math.max(0.08, this._previewPts[i].y), this._previewPts[i].z);
+            this.arcDots[i].material.color.copy(this._tmpAimCol);
+            this.arcDots[i].material.opacity = 0.28;
+          }
+        } else {
+          this.reticleInner.material.color.setHex(activeSpec.color);
+          this.reticleInner.material.opacity = 0.85;
+          this.reticleBlast.material.color.setHex(blastCol);
+          this.reticleBlast.material.opacity = selfRisk ? 0.65 : 0.34;
+          for (let i = 0; i < this.arcDots.length; i++) {
+            this.arcDots[i].position.set(this._previewPts[i].x, Math.max(0.08, this._previewPts[i].y), this._previewPts[i].z);
+            this.arcDots[i].material.color.setHex(activeSpec.color);
+            this.arcDots[i].material.opacity = 0.72;
+          }
         }
       }
     }
@@ -1895,9 +2355,9 @@ export class EntityManager {
       }
     }
 
-    // 4. Chests Lid Swing & [F] Proximity Priority (Chest -> Alchemy Station -> Armed Trap)
+    // 4. Chests Lid Swing & [F] / Click Proximity Priority (Chest -> Alchemy Station -> Armed Trap)
     let nearestChest = null;
-    let nearestChestD = 1.65;
+    let nearestChestD = CHEST_INTERACT_DIST;
     for (const c of this.chests) {
       if (c.wobble > 0) {
         c.wobble = Math.max(0, c.wobble - dt);
@@ -1922,7 +2382,7 @@ export class EntityManager {
     this.nearestInteractChest = nearestChest;
 
     let nearestStation = null;
-    let nearestStationD = 2.15;
+    let nearestStationD = STATION_INTERACT_DIST;
     for (const tb of this.tables) {
       if (tb.glow) {
         tb.glow.material.opacity = 0.14 + Math.sin(stepTime * 3.0) * 0.05;
@@ -1935,49 +2395,64 @@ export class EntityManager {
     }
     this.nearestInteractStation = nearestStation;
 
+    const nearestSpecial = this.specialRooms.getNearestInteract(this.player.x, this.player.z);
+    this.nearestInteractSpecial = nearestSpecial;
+
     const nearestTrap = this.player.wardKits > 0
-      ? this.traps.getNearestArmedTrap(this.player.x, this.player.z, 2.1)
+      ? this.traps.getNearestArmedTrap(this.player.x, this.player.z, TRAP_INTERACT_DIST)
       : null;
     this.nearestInteractTrap = nearestTrap;
 
     if (nearestChest) {
       this.nearestInteractTarget = { kind: 'chest', ref: nearestChest };
-      this.onInteractPrompt?.({
-        visible: true,
-        kind: 'chest',
-        text: '[F] Open Chest',
-        worldPos: { x: nearestChest.x, y: 1.35, z: nearestChest.z },
-      });
+    } else if (nearestSpecial) {
+      this.nearestInteractTarget = nearestSpecial;
     } else if (nearestStation) {
       this.nearestInteractTarget = { kind: 'station', ref: nearestStation };
-      this.onInteractPrompt?.({
-        visible: true,
-        kind: 'station',
-        text: '[F] Alchemy Station',
-        worldPos: { x: nearestStation.x, y: 1.45, z: nearestStation.z },
-      });
     } else if (nearestTrap) {
       this.nearestInteractTarget = { kind: 'trap', ref: nearestTrap };
-      this.onInteractPrompt?.({
-        visible: true,
-        kind: 'trap',
-        text: '[F] Disarm Trap',
-        worldPos: { x: nearestTrap.x, y: 1.15, z: nearestTrap.z },
-      });
     } else {
       this.nearestInteractTarget = null;
+    }
+
+    const promptTarget = this.hoveredInteractTarget || this.nearestInteractTarget;
+    if (promptTarget) {
+      const clickHint = this.hoveredInteractTarget ? ' / Click • ' : ' ';
+      if (promptTarget.kind === 'chest') {
+        this.onInteractPrompt?.({
+          visible: true,
+          kind: 'chest',
+          text: `[F]${clickHint}Open Chest`,
+          worldPos: { x: promptTarget.ref.x, y: 1.35, z: promptTarget.ref.z },
+        });
+      } else if (promptTarget.kind === 'special') {
+        this.onInteractPrompt?.({
+          visible: true,
+          kind: 'special',
+          text: promptTarget.text || `[F]${clickHint}Interact`,
+          worldPos: promptTarget.worldPos,
+        });
+      } else if (promptTarget.kind === 'station') {
+        this.onInteractPrompt?.({
+          visible: true,
+          kind: 'station',
+          text: `[F]${clickHint}Alchemy Station`,
+          worldPos: { x: promptTarget.ref.x, y: 1.45, z: promptTarget.ref.z },
+        });
+      } else if (promptTarget.kind === 'trap') {
+        this.onInteractPrompt?.({
+          visible: true,
+          kind: 'trap',
+          text: `[F]${clickHint}Disarm Trap`,
+          worldPos: { x: promptTarget.ref.x, y: 1.15, z: promptTarget.ref.z },
+        });
+      }
+    } else {
       this.onInteractPrompt?.(null);
     }
 
     if (controls.consumeInteract() && this.nearestInteractTarget) {
-      const k = this.nearestInteractTarget.kind;
-      if (k === 'chest') {
-        this.interactChest();
-      } else if (k === 'station') {
-        this.onOpenAlchemyStation?.(this.nearestInteractTarget.ref);
-      } else if (k === 'trap') {
-        this.useWardKit();
-      }
+      this._triggerInteractTarget(this.nearestInteractTarget);
     }
 
     // 5. Healing Potion Pickup / Pocket
@@ -2051,7 +2526,7 @@ export class EntityManager {
       }
     }
 
-    // 7. Update Traps
+    // 7. Update Traps & Special Room
     const trapTargets = this.boss && !this.boss.dead ? [...this.goblins, this.boss] : this.goblins;
     this.traps.update(dt, time, this.player, trapTargets, {
       thief: this.thief,
@@ -2063,22 +2538,21 @@ export class EntityManager {
       },
       onRootEntity: (entity, dur) => this._rootEntity(entity, dur),
     });
+    this.specialRooms.update(dt, time, this.player, this.goblins);
 
     // 8. Update Gas Clouds
     for (let i = this.gasClouds.length - 1; i >= 0; i--) {
       const c = this.gasClouds[i];
       if (c.ignited) {
         this.scene.remove(c.glow);
-        c.glow.geometry.dispose();
-        c.glow.material.dispose();
+        c.glow.material?.dispose?.();
         this.gasClouds.splice(i, 1);
         continue;
       }
       c.life -= dt;
       if (c.life <= 0) {
         this.scene.remove(c.glow);
-        c.glow.geometry.dispose();
-        c.glow.material.dispose();
+        c.glow.material?.dispose?.();
         this.gasClouds.splice(i, 1);
         continue;
       }
@@ -2115,71 +2589,99 @@ export class EntityManager {
       }
     }
 
-    // 9. Update Ballistic Wall-Bouncing Projectiles
+    // 9. Update Ballistic & Bouncing-Mode Wall-Ricocheting Projectiles
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
-      pr.age += dt;
-      const prevX = pr.x;
-      const prevZ = pr.z;
-      const nx = pr.x + pr.vx * dt;
-      const nz = pr.z + pr.vz * dt;
-      pr.vy -= pr.gravity * dt;
-      const ny = pr.y + pr.vy * dt;
-
       let detonated = false;
-      const hit = this.dungeon.testProjectileWallHit?.(prevX, prevZ, nx, nz, 0.16);
-      if (hit && hit.hit) {
-        if ((pr.spec.breach && (hit.kind === 'cracked_wall' || hit.kind === 'keystone')) || pr.bounces >= 3) {
-          pr.x = hit.x;
-          pr.z = hit.z;
-          detonated = true;
-        } else {
-          const dot = pr.vx * hit.nx + pr.vz * hit.nz;
-          pr.vx = (pr.vx - 2 * dot * hit.nx) * 0.58;
-          pr.vz = (pr.vz - 2 * dot * hit.nz) * 0.58;
-          pr.x = hit.x + hit.nx * 0.06;
-          pr.z = hit.z + hit.nz * 0.06;
-          pr.bounces++;
-          this.audio.playPotionBounce?.();
-          if (!pr.isEnemy && !pr.isClusterChild) {
-            this._triggerBanter('wall_bounce', this.player);
-          }
-        }
-      } else {
-        pr.x = nx;
-        pr.z = nz;
-      }
 
-      pr.y = ny;
-      if (!detonated && (pr.y <= 0.12 || pr.age >= pr.maxAge)) {
-        detonated = true;
+      if (pr.bouncing) {
+        detonated = this._stepBouncingProjectile(pr, dt);
+      } else {
+        pr.age += dt;
+        const prevX = pr.x;
+        const prevZ = pr.z;
+        const nx = pr.x + pr.vx * dt;
+        const nz = pr.z + pr.vz * dt;
+        pr.vy -= pr.gravity * dt;
+        const ny = pr.y + pr.vy * dt;
+
+        const hit = this.dungeon.testProjectileWallHit?.(prevX, prevZ, nx, nz, 0.16);
+        if (hit && hit.hit) {
+          if ((pr.spec.breach && (hit.kind === 'cracked_wall' || hit.kind === 'keystone')) || pr.bounces >= 3) {
+            pr.x = hit.x;
+            pr.z = hit.z;
+            detonated = true;
+          } else {
+            const dot = pr.vx * hit.nx + pr.vz * hit.nz;
+            pr.vx = (pr.vx - 2 * dot * hit.nx) * 0.58;
+            pr.vz = (pr.vz - 2 * dot * hit.nz) * 0.58;
+            pr.x = hit.x + hit.nx * 0.06;
+            pr.z = hit.z + hit.nz * 0.06;
+            pr.bounces++;
+            this.audio.playPotionBounce?.(false);
+            if (!pr.isEnemy && !pr.isClusterChild) {
+              this._triggerBanter('wall_bounce', this.player);
+            }
+          }
+        } else {
+          pr.x = nx;
+          pr.z = nz;
+        }
+
+        pr.y = ny;
+        if (!detonated && (pr.y <= 0.12 || pr.age >= pr.maxAge)) {
+          detonated = true;
+        }
       }
 
       if (detonated) {
         const dx = pr.x;
         const dz = pr.z;
         const rMult = (!pr.isEnemy && this.player.overcharged) ? 1.25 : 1.0;
+        const emberDmgMult = (!pr.isEnemy && pr.potionId === 'ember' && this.player.temperBuff === 'ember_dmg') ? 1.25 : 1.0;
         this.group.remove(pr.mesh);
+        this._disposeProjectileGlow(pr);
         this.projectiles.splice(i, 1);
+
+        if (!pr.isEnemy) {
+          this.specialRooms.onPotionLanded(dx, dz, pr.potionId);
+        }
 
         if (pr.potionId === 'cluster' && !pr.isClusterChild && !pr.isEnemy) {
           this.detonateAt(dx, dz, 1.8 * rMult, 20, 'cluster', false, false, 1);
-          for (let k = 0; k < 3; k++) {
-            const ang = k * (Math.PI * 2 / 3) + Math.random() * 0.5;
+          const childCount = this.player.temperBuff === 'cluster_extra' ? 4 : 3;
+          for (let k = 0; k < childCount; k++) {
+            const ang = k * (Math.PI * 2 / childCount) + Math.random() * 0.5;
             this.spawnProjectile(dx, dz, 0.55, dx + Math.cos(ang) * 2.2, dz + Math.sin(ang) * 2.2, 'cluster', false, 0.36, 1.4, true);
           }
         } else if (pr.potionId === 'gas' && !pr.isEnemy) {
           this.detonateAt(dx, dz, pr.spec.radius * rMult, pr.spec.dmg, 'gas', false, false, 0);
           this._spawnGasCloud(dx, dz);
         } else {
-          this.detonateAt(dx, dz, pr.spec.radius * rMult, pr.spec.dmg, pr.spec.palette, pr.spec.breach, pr.isEnemy, pr.isClusterChild ? 1 : pr.spec.selfDmg);
+          this.detonateAt(dx, dz, pr.spec.radius * rMult, pr.spec.dmg * emberDmgMult, pr.spec.palette, pr.spec.breach, pr.isEnemy, pr.isClusterChild ? 1 : pr.spec.selfDmg);
         }
         continue;
       }
 
-      pr.mesh.position.set(pr.x, Math.max(0.1, pr.y), pr.z);
-      pr.mesh.rotation.x += dt * 9.5;
-      pr.mesh.rotation.z += dt * 6.5;
+      if (pr.bouncing) {
+        pr.mesh.position.set(pr.x, Math.max(0.12, pr.y), pr.z);
+        pr.mesh.rotation.x += dt * 13.0;
+        pr.mesh.rotation.z += dt * 9.5;
+        if (pr.squashTimer > 0) {
+          const sq = Math.sin((pr.squashTimer / 0.14) * Math.PI) * 0.24;
+          pr.mesh.scale.set(1.05 * (1 + sq), 1.05 * (1 - sq), 1.05 * (1 + sq));
+        } else {
+          pr.mesh.scale.setScalar(1.05);
+        }
+        if (pr.groundGlow) {
+          pr.groundGlow.position.set(pr.x, 0.035, pr.z);
+          pr.groundGlow.scale.setScalar(Math.max(0.55, 1.05 - pr.y * 0.35));
+        }
+      } else {
+        pr.mesh.position.set(pr.x, Math.max(0.1, pr.y), pr.z);
+        pr.mesh.rotation.x += dt * 9.5;
+        pr.mesh.rotation.z += dt * 6.5;
+      }
     }
 
     // 10. Sync navigation grid & update role-based Goblin AI (patrol -> alert -> chase -> return + Pentagram root!)
@@ -2559,15 +3061,37 @@ export class EntityManager {
 
     for (const c of this.gasClouds) {
       this.scene.remove(c.glow);
-      c.glow.geometry.dispose();
-      c.glow.material.dispose();
+      c.glow.material?.dispose?.();
     }
     this.gasClouds = [];
+
+    for (const c of this.chests) c.innerGlow?.material?.dispose?.();
+    for (const b of this.blockers) b.glow?.material?.dispose?.();
+    for (const tb of this.tables) {
+      tb.glow?.material?.dispose?.();
+      tb.mesh?.traverse?.((ch) => {
+        if (ch.userData?.sharedGeo && ch.material?.blending === THREE.AdditiveBlending) {
+          ch.material?.dispose?.();
+        }
+      });
+    }
+    this.healingPotion?.glow?.material?.dispose?.();
+    for (const pk of this.potionPickups) pk.glow?.material?.dispose?.();
+    for (const rk of this.reagentPickups) rk.glow?.material?.dispose?.();
+    for (const l of this.loot) {
+      l.glow?.material?.dispose?.();
+      l.mesh?.traverse?.((ch) => {
+        if (ch.userData?.sharedGeo && ch.material?.blending === THREE.AdditiveBlending) {
+          ch.material?.dispose?.();
+        }
+      });
+    }
 
     while (this.group.children.length > 0) {
       this.group.remove(this.group.children[0]);
     }
     this.traps.clear();
+    this.specialRooms.clear();
     this._clearHpBars();
     if (this.player?.animator) {
       this.player.animator.dispose();
@@ -2594,14 +3118,20 @@ export class EntityManager {
     this.chests = [];
     this.kegs = [];
     this.tables = [];
+    for (const pr of this.projectiles) {
+      this._disposeProjectileGlow(pr);
+    }
     this.projectiles = [];
     this.loot = [];
     this.visitedTiles.clear();
     this.exitDiscovered = false;
     this.nearestInteractChest = null;
+    this.nearestInteractSpecial = null;
     this.nearestInteractStation = null;
     this.nearestInteractTrap = null;
     this.nearestInteractTarget = null;
+    this.hoveredInteractTarget = null;
+    if (this.interactHandGroup) this.interactHandGroup.visible = false;
     this.onInteractPrompt?.(null);
   }
 }

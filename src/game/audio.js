@@ -477,20 +477,31 @@ export class ClayAudio {
     });
   }
 
-  playPotionBounce() {
+  playPotionBounce(isFloor = false) {
     if (!this._ready()) return;
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.type = 'sine';
-    const base = 690 + Math.random() * 140;
-    osc.frequency.setValueAtTime(base, t);
-    osc.frequency.exponentialRampToValueAtTime(base * 1.32, t + 0.045);
-    g.gain.setValueAtTime(this._v(0.10), t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
-    osc.connect(g).connect(this.ctx.destination);
-    osc.start(t);
-    osc.stop(t + 0.095);
+    if (isFloor) {
+      const base = 420 + Math.random() * 90;
+      osc.frequency.setValueAtTime(base, t);
+      osc.frequency.exponentialRampToValueAtTime(base * 1.24, t + 0.038);
+      g.gain.setValueAtTime(this._v(0.06), t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.065);
+      osc.connect(g).connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.075);
+    } else {
+      const base = 690 + Math.random() * 140;
+      osc.frequency.setValueAtTime(base, t);
+      osc.frequency.exponentialRampToValueAtTime(base * 1.32, t + 0.045);
+      g.gain.setValueAtTime(this._v(0.10), t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
+      osc.connect(g).connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.095);
+    }
   }
 
   playEmberBlast() {

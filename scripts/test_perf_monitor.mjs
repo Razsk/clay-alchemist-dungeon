@@ -176,17 +176,21 @@ function pass(msg) {
   pass('90s cooldown and alertsMuted suppress duplicate alerts');
 }
 
-// 8. Geometry growth (+300 geometries) triggers resource_growth
+// 8. Initial WebGL upload does NOT falsely trigger; post-baseline growth (+300) triggers resource_growth
 {
   const h = createHarness();
-  h.monitor.notifyFloorLoaded(150, 1); // captures baselineGeometries = 80
-  h.stepFrames(320, 16.67, 4.0);
-  h.renderer.info.memory.geometries = 380; // +300 delta > 250 threshold
+  h.renderer.info.memory.geometries = 3; // before floor upload
+  h.monitor.notifyFloorLoaded(150, 1); // defers baseline capture until post-grace
+  h.stepFrames(15, 16.67, 4.0);
+  h.renderer.info.memory.geometries = 348; // simulates WebGL uploading floor on first frames
+  h.stepFrames(310, 16.67, 4.0); // past grace + warmup; baseline captured as 348
+  assert.equal(h.alerts.length, 0, 'initial WebGL floor upload must not trigger false resource_growth');
+  h.renderer.info.memory.geometries = 648; // +300 delta after baseline capture
   h.stepFrames(25, 16.67, 4.0);
-  assert.equal(h.alerts.length, 1, 'should trigger resource_growth alert');
+  assert.equal(h.alerts.length, 1, 'should trigger resource_growth alert after baseline');
   assert.equal(h.alerts[0].trigger.code, 'resource_growth', `expected resource_growth, got ${h.alerts[0].trigger.code}`);
   assert.ok(h.alerts[0].promptText.includes('+300'), 'prompt should report +300 geometry delta');
-  pass('Geometry growth (+300) triggers resource_growth');
+  pass('Initial upload ignored; post-baseline geometry growth (+300) triggers resource_growth');
 }
 
 console.log('\nALL PERF MONITOR TESTS PASSED (8/8).');

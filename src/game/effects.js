@@ -74,6 +74,16 @@ export class EffectsManager {
     sctx.fillStyle = sg;
     sctx.fillRect(0, 0, 128, 128);
     this.scorchTex = new THREE.CanvasTexture(sc);
+
+    // Shared unit plane geometry (2x2 scaled by radius) & static materials to eliminate per-instance GPU leaks
+    this._unitPlaneGeo = new THREE.PlaneGeometry(2, 2);
+    this._contactShadowMats = new Map();
+    this._scorchMat = new THREE.MeshBasicMaterial({
+      map: this.scorchTex,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+    });
   }
 
   _getPuffMaterial(paletteKey, cIdx, sourceMat) {
@@ -136,19 +146,26 @@ export class EffectsManager {
   }
 
   createContactShadow(radius = 0.55, opacity = 0.82) {
-    const mat = new THREE.MeshBasicMaterial({
-      map: this.aoTex,
-      transparent: true,
-      opacity,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -6,
-      polygonOffsetUnits: -6,
-    });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), mat);
+    const key = Number(opacity).toFixed(2);
+    let mat = this._contactShadowMats.get(key);
+    if (!mat) {
+      mat = new THREE.MeshBasicMaterial({
+        map: this.aoTex,
+        transparent: true,
+        opacity: Number(key),
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -6,
+        polygonOffsetUnits: -6,
+      });
+      this._contactShadowMats.set(key, mat);
+    }
+    const mesh = new THREE.Mesh(this._unitPlaneGeo, mat);
+    mesh.scale.set(radius, radius, 1);
     mesh.rotation.x = -Math.PI * 0.5;
     mesh.position.y = 0.022;
     mesh.renderOrder = 2;
+    mesh.userData.sharedGeo = true;
     return mesh;
   }
 
@@ -164,29 +181,25 @@ export class EffectsManager {
       polygonOffsetFactor: -4,
       polygonOffsetUnits: -4,
     });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), mat);
+    const mesh = new THREE.Mesh(this._unitPlaneGeo, mat);
+    mesh.scale.set(radius, radius, 1);
     mesh.rotation.x = -Math.PI * 0.5;
     mesh.renderOrder = 3;
+    mesh.userData.sharedGeo = true;
     return mesh;
   }
 
   addScorch(x, z, radius = 1.6) {
-    const mat = new THREE.MeshBasicMaterial({
-      map: this.scorchTex,
-      transparent: true,
-      opacity: 0.78,
-      depthWrite: false,
-    });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), mat);
+    const mesh = new THREE.Mesh(this._unitPlaneGeo, this._scorchMat);
+    mesh.scale.set(radius, radius, 1);
     mesh.rotation.x = -Math.PI * 0.5;
     mesh.position.set(x, 0.016, z);
+    mesh.userData.sharedGeo = true;
     this.scene.add(mesh);
     this.scorches.push(mesh);
     if (this.scorches.length > 48) {
       const old = this.scorches.shift();
       this.scene.remove(old);
-      old.geometry.dispose();
-      old.material.dispose();
     }
   }
 
@@ -420,6 +433,40 @@ export class EffectsManager {
         life: 0.28 + Math.random() * 0.16,
         spinX: (Math.random() - 0.5) * 4,
         spinY: (Math.random() - 0.5) * 4,
+        stepAccum: 0,
+        colors,
+      });
+    }
+  }
+
+  spawnBounceSpark(pos, palette = 'ember') {
+    const palKey = PUFF_PALETTES[palette] ? palette : 'ember';
+    const colors = PUFF_PALETTES[palKey];
+    for (let i = 0; i < 2; i++) {
+      const puff = this.assets.clone('clay_puff');
+      const ang = Math.random() * Math.PI * 2;
+      const r = Math.random() * 0.12;
+      puff.position.set(
+        pos.x + Math.cos(ang) * r,
+        Math.max(0.1, pos.y || 0.14) + Math.random() * 0.08,
+        pos.z + Math.sin(ang) * r,
+      );
+      puff.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      const baseScale = 0.13 + Math.random() * 0.08;
+      puff.scale.setScalar(baseScale * 0.45);
+      this._applyPuffMaterial(puff, palKey, 0);
+
+      this.scene.add(puff);
+      this.puffs.push({
+        mesh: puff,
+        vx: Math.cos(ang) * (0.5 + Math.random() * 0.6),
+        vy: 0.9 + Math.random() * 0.8,
+        vz: Math.sin(ang) * (0.5 + Math.random() * 0.6),
+        baseScale,
+        age: 0,
+        life: 0.20 + Math.random() * 0.10,
+        spinX: (Math.random() - 0.5) * 5,
+        spinY: (Math.random() - 0.5) * 5,
         stepAccum: 0,
         colors,
       });

@@ -162,6 +162,18 @@ const BANTER_BANK = {
     'Out-baked and out-blasted! Shower me in reagents!',
     'Now that’s what I call retiring a furnace!',
   ],
+  special_kiln_temper: [
+    'Fresh glaze, hotter heart — those flasks sing now!',
+    'Proper kiln work! Feel that crisp ceramic bite.',
+    'Tempered to perfection! Let’s test it on a goblin.',
+    'Hoo-hoo! Master craftsmanship right there.',
+  ],
+  special_kiln_ignite: [
+    'WHOA! Gas in the kiln flue — pure glittering genius!',
+    'Slag grate blown clean off! Free iron and aether!',
+    'Ha! Never feed a furnace swamp gas unless you want treasure!',
+    'Now THAT is how you clean a chimney!',
+  ],
 };
 
 const EVENT_THEMES = {
@@ -191,6 +203,8 @@ const EVENT_THEMES = {
   portal_near: 'alchemist',
   boss_spot: 'alchemist',
   boss_defeated: 'alchemist',
+  special_kiln_temper: 'alchemist',
+  special_kiln_ignite: 'alchemist',
 };
 
 const VALID_THEMES = ['alchemist', 'goblin', 'bomber', 'brute', 'thief'];
@@ -204,7 +218,7 @@ const DEFAULT_HEIGHTS = {
 };
 
 const HIGH_PRIORITY_EVENTS = new Set([
-  'room_demo', 'thief_killed', 'wall_breach', 'floor_start', 'gas_ignite', 'pentagram_root', 'boss_spot', 'boss_defeated',
+  'room_demo', 'thief_killed', 'wall_breach', 'floor_start', 'gas_ignite', 'pentagram_root', 'boss_spot', 'boss_defeated', 'special_kiln_temper', 'special_kiln_ignite',
 ]);
 const MAX_ACTIVE_BUBBLES = 4;
 const GLOBAL_COOLDOWN = 1.4;

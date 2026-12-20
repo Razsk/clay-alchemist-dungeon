@@ -93,6 +93,34 @@ export function createLightingRig(scene, renderer) {
     breachLights.push(bl);
   }
 
+  // Pre-allocated top-N selection arrays for zero per-frame allocations
+  const _topTorches = [];
+  const _topTorchesD2 = [];
+  const _topBreach = [];
+  const _topBreachD2 = [];
+  const _torchMaxDist2 = 26 * 26;
+  const _breachMaxDist2 = 28 * 28;
+
+  const insertTopN = (items, dists, maxN, item, d2) => {
+    let len = items.length;
+    if (len === maxN && d2 >= dists[len - 1]) return;
+    let pos = len;
+    while (pos > 0 && d2 < dists[pos - 1]) {
+      pos--;
+    }
+    if (len < maxN) {
+      items.push(item);
+      dists.push(d2);
+      len++;
+    }
+    for (let j = len - 1; j > pos; j--) {
+      items[j] = items[j - 1];
+      dists[j] = dists[j - 1];
+    }
+    items[pos] = item;
+    dists[pos] = d2;
+  };
+
   return {
     hemi,
     keyLight,
@@ -109,54 +137,60 @@ export function createLightingRig(scene, renderer) {
 
       // Update closest 6 torches with subtle 12-fps stop-motion flicker (intensity=0 when inactive)
       const stepTime = quantizeTime(time);
+      _topTorches.length = 0;
+      _topTorchesD2.length = 0;
       if (activeTorches && activeTorches.length > 0) {
-        const sorted = activeTorches
-          .filter((t) => !t.destroyed)
-          .map((t) => ({
-            t,
-            d2: (t.pos.x - focusPos.x) ** 2 + (t.pos.z - focusPos.z) ** 2,
-          }))
-          .sort((a, b) => a.d2 - b.d2);
-        for (let i = 0; i < torchLights.length; i++) {
-          const tl = torchLights[i];
-          if (i < sorted.length && sorted[i].d2 < 26 * 26) {
-            const tr = sorted[i].t;
-            tl.position.set(tr.lightPos.x, tr.lightPos.y, tr.lightPos.z);
-            const flicker = 0.88 + Math.sin(stepTime * 11.3 + i * 2.1) * 0.12 + Math.cos(stepTime * 19.7 + i) * 0.06;
-            tl.intensity = 4.6 * flicker;
-          } else {
-            tl.intensity = 0;
+        const fx = focusPos.x;
+        const fz = focusPos.z;
+        for (let i = 0; i < activeTorches.length; i++) {
+          const t = activeTorches[i];
+          if (!t || t.destroyed) continue;
+          const dx = t.pos.x - fx;
+          const dz = t.pos.z - fz;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < _torchMaxDist2) {
+            insertTopN(_topTorches, _topTorchesD2, torchLights.length, t, d2);
           }
         }
-      } else {
-        for (let i = 0; i < torchLights.length; i++) {
-          torchLights[i].intensity = 0;
+      }
+      for (let i = 0; i < torchLights.length; i++) {
+        const tl = torchLights[i];
+        if (i < _topTorches.length) {
+          const tr = _topTorches[i];
+          tl.position.set(tr.lightPos.x, tr.lightPos.y, tr.lightPos.z);
+          const flicker = 0.88 + Math.sin(stepTime * 11.3 + i * 2.1) * 0.12 + Math.cos(stepTime * 19.7 + i) * 0.06;
+          tl.intensity = 4.6 * flicker;
+        } else {
+          tl.intensity = 0;
         }
       }
 
       // Update closest 4 non-destroyed cracked breach walls (intensity=0 when inactive or breached)
+      _topBreach.length = 0;
+      _topBreachD2.length = 0;
       if (activeBreachWalls && activeBreachWalls.length > 0) {
-        const sortedBreach = activeBreachWalls
-          .filter((cw) => !cw.destroyed && cw.lightPos)
-          .map((cw) => ({
-            cw,
-            d2: (cw.lightPos.x - focusPos.x) ** 2 + (cw.lightPos.z - focusPos.z) ** 2,
-          }))
-          .sort((a, b) => a.d2 - b.d2);
-        for (let i = 0; i < breachLights.length; i++) {
-          const bl = breachLights[i];
-          if (i < sortedBreach.length && sortedBreach[i].d2 < 28 * 28) {
-            const cw = sortedBreach[i].cw;
-            bl.position.set(cw.lightPos.x, cw.lightPos.y, cw.lightPos.z);
-            const flicker = 0.90 + Math.sin(stepTime * 9.7 + i * 2.9) * 0.10 + Math.cos(stepTime * 16.3 + i * 1.4) * 0.05;
-            bl.intensity = 6.5 * flicker;
-          } else {
-            bl.intensity = 0;
+        const fx = focusPos.x;
+        const fz = focusPos.z;
+        for (let i = 0; i < activeBreachWalls.length; i++) {
+          const cw = activeBreachWalls[i];
+          if (!cw || cw.destroyed || !cw.lightPos) continue;
+          const dx = cw.lightPos.x - fx;
+          const dz = cw.lightPos.z - fz;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < _breachMaxDist2) {
+            insertTopN(_topBreach, _topBreachD2, breachLights.length, cw, d2);
           }
         }
-      } else {
-        for (let i = 0; i < breachLights.length; i++) {
-          breachLights[i].intensity = 0;
+      }
+      for (let i = 0; i < breachLights.length; i++) {
+        const bl = breachLights[i];
+        if (i < _topBreach.length) {
+          const cw = _topBreach[i];
+          bl.position.set(cw.lightPos.x, cw.lightPos.y, cw.lightPos.z);
+          const flicker = 0.90 + Math.sin(stepTime * 9.7 + i * 2.9) * 0.10 + Math.cos(stepTime * 16.3 + i * 1.4) * 0.05;
+          bl.intensity = 6.5 * flicker;
+        } else {
+          bl.intensity = 0;
         }
       }
 

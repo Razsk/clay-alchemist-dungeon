@@ -1,0 +1,236 @@
+<template id="scene1-hook-template">
+  <div data-hf-id="hf-azs1"
+    data-composition-id="scene1-hook"
+    data-width="1920"
+    data-height="1080"
+    data-duration="4.5"
+  >
+    <div data-hf-id="hf-tab5" class="s1-stage">
+      <!-- Subtle dark lower scrim for crisp typography contrast -->
+      <div data-hf-id="hf-x59t" class="s1-scrim"></div>
+
+      <!-- Deterministic ember motes -->
+      <div data-hf-id="hf-r9l8" class="s1-ember" style="left: 14%; top: 82%; width: 10px; height: 10px;"></div>
+      <div data-hf-id="hf-5d2t" class="s1-ember" style="left: 29%; top: 76%; width: 7px; height: 7px;"></div>
+      <div data-hf-id="hf-kge5" class="s1-ember" style="left: 48%; top: 88%; width: 9px; height: 9px;"></div>
+      <div data-hf-id="hf-9eky" class="s1-ember" style="left: 66%; top: 72%; width: 11px; height: 11px;"></div>
+      <div data-hf-id="hf-9p8r" class="s1-ember" style="left: 79%; top: 84%; width: 8px; height: 8px;"></div>
+      <div data-hf-id="hf-lhr9" class="s1-ember" style="left: 88%; top: 68%; width: 6px; height: 6px;"></div>
+
+      <!-- Animated terracotta corner frame brackets -->
+      <svg data-hf-id="hf-7kc9" class="s1-brackets" viewBox="0 0 1920 1080" width="1920" height="1080">
+        <path data-hf-id="hf-l42c" class="s1-br" d="M 88 188 L 88 88 L 188 88" fill="none" stroke="#ffaa48" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+        <path data-hf-id="hf-1t4m" class="s1-br" d="M 1832 188 L 1832 88 L 1732 88" fill="none" stroke="#ffaa48" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+        <path data-hf-id="hf-0o6a" class="s1-br" d="M 88 892 L 88 992 L 188 992" fill="none" stroke="#ffaa48" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+        <path data-hf-id="hf-f2pg" class="s1-br" d="M 1832 892 L 1832 992 L 1732 992" fill="none" stroke="#ffaa48" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+
+      <!-- Top-left kinetic badge -->
+      <div data-hf-id="hf-82r6" class="s1-badge">
+        <span data-hf-id="hf-5p25" class="s1-badge-dot"></span>
+        <span data-hf-id="hf-1fx0">54 BLENDER CLAY ASSETS • STOP-MOTION 3D</span>
+      </div>
+
+      <!-- Bottom-left main hook lockup -->
+      <div data-hf-id="hf-wqca" class="s1-copy">
+        <div data-hf-id="hf-bxq5" class="s1-eyebrow">THREE.JS × BLENDER 5.2</div>
+        <div data-hf-id="hf-umpa" class="s1-title-wrap">
+          <div data-hf-id="hf-7c8h" class="s1-title">HAND-SCULPTED</div>
+        </div>
+        <div data-hf-id="hf-hqia" class="s1-title-wrap">
+          <div data-hf-id="hf-6uhu" class="s1-title s1-title-accent">CLAY DUNGEON</div>
+        </div>
+        <div data-hf-id="hf-ic4n" class="s1-accent-bar"></div>
+        <div data-hf-id="hf-7w6l" class="s1-sub">Every brick, goblin, and flask beveled with thumbprint clay textures.</div>
+      </div>
+    </div>
+
+    <style>
+      [data-composition-id="scene1-hook"] .s1-stage {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+      }
+      [data-composition-id="scene1-hook"] .s1-scrim {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          90deg,
+          rgba(14, 10, 20, 0.78) 0%,
+          rgba(14, 10, 20, 0.36) 44%,
+          rgba(14, 10, 20, 0.04) 76%
+        ),
+        linear-gradient(
+          180deg,
+          rgba(14, 10, 20, 0.25) 0%,
+          rgba(14, 10, 20, 0) 40%,
+          rgba(14, 10, 20, 0.78) 100%
+        );
+      }
+      [data-composition-id="scene1-hook"] .s1-brackets {
+        position: absolute;
+        inset: 0;
+      }
+      [data-composition-id="scene1-hook"] .s1-br {
+        stroke-dasharray: 220;
+        stroke-dashoffset: 220;
+      }
+      [data-composition-id="scene1-hook"] .s1-ember {
+        position: absolute;
+        border-radius: 50%;
+        background: radial-gradient(circle, #ffe49c 0%, #ff8d24 55%, rgba(255, 100, 20, 0) 100%);
+        opacity: 0;
+      }
+      [data-composition-id="scene1-hook"] .s1-badge {
+        position: absolute;
+        top: 52px;
+        left: 72px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 22px;
+        border-radius: 999px;
+        background: rgba(24, 18, 32, 0.84);
+        border: 2px solid rgba(255, 178, 86, 0.65);
+        font-size: 18px;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        color: #ffdfa8;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+        opacity: 0;
+      }
+      [data-composition-id="scene1-hook"] .s1-badge-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #ffb248;
+      }
+      [data-composition-id="scene1-hook"] .s1-copy {
+        position: absolute;
+        left: 112px;
+        bottom: 106px;
+        max-width: 980px;
+      }
+      [data-composition-id="scene1-hook"] .s1-eyebrow {
+        font-size: 22px;
+        font-weight: 800;
+        letter-spacing: 0.22em;
+        color: #ffb862;
+        margin-bottom: 10px;
+        opacity: 0;
+        text-shadow: 0 3px 10px rgba(0, 0, 0, 0.85);
+      }
+      [data-composition-id="scene1-hook"] .s1-title-wrap {
+        overflow: hidden;
+        padding-bottom: 4px;
+      }
+      [data-composition-id="scene1-hook"] .s1-title {
+        font-size: 92px;
+        font-weight: 900;
+        line-height: 0.98;
+        letter-spacing: -0.02em;
+        color: #fff3df;
+        text-shadow: 0 8px 0 rgba(42, 20, 12, 0.88), 0 16px 36px rgba(0, 0, 0, 0.68);
+        transform: translateY(115%);
+      }
+      [data-composition-id="scene1-hook"] .s1-title-accent {
+        color: #ffaa42;
+      }
+      [data-composition-id="scene1-hook"] .s1-accent-bar {
+        width: 420px;
+        height: 8px;
+        border-radius: 4px;
+        margin-top: 18px;
+        margin-bottom: 16px;
+        background: linear-gradient(90deg, #ff942e 0%, #ffd275 100%);
+        transform-origin: left center;
+        transform: scaleX(0);
+      }
+      [data-composition-id="scene1-hook"] .s1-sub {
+        font-size: 28px;
+        font-weight: 700;
+        color: #f3e4cc;
+        text-shadow: 0 4px 14px rgba(0, 0, 0, 0.92);
+        opacity: 0;
+      }
+    </style>
+
+    <script>
+      (function () {
+        const root = '[data-composition-id="scene1-hook"] ';
+        const tl = gsap.timeline({ paused: true });
+
+        // Frame brackets draw in
+        tl.to(root + ".s1-br", {
+          strokeDashoffset: 0,
+          duration: 0.75,
+          stagger: 0.08,
+          ease: "power3.out",
+        }, 0.15);
+
+        // Top-left badge pops in
+        tl.fromTo(
+          root + ".s1-badge",
+          { opacity: 0, x: -34, scale: 0.92 },
+          { opacity: 1, x: 0, scale: 1, duration: 0.45, ease: "back.out(1.6)" },
+          0.35,
+        );
+
+        // Kinetic headline reveal
+        tl.fromTo(
+          root + ".s1-eyebrow",
+          { opacity: 0, y: 18 },
+          { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" },
+          0.45,
+        );
+        tl.to(root + ".s1-title", {
+          y: 0,
+          duration: 0.52,
+          stagger: 0.11,
+          ease: "power4.out",
+        }, 0.52);
+        tl.to(root + ".s1-accent-bar", {
+          scaleX: 1,
+          duration: 0.45,
+          ease: "power3.out",
+        }, 0.85);
+        tl.fromTo(
+          root + ".s1-sub",
+          { opacity: 0, y: 16 },
+          { opacity: 1, y: 0, duration: 0.42, ease: "power3.out" },
+          1.0,
+        );
+
+        // Deterministic drifting kiln embers
+        document.querySelectorAll(root + ".s1-ember").forEach((el, i) => {
+          const driftX = (i % 2 === 0 ? 1 : -1) * (28 + i * 9);
+          const driftY = -(180 + i * 32);
+          tl.fromTo(
+            el,
+            { opacity: 0, y: 0, x: 0, scale: 0.5 },
+            { opacity: 0.85, y: driftY * 0.5, x: driftX * 0.5, scale: 1.15, duration: 1.6, ease: "power1.out" },
+            0.2 + i * 0.32,
+          );
+          tl.to(
+            el,
+            { opacity: 0, y: driftY, x: driftX, scale: 0.4, duration: 1.5, ease: "power1.in" },
+            1.8 + i * 0.32,
+          );
+        });
+
+        // Clean exit before flash cut at 4.5s
+        tl.to(
+          root + ".s1-copy, " + root + ".s1-badge",
+          { opacity: 0, y: -16, duration: 0.32, ease: "power2.in" },
+          4.08,
+        );
+        tl.to(root + ".s1-br", { opacity: 0, duration: 0.25, ease: "power2.in" }, 4.12);
+
+        tl.set({}, {}, 4.5);
+        window.__timelines = window.__timelines || {};
+        window.__timelines["scene1-hook"] = tl;
+      })();
+    </script>
+  </div>
+</template>

@@ -95,6 +95,8 @@ export class PerfMonitor {
     this.suspended = false;
     this.cleanCapture = false;
     this.documentHidden = false;
+    this.idleThrottled = false;
+    this._pendingBaselineCapture = false;
     this.alertsCount = 0;
 
     // Rolling streak start timestamps (null when not in streak)
@@ -233,9 +235,8 @@ export class PerfMonitor {
     this._resetStreaks();
     this.recordEvent(`floor_${floorNum}_load (${Math.round(this.lastFloorLoadMs)}ms)`);
     this._sampleRendererInfo();
-    if (this.baselineGeometries === null && this.renderer?.info?.memory) {
-      this.baselineGeometries = this.rendererStats.geometries;
-      this.baselineTextures = this.rendererStats.textures;
+    if (this.baselineGeometries === null) {
+      this._pendingBaselineCapture = true;
     }
   }
 
@@ -293,6 +294,17 @@ export class PerfMonitor {
     this.cleanCapture = Boolean(flag);
   }
 
+  setIdleThrottled(flag) {
+    const next = Boolean(flag);
+    if (next === this.idleThrottled) return;
+    this.idleThrottled = next;
+    this._resetStreaks();
+    if (!next) {
+      this.lastFrameNow = null;
+      this.graceUntilNow = Math.max(this.graceUntilNow, this._now() + 800);
+    }
+  }
+
   recordFrame(now, frameStart, phases = {}) {
     if (this.documentHidden || this.suspended) {
       this.lastFrameNow = now;
@@ -312,6 +324,29 @@ export class PerfMonitor {
     if (!Number.isFinite(intervalMs) || intervalMs <= 0 || intervalMs > 2000) {
       this._resetStreaks();
       this.graceUntilNow = Math.max(this.graceUntilNow, now + 1000);
+      return;
+    }
+
+    if (this.idleThrottled) {
+      this._resetStreaks();
+      const workMs = Number.isFinite(phases.totalWorkMs)
+        ? Math.max(0, phases.totalWorkMs)
+        : Math.max(0, this._now() - frameStart);
+      const idx = this.writeIdx;
+      this.workTimes[idx] = workMs;
+      for (const name of PHASE_NAMES) {
+        const v = phases[name];
+        this.phaseBuffers[name][idx] = Number.isFinite(v) && v >= 0 ? v : 0;
+      }
+      this.frameIntervals[idx] = intervalMs;
+      this.writeIdx = (idx + 1) % WINDOW_SIZE;
+      if (this.sampleCount < WINDOW_SIZE) {
+        this.sampleCount++;
+      }
+      this._sampleRendererInfo();
+      if (now - this.lastEvalNow >= 250) {
+        this._evaluate(now);
+      }
       return;
     }
 
@@ -394,7 +429,12 @@ export class PerfMonitor {
     }
 
     const warmedUp = (now - this.sessionStartNow >= this.warmupMs) && count >= 30;
-    if (warmedUp && avgFps >= 30) {
+    if (this._pendingBaselineCapture && count >= 10 && now >= this.graceUntilNow && this.renderer?.info?.memory) {
+      this.baselineGeometries = this.rendererStats.geometries;
+      this.baselineTextures = this.rendererStats.textures;
+      this._pendingBaselineCapture = false;
+    }
+    if (!this.idleThrottled && warmedUp && avgFps >= 30) {
       if (this.baselineFps === null) {
         this.baselineFps = avgFps;
       } else if (avgFps > this.baselineFps && now - this.sessionStartNow < this.warmupMs + 10000) {
@@ -404,7 +444,9 @@ export class PerfMonitor {
 
     // Live status color for HUD pill
     let status = 'ok';
-    if (avgFps > 0 && (avgFps < 25 || wStats.avg >= 22 || this.stutterFrames120.length >= 3)) {
+    if (this.idleThrottled) {
+      status = 'ok';
+    } else if (avgFps > 0 && (avgFps < 25 || wStats.avg >= 22 || this.stutterFrames120.length >= 3)) {
       status = 'critical';
     } else if (avgFps > 0 && (avgFps < 40 || wStats.avg >= 14 || (avgFps >= 90 && wStats.avg >= 9))) {
       status = 'warn';
@@ -418,6 +460,7 @@ export class PerfMonitor {
       this.cleanCapture ||
       this.suspended ||
       this.documentHidden ||
+      this.idleThrottled ||
       !warmedUp ||
       now < this.graceUntilNow ||
       now - this.lastAlertNow < this.alertCooldownMs

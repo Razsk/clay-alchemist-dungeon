@@ -53,6 +53,7 @@ body.clean-capture #settings-modal,
 body.clean-capture #perf-modal,
 body.clean-capture #perf-pill,
 body.clean-capture #alchemy-modal,
+body.clean-capture #special-modal,
 body.clean-capture #exit-overlay,
 body.clean-capture #rooted-banner,
 body.clean-capture #damage-vignette,
@@ -97,6 +98,67 @@ body.modal-open #banner-toast {
 .modal-card { width: min(650px, 94vw); text-align: left; z-index: 60; }
 .settings-card { width: min(460px, 92vw); }
 .alchemy-card { width: min(580px, 94vw); }
+.special-card { width: min(560px, 94vw); }
+
+.special-subtitle {
+  margin-bottom: 14px;
+  font-size: 13.5px;
+}
+
+.special-choices-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.special-choice-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 13px 14px;
+  text-align: left;
+  border-radius: 16px;
+  background: linear-gradient(165deg, rgba(72, 56, 62, 0.95), rgba(38, 30, 38, 0.98));
+  border: 1.5px solid rgba(255, 198, 118, 0.44);
+  box-shadow: 0 4px 0 rgba(18, 14, 20, 0.9), inset 0 1px 0 rgba(255, 236, 200, 0.16);
+  color: var(--cream);
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+.special-choice-btn:hover,
+.special-choice-btn:focus-visible {
+  border-color: #ffd670;
+  box-shadow: 0 4px 0 rgba(18, 14, 20, 0.9), 0 0 16px rgba(255, 174, 62, 0.45);
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+  outline: none;
+}
+
+.special-choice-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(18, 14, 20, 0.9);
+}
+
+.special-choice-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.special-choice-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: #ffe2a4;
+}
+
+.special-choice-desc {
+  font-size: 12px;
+  line-height: 1.38;
+  color: #d8c8be;
+  font-weight: 600;
+}
 
 .clay-badge {
   display: inline-block;

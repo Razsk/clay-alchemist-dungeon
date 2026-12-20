@@ -2,7 +2,8 @@
  * First-class Twin-Stick Controls + Smooth Camera Rotation:
  *  - Left Stick / WASD: camera-relative movement (Up always moves away from camera!)
  *  - Right Stick / Arrow Keys / Mouse: 360° aiming & potion throwing
- *  - Camera Rotation: Q/E, Right/Middle Mouse Drag, Gamepad LB/RB; R resets to 45° default
+ *  - Middle Mouse Click (without scrolling or dragging): throw selected potion in Bouncing Mode
+ *  - Camera Rotation: Q/E, Right Drag (or Middle Drag), Gamepad LB/RB; R resets to 45° default
  *  - Dash: Space / Shift / Gamepad LT or A
  *  - Potion Switch: 1/2/3/4, Mouse Wheel, Tab, Gamepad Y
  *  - Clean Chest / Alchemy Station / Disarm Trap Interact: F
@@ -17,7 +18,17 @@ export class TwinStickControls {
     this.keys = new Set();
     this.mouseNDC = { x: 0, y: 0, active: false };
     this.mouseDownL = false;
+    this._leftClickPending = false;
+    this._suppressMouseHold = false;
     this.draggingCam = false;
+    this._draggingCamR = false;
+    this._draggingCamM = false;
+    this._middleDown = false;
+    this._middleScrolled = false;
+    this._middleDragged = false;
+    this._middleStartX = 0;
+    this._middleStartY = 0;
+    this.bounceFirePressed = false;
     this.lastDragX = 0;
     this.lastDragY = 0;
 
@@ -50,7 +61,15 @@ export class TwinStickControls {
   clearInputs() {
     this.keys.clear();
     this.mouseDownL = false;
+    this._leftClickPending = false;
+    this._suppressMouseHold = false;
     this.draggingCam = false;
+    this._draggingCamR = false;
+    this._draggingCamM = false;
+    this._middleDown = false;
+    this._middleScrolled = false;
+    this._middleDragged = false;
+    this.bounceFirePressed = false;
     this.dashRequested = false;
     this.interactRequested = false;
     this.firePressed = false;
@@ -79,6 +98,15 @@ export class TwinStickControls {
     if (!target) return false;
     const tag = target.tagName;
     return tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable;
+  }
+
+  _updateMouseNDC(e) {
+    const rect = this.dom.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      this.mouseNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      this.mouseNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      this.mouseNDC.active = true;
+    }
   }
 
   _bindEvents() {
@@ -138,10 +166,16 @@ export class TwinStickControls {
     });
 
     this.dom.addEventListener('mousemove', (e) => {
-      const rect = this.dom.getBoundingClientRect();
-      this.mouseNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      this.mouseNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      this.mouseNDC.active = true;
+      this._updateMouseNDC(e);
+      if (this._middleDown && !this._middleDragged && !this.uiBlocked) {
+        if (Math.hypot(e.clientX - this._middleStartX, e.clientY - this._middleStartY) > 6) {
+          this._middleDragged = true;
+          this._draggingCamM = true;
+          this.draggingCam = true;
+          this.lastDragX = e.clientX;
+          this.lastDragY = e.clientY;
+        }
+      }
       if (this.draggingCam && !this.uiBlocked) {
         const dx = e.clientX - this.lastDragX;
         const dy = e.clientY - this.lastDragY;
@@ -156,26 +190,62 @@ export class TwinStickControls {
     this.dom.addEventListener('mousedown', (e) => {
       if (this.uiBlocked) return;
       if (this.onInteract) this.onInteract();
+      this._updateMouseNDC(e);
       if (e.button === 0) {
         this.mouseDownL = true;
         this.firePressed = true;
-      } else if (e.button === 2 || e.button === 1) {
+        this._leftClickPending = true;
+        this._suppressMouseHold = false;
+      } else if (e.button === 2) {
         e.preventDefault();
+        this._draggingCamR = true;
         this.draggingCam = true;
+        this.lastDragX = e.clientX;
+        this.lastDragY = e.clientY;
+      } else if (e.button === 1) {
+        e.preventDefault();
+        this._middleDown = true;
+        this._middleScrolled = false;
+        this._middleDragged = false;
+        this._middleStartX = e.clientX;
+        this._middleStartY = e.clientY;
         this.lastDragX = e.clientX;
         this.lastDragY = e.clientY;
       }
     });
 
     window.addEventListener('mouseup', (e) => {
-      if (e.button === 0) this.mouseDownL = false;
-      if (e.button === 2 || e.button === 1) this.draggingCam = false;
+      if (e.button === 0) {
+        this.mouseDownL = false;
+        this._suppressMouseHold = false;
+      }
+      if (e.button === 2) {
+        this._draggingCamR = false;
+        this.draggingCam = this._draggingCamR || this._draggingCamM;
+      }
+      if (e.button === 1) {
+        if (this._middleDown && !this._middleScrolled && !this._middleDragged && !this.uiBlocked) {
+          this.bounceFirePressed = true;
+        }
+        this._middleDown = false;
+        this._middleScrolled = false;
+        this._middleDragged = false;
+        this._draggingCamM = false;
+        this.draggingCam = this._draggingCamR || this._draggingCamM;
+      }
+    });
+
+    this.dom.addEventListener('auxclick', (e) => {
+      if (e.button === 1) e.preventDefault();
     });
 
     this.dom.addEventListener('contextmenu', (e) => e.preventDefault());
 
     this.dom.addEventListener('wheel', (e) => {
       if (this.uiBlocked) return;
+      if (this._middleDown && (Math.abs(e.deltaY) > 0 || Math.abs(e.deltaX) > 0)) {
+        this._middleScrolled = true;
+      }
       if (Math.abs(e.deltaY) > 4) {
         this.cyclePotion(e.deltaY > 0 ? 1 : -1);
       }
@@ -382,12 +452,38 @@ export class TwinStickControls {
   }
 
   wantsMouseFire() {
-    if (this.uiBlocked) {
+    if (this.uiBlocked || this._suppressMouseHold) {
       this.firePressed = false;
       return false;
     }
     const v = this.mouseDownL || this.firePressed;
     this.firePressed = false;
+    return v;
+  }
+
+  consumeLeftClick() {
+    if (this.uiBlocked) {
+      this._leftClickPending = false;
+      return false;
+    }
+    const v = this._leftClickPending;
+    this._leftClickPending = false;
+    return v;
+  }
+
+  suppressMouseFireUntilRelease() {
+    this._suppressMouseHold = true;
+    this.firePressed = false;
+    this._leftClickPending = false;
+  }
+
+  consumeBounceFire() {
+    if (this.uiBlocked) {
+      this.bounceFirePressed = false;
+      return false;
+    }
+    const v = this.bounceFirePressed;
+    this.bounceFirePressed = false;
     return v;
   }
 }

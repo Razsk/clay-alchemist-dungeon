@@ -106,6 +106,11 @@ const helpModal = document.getElementById('help-modal');
 const settingsModal = document.getElementById('settings-modal');
 const perfModal = document.getElementById('perf-modal');
 const alchemyModal = document.getElementById('alchemy-modal');
+const specialModal = document.getElementById('special-modal');
+const specialModalBadge = document.getElementById('special-modal-badge');
+const specialModalTitle = document.getElementById('special-modal-title');
+const specialModalSubtitle = document.getElementById('special-modal-subtitle');
+const specialModalChoices = document.getElementById('special-modal-choices');
 const hudEl = document.getElementById('hud');
 const endOverlay = document.getElementById('end-overlay');
 const endTitle = document.getElementById('end-title');
@@ -215,9 +220,20 @@ renderer.info.autoReset = false;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.06;
+
+let shadowDirty = true;
+let shadowFrameCounter = 0;
+let staticFrameRendered = false;
+let lastTitleRenderNow = -Infinity;
+
+function markRenderDirty(updateShadow = false) {
+  staticFrameRendered = false;
+  if (updateShadow) shadowDirty = true;
+}
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.2, 120);
@@ -415,6 +431,7 @@ let introOrbitAngle = 0;
 let currentFloor = 1;
 let runBaseSeed = '';
 let currentSeed = '';
+let forcedSpecialRoom = null;
 let toastTimer = 0;
 let activePrompt = null;
 let portalBanterPlayed = false;
@@ -457,11 +474,13 @@ function getPerfContextSnapshot() {
   const gobs = entities.goblins || [];
   const boss = entities.boss || null;
   const thief = entities.thief || null;
+  const ft = dungeon.layout?.floorTheme;
+  const floorTheme = typeof ft === 'string' ? ft : (ft?.name || ft?.id || null);
   return {
     mode: getGameModeLabel(),
     floor: currentFloor,
     seed: currentSeed,
-    floorTheme: dungeon.layout?.floorTheme || null,
+    floorTheme,
     smoothAnimation: Boolean(savedSettings.smoothAnimation),
     pointLightsTotal: pl.total,
     pointLightsVisible: pl.visible,
@@ -563,6 +582,7 @@ function openPerfModal(reportOrReason = null) {
   settingsModal.classList.add('hidden');
   alchemyModal?.classList.add('hidden');
   unmountPreviewIfIdle();
+  markRenderDirty(true);
   syncUiBlocked();
 }
 
@@ -570,6 +590,7 @@ function closePerfModal() {
   if (!perfModal) return;
   perfModal.classList.add('hidden');
   perfMonitor.setSuspended(false);
+  markRenderDirty(true);
   syncUiBlocked();
 }
 
@@ -658,7 +679,8 @@ function isModalPaused() {
     !helpModal.classList.contains('hidden') ||
     !settingsModal.classList.contains('hidden') ||
     Boolean(perfModal && !perfModal.classList.contains('hidden')) ||
-    Boolean(alchemyModal && !alchemyModal.classList.contains('hidden'))
+    Boolean(alchemyModal && !alchemyModal.classList.contains('hidden')) ||
+    Boolean(specialModal && !specialModal.classList.contains('hidden'))
   );
 }
 
@@ -751,6 +773,7 @@ function startIntro() {
   settingsModal.classList.add('hidden');
   perfModal?.classList.add('hidden');
   alchemyModal?.classList.add('hidden');
+  specialModal?.classList.add('hidden');
   endOverlay.classList.add('hidden');
   hudEl.classList.add('hidden');
   unmountPreviewIfIdle();
@@ -758,6 +781,7 @@ function startIntro() {
   if (!document.body.classList.contains('clean-capture')) {
     introOverlay.classList.remove('hidden');
   }
+  markRenderDirty(true);
   syncUiBlocked();
   playIntroBeat(0);
 }
@@ -783,12 +807,14 @@ function enterActiveGameplay() {
   settingsModal.classList.add('hidden');
   perfModal?.classList.add('hidden');
   alchemyModal?.classList.add('hidden');
+  specialModal?.classList.add('hidden');
   endOverlay.classList.add('hidden');
   unmountPreviewIfIdle();
   perfMonitor.setSuspended(false);
   if (!document.body.classList.contains('clean-capture')) {
     hudEl.classList.remove('hidden');
   }
+  markRenderDirty(true);
   syncUiBlocked();
   updateHud(true);
   showToast(`FLOOR ${currentFloor}: THE ALCHEMIST’S TRIAL`);
@@ -816,6 +842,7 @@ function quitToTitle() {
   settingsModal.classList.add('hidden');
   perfModal?.classList.add('hidden');
   alchemyModal?.classList.add('hidden');
+  specialModal?.classList.add('hidden');
   endOverlay.classList.add('hidden');
   exitOverlay?.classList.add('hidden');
   hudEl.classList.add('hidden');
@@ -826,6 +853,7 @@ function quitToTitle() {
   if (!document.body.classList.contains('clean-capture')) {
     titleOverlay.classList.remove('hidden');
   }
+  markRenderDirty(true);
   syncUiBlocked();
 }
 
@@ -851,6 +879,7 @@ function exitToDesktop() {
   settingsModal.classList.add('hidden');
   perfModal?.classList.add('hidden');
   alchemyModal?.classList.add('hidden');
+  specialModal?.classList.add('hidden');
   endOverlay.classList.add('hidden');
   hudEl.classList.add('hidden');
   interactPrompt.classList.add('hidden');
@@ -860,6 +889,7 @@ function exitToDesktop() {
   if (!document.body.classList.contains('clean-capture')) {
     exitOverlay?.classList.remove('hidden');
   }
+  markRenderDirty(true);
   syncUiBlocked();
 }
 
@@ -893,12 +923,14 @@ function openHelpTab(tabName = 'controls') {
   settingsModal.classList.add('hidden');
   perfModal?.classList.add('hidden');
   alchemyModal?.classList.add('hidden');
+  specialModal?.classList.add('hidden');
   perfMonitor.setSuspended(false);
   if (tabName === 'recipes') {
     showMaterialPreview('reagent_sulfur');
   } else {
     unmountPreviewIfIdle();
   }
+  markRenderDirty(true);
   syncUiBlocked();
 }
 
@@ -920,14 +952,17 @@ function openSettings() {
   helpModal.classList.add('hidden');
   perfModal?.classList.add('hidden');
   alchemyModal?.classList.add('hidden');
+  specialModal?.classList.add('hidden');
   perfMonitor.setSuspended(false);
   unmountPreviewIfIdle();
+  markRenderDirty(true);
   syncUiBlocked();
 }
 
 function closeSettings() {
   audio.playUiClick?.();
   settingsModal.classList.add('hidden');
+  markRenderDirty(true);
   syncUiBlocked();
 }
 
@@ -983,8 +1018,10 @@ function openAlchemyModal(station = null) {
   helpModal.classList.add('hidden');
   settingsModal.classList.add('hidden');
   perfModal?.classList.add('hidden');
+  specialModal?.classList.add('hidden');
   perfMonitor.setSuspended(false);
   showAlchemyPreview('ember_pack', 'potion_ember');
+  markRenderDirty(true);
   syncUiBlocked();
 }
 
@@ -993,6 +1030,66 @@ function closeAlchemyModal() {
   audio.playUiClick?.();
   alchemyModal.classList.add('hidden');
   unmountPreviewIfIdle();
+  markRenderDirty(true);
+  syncUiBlocked();
+}
+
+function openSpecialModal(payload = {}) {
+  if (!specialModal || gameOver) return;
+  const { title = 'Special Chamber', badge = 'SPECIAL CHAMBER', subtitle = '', choices = [], onChoose = null } = payload;
+  audio.playUiClick?.();
+  if (specialModalBadge) specialModalBadge.textContent = badge;
+  if (specialModalTitle) specialModalTitle.textContent = title;
+  if (specialModalSubtitle) {
+    specialModalSubtitle.textContent = subtitle;
+    specialModalSubtitle.classList.toggle('hidden', !subtitle);
+  }
+  if (specialModalChoices) {
+    specialModalChoices.innerHTML = '';
+    for (const c of choices) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'special-choice-btn';
+      btn.dataset.choiceId = String(c.id ?? '');
+      if (c.icon) {
+        const iconEl = document.createElement('span');
+        iconEl.className = 'special-choice-icon';
+        iconEl.textContent = String(c.icon);
+        btn.appendChild(iconEl);
+      }
+      const titleEl = document.createElement('span');
+      titleEl.className = 'special-choice-title';
+      titleEl.textContent = String(c.label || c.title || c.id || 'Choose');
+      btn.appendChild(titleEl);
+      if (c.desc) {
+        const descEl = document.createElement('span');
+        descEl.className = 'special-choice-desc';
+        descEl.textContent = String(c.desc);
+        btn.appendChild(descEl);
+      }
+      btn.addEventListener('click', () => {
+        audio.playUiClick?.();
+        if (typeof onChoose === 'function') onChoose(c.id);
+        closeSpecialModal();
+        updateHud(true);
+      });
+      specialModalChoices.appendChild(btn);
+    }
+  }
+  specialModal.classList.remove('hidden');
+  helpModal.classList.add('hidden');
+  settingsModal.classList.add('hidden');
+  perfModal?.classList.add('hidden');
+  alchemyModal?.classList.add('hidden');
+  unmountPreviewIfIdle();
+  markRenderDirty(true);
+  syncUiBlocked();
+}
+
+function closeSpecialModal() {
+  if (!specialModal) return;
+  specialModal.classList.add('hidden');
+  markRenderDirty(true);
   syncUiBlocked();
 }
 
@@ -1005,9 +1102,11 @@ function setPause(flag) {
     settingsModal.classList.add('hidden');
     perfModal?.classList.add('hidden');
     alchemyModal?.classList.add('hidden');
+    specialModal?.classList.add('hidden');
     unmountPreviewIfIdle();
   }
   perfMonitor.setSuspended(paused);
+  markRenderDirty(true);
   syncUiBlocked();
 }
 
@@ -1028,6 +1127,7 @@ entities.onReagentsChange = () => {
   updateHud(true);
 };
 entities.onOpenAlchemyStation = (station) => openAlchemyModal(station);
+entities.onOpenSpecialModal = (payload) => openSpecialModal(payload);
 entities.onInteractPrompt = (info) => {
   activePrompt = info && info.visible ? info : null;
   if (!activePrompt) {
@@ -1045,6 +1145,7 @@ entities.onPlayerHit = (hp) => {
     interactPrompt.classList.add('hidden');
     rootedBanner?.classList.add('hidden');
     alchemyModal?.classList.add('hidden');
+    specialModal?.classList.add('hidden');
     unmountPreviewIfIdle();
     renderRecords();
     endTitle.textContent = 'Alchemist Toppled!';
@@ -1090,6 +1191,11 @@ controls.onPauseToggle = () => {
   if (isPerfModalOpen()) {
     audio.playUiClick?.();
     closePerfModal();
+    return;
+  }
+  if (specialModal && !specialModal.classList.contains('hidden')) {
+    audio.playUiClick?.();
+    closeSpecialModal();
     return;
   }
   if (alchemyModal && !alchemyModal.classList.contains('hidden')) {
@@ -1163,6 +1269,10 @@ wardSlot?.addEventListener('click', () => {
 
 // Alchemy Station modal wiring (8 recipes + hover/focus 3D preview via pointerover delegation + free/paid refresh)
 document.getElementById('btn-close-alchemy')?.addEventListener('click', closeAlchemyModal);
+document.getElementById('btn-close-special')?.addEventListener('click', () => {
+  audio.playUiClick?.();
+  closeSpecialModal();
+});
 btnCraftRefresh?.addEventListener('click', () => {
   if (btnCraftRefresh.getAttribute('aria-disabled') === 'true') {
     audio.playPotionCooldownDenied?.();
@@ -1486,7 +1596,7 @@ document.getElementById('start-btn').addEventListener('click', startFromTitle);
 document.getElementById('restart-btn').addEventListener('click', restartRun);
 document.getElementById('btn-pause-restart').addEventListener('click', restartRun);
 
-function loadFloor(floorNum, seed = null) {
+function loadFloor(floorNum, seed = null, opts = null) {
   effects.clearAll();
   banter.clear();
   activePrompt = null;
@@ -1494,9 +1604,12 @@ function loadFloor(floorNum, seed = null) {
   portalBanterPlayed = false;
   interactPrompt.classList.add('hidden');
   const loadT0 = performance.now();
-  const layout = createFloorLayout(floorNum, seed, {
+  const layoutOpts = {
     goblinsPerLevel: savedSettings.goblinsPerLevel,
-  });
+  };
+  const activeSpecial = opts?.forcedSpecialRoom ?? (floorNum === 1 ? forcedSpecialRoom : null);
+  if (activeSpecial) layoutOpts.forcedSpecialRoom = activeSpecial;
+  const layout = createFloorLayout(floorNum, seed, layoutOpts);
   currentSeed = String(layout.seed ?? seed ?? '');
   dungeon.build(layout);
   entities.spawnFloor(layout);
@@ -1505,6 +1618,7 @@ function loadFloor(floorNum, seed = null) {
   minimap.reset(layout);
   syncAlchemyInventory();
   checkAndSaveRecords();
+  markRenderDirty(true);
   updateHud(true);
 }
 
@@ -1737,8 +1851,10 @@ const debugCtrl = attachDebugApi({
       exitOverlay?.classList.add('hidden');
       perfModal?.classList.add('hidden');
     }
+    markRenderDirty(true);
     syncUiBlocked();
   },
+  markRenderDirty,
   perfMonitor,
   openPerfModal,
   isPerfModalOpen,
@@ -1771,6 +1887,7 @@ function onResize() {
   renderer.setSize(w, h);
   composer.setSize(w, h);
   bloomPass.setSize(w, h);
+  markRenderDirty(true);
 }
 window.addEventListener('resize', onResize);
 
@@ -1778,16 +1895,48 @@ let lastTime = performance.now();
 let elapsed = 0;
 const camTarget = new THREE.Vector3();
 const _introTarget = new THREE.Vector3();
+const _focusPos = new THREE.Vector3();
 
 function animate(now) {
   requestAnimationFrame(animate);
   const frameStart = performance.now();
-  const rawDt = Math.min(0.05, (now - lastTime) / 1000);
-  lastTime = now;
   const modalPaused = isModalPaused();
   const simPaused = paused || modalPaused;
+  const override = debugCtrl.getOverrideCam();
+  const isTitleIdle = !started && !introActive && !override && !simPaused && !gameOver;
+
+  // Throttle title screen diorama to ~15 FPS so it never burns GPU/CPU while idling
+  if (isTitleIdle && now - lastTitleRenderNow < 66) {
+    return;
+  }
+  if (isTitleIdle) lastTitleRenderNow = now;
+
+  const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
   const dt = simPaused ? 0 : (effects.hitstopTimer > 0 ? rawDt * 0.15 : rawDt);
   elapsed += simPaused ? 0 : rawDt;
+
+  perfMonitor.setIdleThrottled(simPaused || isTitleIdle);
+
+  if (simPaused) {
+    recipePreview?.update(rawDt);
+    updatePerfPill(now);
+    updateDebugJson(now);
+    if (!staticFrameRendered) {
+      renderer.info.reset();
+      if (debugCtrl.isWireframeMode()) {
+        renderer.shadowMap.needsUpdate = false;
+        renderer.render(scene, camera);
+      } else {
+        renderer.shadowMap.needsUpdate = shadowDirty;
+        shadowDirty = false;
+        composer.render();
+      }
+      staticFrameRendered = true;
+    }
+    return;
+  }
+  staticFrameRendered = false;
 
   if (damageFlashTimer > 0) {
     damageFlashTimer -= rawDt;
@@ -1804,8 +1953,11 @@ function animate(now) {
   controls.update(rawDt);
 
   // Camera follow (debug preset > intro orbital pan > gameplay follow)
-  const override = debugCtrl.getOverrideCam();
-  const focusPos = entities.player ? new THREE.Vector3(entities.player.x, 0, entities.player.z) : new THREE.Vector3();
+  if (entities.player) {
+    _focusPos.set(entities.player.x, 0, entities.player.z);
+  } else {
+    _focusPos.set(0, 0, 0);
+  }
   let activeCamTarget = camTarget;
 
   if (override) {
@@ -1826,7 +1978,7 @@ function animate(now) {
     const dist = controls.zoomDist;
     const hDist = Math.cos(controls.cameraPitch) * dist;
     const vDist = Math.sin(controls.cameraPitch) * dist;
-    camTarget.lerp(focusPos, 1 - Math.exp(-9 * rawDt));
+    camTarget.lerp(_focusPos, 1 - Math.exp(-9 * rawDt));
     camera.position.set(
       camTarget.x + Math.sin(controls.cameraYaw) * hDist + shake.x,
       camTarget.y + vDist + shake.y,
@@ -1839,28 +1991,27 @@ function animate(now) {
   let phDungeon = 0;
   let phEntities = 0;
   let phEffects = 0;
-  if (!simPaused) {
-    const tD = performance.now();
-    dungeon.update(dt, elapsed, camera.position, activeCamTarget);
-    phDungeon = performance.now() - tD;
-    if (started && !gameOver) {
-      const tE = performance.now();
-      const prevPx = entities.player ? entities.player.x : 0;
-      const prevPz = entities.player ? entities.player.z : 0;
-      entities.update(dt, elapsed, controls, camera);
-      if (dt > 0 && entities.player && entities.player.moving && entities.player.rootedTimer <= 0 && entities.player.dashTimer <= 0) {
-        const moveDx = entities.player.x - prevPx;
-        const moveDz = entities.player.z - prevPz;
-        if (Math.hypot(moveDx, moveDz) > 0.002) {
-          controls.applyWalkCameraTurn(moveDx / dt, moveDz / dt, dt);
-        }
+  const tD = performance.now();
+  dungeon.update(dt, elapsed, camera.position, activeCamTarget);
+  phDungeon = performance.now() - tD;
+  if (started && !gameOver) {
+    const tE = performance.now();
+    const prevPx = entities.player ? entities.player.x : 0;
+    const prevPz = entities.player ? entities.player.z : 0;
+    entities.update(dt, elapsed, controls, camera);
+    if (dt > 0 && entities.player && entities.player.moving && entities.player.rootedTimer <= 0 && entities.player.dashTimer <= 0) {
+      const moveDx = entities.player.x - prevPx;
+      const moveDz = entities.player.z - prevPz;
+      if (Math.hypot(moveDx, moveDz) > 0.002) {
+        controls.applyWalkCameraTurn(moveDx / dt, moveDz / dt, dt);
       }
-      phEntities = performance.now() - tE;
     }
-    const tFx = performance.now();
-    effects.update(dt, camera);
-    phEffects = performance.now() - tFx;
+    phEntities = performance.now() - tE;
   }
+  const tFx = performance.now();
+  effects.update(dt, camera);
+  phEffects = performance.now() - tFx;
+
   const tL = performance.now();
   lighting.update(activeCamTarget, elapsed, dungeon.torches, effects.flashPower, dungeon.crackedWalls);
   const phLighting = performance.now() - tL;
@@ -1872,17 +2023,17 @@ function animate(now) {
   const nearestTrap = (entities.player && entities.traps?.getNearestActiveTrap)
     ? entities.traps.getNearestActiveTrap(entities.player.x, entities.player.z)
     : null;
-  music.setPaused(simPaused || introActive || gameOver || !started);
+  music.setPaused(introActive || gameOver || !started);
   music.update(rawDt, distToPortal, nearestTrap);
-  if (!portalBanterPlayed && started && !gameOver && !simPaused && !introActive && distToPortal < 12.5) {
+  if (!portalBanterPlayed && started && !gameOver && !introActive && distToPortal < 12.5) {
     portalBanterPlayed = true;
     banter.trigger('portal_near', entities.player);
   }
 
   const tUi = performance.now();
-  minimap.update(simPaused ? 0 : rawDt, dungeon.layout, entities, dungeon, controls);
+  minimap.update(rawDt, dungeon.layout, entities, dungeon, controls);
   recipePreview?.update(rawDt);
-  banter.update(simPaused ? 0 : dt, camera);
+  banter.update(dt, camera);
   updateInteractPrompt();
   if (started && !gameOver) updateHud(false);
   updatePerfPill(now);
@@ -1891,10 +2042,16 @@ function animate(now) {
   const tR = performance.now();
   renderer.info.reset();
   if (debugCtrl.isWireframeMode()) {
-    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = false;
     renderer.render(scene, camera);
   } else {
-    renderer.shadowMap.autoUpdate = true;
+    // Update shadow map every 2nd active frame (~30Hz), or immediately when marked dirty;
+    // on static title screen only re-bake shadows when dirty.
+    if (!isTitleIdle && ++shadowFrameCounter % 2 === 0) {
+      shadowDirty = true;
+    }
+    renderer.shadowMap.needsUpdate = shadowDirty;
+    shadowDirty = false;
     composer.render();
   }
   const phRender = performance.now() - tR;
@@ -1926,10 +2083,12 @@ function animate(now) {
     const paramSeed = (urlParams.get('seed') || '').trim();
     const initialSeed = paramSeed || makeRandomSeed();
     const paramFloor = Math.max(1, parseInt(urlParams.get('floor') || '1', 10) || 1);
+    const paramSpecial = (urlParams.get('special') || '').trim();
+    forcedSpecialRoom = paramSpecial || null;
     runBaseSeed = initialSeed;
     currentFloor = paramFloor;
     if (seedInput) seedInput.value = initialSeed;
-    loadFloor(currentFloor, runBaseSeed);
+    loadFloor(currentFloor, runBaseSeed, forcedSpecialRoom ? { forcedSpecialRoom } : null);
     loadingScreen.classList.add('hidden');
 
     const wantAutostart = urlParams.get('autostart') === '1';

@@ -1,0 +1,249 @@
+<template id="scene6-title-template">
+  <div data-hf-id="hf-pr33"
+    data-composition-id="scene6-title"
+    data-width="1920"
+    data-height="1080"
+    data-duration="4.5"
+  >
+    <div data-hf-id="hf-lpqi" class="s6-stage">
+      <!-- Slow Ken Burns push-in over hero clay cast concept art -->
+      <img data-hf-id="hf-5ad1" class="s6-bg" src="assets/images/concept_hero_cast.jpg" alt="Clay Alchemist Dungeon Cast" />
+      <div data-hf-id="hf-m96i" class="s6-scrim"></div>
+
+      <!-- Deterministic warm kiln ember motes -->
+      <div data-hf-id="hf-azbj" class="s6-ember" style="left: 12%; top: 88%; width: 11px; height: 11px;"></div>
+      <div data-hf-id="hf-rvc9" class="s6-ember" style="left: 24%; top: 92%; width: 8px; height: 8px;"></div>
+      <div data-hf-id="hf-89f7" class="s6-ember" style="left: 38%; top: 86%; width: 9px; height: 9px;"></div>
+      <div data-hf-id="hf-a1mt" class="s6-ember" style="left: 62%; top: 90%; width: 10px; height: 10px;"></div>
+      <div data-hf-id="hf-advl" class="s6-ember" style="left: 76%; top: 84%; width: 8px; height: 8px;"></div>
+      <div data-hf-id="hf-jy4f" class="s6-ember" style="left: 88%; top: 92%; width: 12px; height: 12px;"></div>
+
+      <!-- Centered Hero Lockup -->
+      <div data-hf-id="hf-mkbq" class="s6-lockup">
+        <!-- Sculpted Clay Alchemy Flask Emblem -->
+        <div data-hf-id="hf-12ve" class="s6-emblem">
+          <svg data-hf-id="hf-dalq" viewBox="0 0 110 110" width="104" height="104">
+            <defs data-hf-id="hf-mh0t">
+              <radialGradient data-hf-id="hf-it3u" id="s6FlaskGlow" cx="40%" cy="35%" r="65%">
+                <stop data-hf-id="hf-c25h" offset="0%" stop-color="#ffe799" />
+                <stop data-hf-id="hf-e910" offset="55%" stop-color="#ff8c24" />
+                <stop data-hf-id="hf-0dtx" offset="100%" stop-color="#c93e18" />
+              </radialGradient>
+            </defs>
+            <circle data-hf-id="hf-dywr" cx="55" cy="55" r="50" fill="rgba(26,18,34,0.88)" stroke="#ffb452" stroke-width="4" />
+            <rect data-hf-id="hf-xxhb" x="44" y="18" width="22" height="10" rx="4" fill="#d9a168" />
+            <path data-hf-id="hf-ri57" d="M 46 28 L 64 28 L 64 44 L 80 72 C 84 80 78 88 68 88 L 42 88 C 32 88 26 80 30 72 L 46 44 Z" fill="url(#s6FlaskGlow)" stroke="#fff0d4" stroke-width="3" stroke-linejoin="round" />
+            <circle data-hf-id="hf-pmo3" cx="48" cy="68" r="5" fill="#fff6d4" opacity="0.7" />
+            <circle data-hf-id="hf-1nhy" cx="62" cy="76" r="3.5" fill="#fff6d4" opacity="0.55" />
+          </svg>
+        </div>
+
+        <div data-hf-id="hf-x33k" class="s6-eyebrow">OUT NOW • PLAY IN BROWSER</div>
+
+        <div data-hf-id="hf-ui8l" class="s6-title-top">CLAY ALCHEMIST</div>
+        <div data-hf-id="hf-3rnw" class="s6-title-bot">DUNGEON</div>
+
+        <div data-hf-id="hf-jkoi" class="s6-rule"></div>
+
+        <div data-hf-id="hf-xv4d" class="s6-tagline">SCULPT • BREW • DETONATE</div>
+
+        <div data-hf-id="hf-m1yv" class="s6-tech-row">
+          <div data-hf-id="hf-kf95" class="s6-tech">THREE.JS</div>
+          <div data-hf-id="hf-emzn" class="s6-tech">BLENDER 5.2</div>
+          <div data-hf-id="hf-u7iz" class="s6-tech">54 CLAY ASSETS</div>
+          <div data-hf-id="hf-nupl" class="s6-tech">WFC DUNGEONS</div>
+        </div>
+      </div>
+    </div>
+
+    <style>
+      [data-composition-id="scene6-title"] .s6-stage {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #120e18;
+      }
+      [data-composition-id="scene6-title"] .s6-bg {
+        position: absolute;
+        inset: 0;
+        width: 1920px;
+        height: 1080px;
+        object-fit: cover;
+        object-position: center 45%;
+        transform-origin: center center;
+      }
+      [data-composition-id="scene6-title"] .s6-scrim {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          ellipse 72% 72% at 50% 50%,
+          rgba(16, 12, 24, 0.56) 0%,
+          rgba(12, 9, 18, 0.82) 70%,
+          rgba(10, 8, 14, 0.94) 100%
+        );
+      }
+      [data-composition-id="scene6-title"] .s6-ember {
+        position: absolute;
+        border-radius: 50%;
+        background: radial-gradient(circle, #ffebb0 0%, #ff8c24 55%, rgba(255, 100, 20, 0) 100%);
+        opacity: 0;
+      }
+      [data-composition-id="scene6-title"] .s6-lockup {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 0 120px;
+      }
+      [data-composition-id="scene6-title"] .s6-emblem {
+        margin-bottom: 18px;
+        filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.6));
+        opacity: 0;
+      }
+      [data-composition-id="scene6-title"] .s6-eyebrow {
+        font-size: 20px;
+        font-weight: 900;
+        letter-spacing: 0.28em;
+        color: #ffd180;
+        margin-bottom: 12px;
+        text-shadow: 0 3px 12px rgba(0, 0, 0, 0.85);
+        opacity: 0;
+      }
+      [data-composition-id="scene6-title"] .s6-title-top {
+        font-size: 112px;
+        font-weight: 900;
+        line-height: 0.96;
+        letter-spacing: 0.01em;
+        color: #fff4df;
+        text-shadow: 0 10px 0 rgba(48, 22, 12, 0.94), 0 22px 48px rgba(0, 0, 0, 0.78);
+        opacity: 0;
+      }
+      [data-composition-id="scene6-title"] .s6-title-bot {
+        font-size: 128px;
+        font-weight: 900;
+        line-height: 0.94;
+        letter-spacing: 0.06em;
+        color: #ff9c34;
+        text-shadow: 0 10px 0 rgba(56, 20, 8, 0.96), 0 24px 52px rgba(0, 0, 0, 0.82);
+        opacity: 0;
+      }
+      [data-composition-id="scene6-title"] .s6-rule {
+        width: 560px;
+        height: 7px;
+        border-radius: 4px;
+        margin: 26px 0 22px;
+        background: linear-gradient(90deg, rgba(255, 148, 46, 0), #ffaa3e 25%, #ffe094 50%, #ffaa3e 75%, rgba(255, 148, 46, 0));
+        transform-origin: center center;
+        transform: scaleX(0);
+      }
+      [data-composition-id="scene6-title"] .s6-tagline {
+        font-size: 34px;
+        font-weight: 900;
+        letter-spacing: 0.34em;
+        color: #fff2d8;
+        text-shadow: 0 4px 16px rgba(0, 0, 0, 0.92);
+        opacity: 0;
+      }
+      [data-composition-id="scene6-title"] .s6-tech-row {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin-top: 34px;
+      }
+      [data-composition-id="scene6-title"] .s6-tech {
+        padding: 10px 22px;
+        border-radius: 999px;
+        background: rgba(24, 18, 34, 0.82);
+        border: 1.5px solid rgba(255, 192, 108, 0.56);
+        font-size: 16px;
+        font-weight: 800;
+        letter-spacing: 0.16em;
+        color: #ffdfa8;
+        opacity: 0;
+      }
+    </style>
+
+    <script>
+      (function () {
+        const root = '[data-composition-id="scene6-title"] ';
+        const tl = gsap.timeline({ paused: true });
+
+        // Slow cinematic Ken Burns push-in over the hero cast
+        tl.fromTo(
+          root + ".s6-bg",
+          { scale: 1.0 },
+          { scale: 1.12, duration: 4.5, ease: "none" },
+          0,
+        );
+
+        // Emblem + eyebrow + title lockup slam in cleanly
+        tl.fromTo(
+          root + ".s6-emblem",
+          { opacity: 0, scale: 0.5, rotation: -14 },
+          { opacity: 1, scale: 1, rotation: 0, duration: 0.5, ease: "back.out(1.7)" },
+          0.12,
+        );
+        tl.fromTo(
+          root + ".s6-eyebrow",
+          { opacity: 0, y: 14 },
+          { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" },
+          0.26,
+        );
+        tl.fromTo(
+          root + ".s6-title-top",
+          { opacity: 0, y: 36, scale: 0.92 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.48, ease: "back.out(1.4)" },
+          0.36,
+        );
+        tl.fromTo(
+          root + ".s6-title-bot",
+          { opacity: 0, y: 42, scale: 1.12 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.52, ease: "back.out(1.5)" },
+          0.52,
+        );
+        tl.to(root + ".s6-rule", {
+          scaleX: 1,
+          duration: 0.5,
+          ease: "power3.out",
+        }, 0.78);
+        tl.fromTo(
+          root + ".s6-tagline",
+          { opacity: 0, y: 18 },
+          { opacity: 1, y: 0, duration: 0.42, ease: "power3.out" },
+          0.92,
+        );
+        tl.fromTo(
+          root + ".s6-tech",
+          { opacity: 0, y: 16, scale: 0.9 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.34, stagger: 0.08, ease: "back.out(1.6)" },
+          1.15,
+        );
+
+        // Deterministic warm embers rising smoothly
+        document.querySelectorAll(root + ".s6-ember").forEach((el, i) => {
+          const driftX = (i % 2 === 0 ? 1 : -1) * (32 + i * 7);
+          const driftY = -(240 + i * 40);
+          tl.fromTo(
+            el,
+            { opacity: 0, y: 0, x: 0, scale: 0.6 },
+            { opacity: 0.85, y: driftY * 0.55, x: driftX * 0.55, scale: 1.2, duration: 1.9, ease: "power1.out" },
+            0.1 + i * 0.25,
+          );
+          tl.to(
+            el,
+            { opacity: 0, y: driftY, x: driftX, scale: 0.35, duration: 1.7, ease: "power1.in" },
+            2.0 + i * 0.25,
+          );
+        });
+
+        tl.set({}, {}, 4.5);
+        window.__timelines = window.__timelines || {};
+        window.__timelines["scene6-title"] = tl;
+      })();
+    </script>
+  </div>
+</template>

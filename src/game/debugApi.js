@@ -32,6 +32,7 @@ export function attachDebugApi(ctx) {
       ctx.scene.overrideMaterial = null;
       ctx.scene.background = new THREE.Color(0x13111a);
     }
+    ctx.markRenderDirty?.(true);
   };
 
   const setCleanMode = (flag) => {
@@ -147,6 +148,24 @@ export function attachDebugApi(ctx) {
         pos: new THREE.Vector3(ex.x + 2.6, 5.2, ex.z + 4.4),
         target: new THREE.Vector3(ex.x, 0.6, ex.z),
       };
+    } else if (preset === 'special') {
+      const srState = ctx.entities.specialRooms?.getDebugState?.() || null;
+      let cx = srState?.worldX;
+      let cz = srState?.worldZ;
+      if (!Number.isFinite(cx) || !Number.isFinite(cz)) {
+        const srLayout = layout?.specialRoom;
+        if (srLayout && layout?.toWorld) {
+          const w = layout.toWorld(srLayout.centerTx, srLayout.centerTz);
+          cx = w.x;
+          cz = w.z;
+        }
+      }
+      if (Number.isFinite(cx) && Number.isFinite(cz)) {
+        overrideCam = {
+          pos: new THREE.Vector3(cx - 6.8, 7.6, cz + 8.4),
+          target: new THREE.Vector3(cx, 0.65, cz),
+        };
+      }
     } else if (preset === 'thief' && ctx.entities.thief) {
       const th = ctx.entities.thief;
       overrideCam = {
@@ -186,6 +205,7 @@ export function attachDebugApi(ctx) {
       ctx.camera.position.copy(overrideCam.pos);
       ctx.camera.lookAt(overrideCam.target);
     }
+    ctx.markRenderDirty?.(true);
   };
 
   const triggerShowcaseExplosion = () => {
@@ -195,6 +215,7 @@ export function attachDebugApi(ctx) {
     ctx.entities.detonateAt(tx, tz, 3.2, 55, 'breach', true, false);
     ctx.entities.detonateAt(tx - 1.4, tz - 0.8, 2.2, 35, 'ember', false, false);
     ctx.effects.update(0.08, ctx.camera);
+    ctx.markRenderDirty?.(true);
   };
 
   const triggerRoomCollapse = (roomId = null) => {
@@ -209,6 +230,7 @@ export function attachDebugApi(ctx) {
     });
     if (ok) {
       ctx.perfMonitor?.recordEvent?.(`room_collapse:${room.id}`);
+      ctx.markRenderDirty?.(true);
     }
     ctx.effects.update(0.08, ctx.camera);
     return ok;
@@ -234,6 +256,7 @@ export function attachDebugApi(ctx) {
       ctx.dungeon.crackedWalls,
     );
     ctx.effects.update(0.016, ctx.camera);
+    ctx.markRenderDirty?.(true);
     const breachMs = performance.now() - t0;
     ctx.recordBreachFrameMs?.(breachMs);
     ctx.perfMonitor?.recordEvent?.(`wall_breach (${Math.round(breachMs)}ms)`);
@@ -345,6 +368,21 @@ export function attachDebugApi(ctx) {
     }
   };
 
+  const triggerSpecialTest = (mode = 'ignite') => {
+    const srm = ctx.entities.specialRooms;
+    if (!srm) return null;
+    const st = srm.getDebugState?.();
+    if (!st) return null;
+    if (mode === 'temper' || mode === 'interact') {
+      if (st.type === 'master_kiln' && !st.tempered) {
+        srm.applyKilnTemper?.('ember_dmg');
+      }
+    } else {
+      srm.onPotionLanded?.(st.worldX, st.worldZ, 'gas');
+    }
+    return srm.getDebugState?.() || null;
+  };
+
   const getTrapSummary = () => (
     ctx.entities.traps?.getDebugSummary?.() || {
       count: 0,
@@ -422,6 +460,7 @@ export function attachDebugApi(ctx) {
       voidCapsCount: ctx.dungeon.voidCapsCount || 0,
       minimapVisitedCount: ctx.minimap?.getVisitedCount?.() ?? 0,
       uniqueGameplayVoices,
+      specialRoom: ctx.entities.specialRooms?.getDebugState?.() || null,
       wfcMeta: ctx.dungeon.layout?.wfcMeta || null,
       playerPos: ctx.entities.player
         ? { x: ctx.entities.player.x, z: ctx.entities.player.z, hp: ctx.entities.player.hp, maxHp: ctx.entities.player.maxHp }
@@ -514,6 +553,15 @@ export function attachDebugApi(ctx) {
       },
       stats: { ...ctx.entities.stats },
       activeProjectiles: ctx.entities.projectiles.length,
+      bouncingProjectiles: ctx.entities.projectiles.filter((p) => p.bouncing).length,
+      hoveredInteractTarget: ctx.entities.hoveredInteractTarget
+        ? {
+            kind: ctx.entities.hoveredInteractTarget.kind,
+            x: ctx.entities.hoveredInteractTarget.ref.x,
+            z: ctx.entities.hoveredInteractTarget.ref.z,
+          }
+        : null,
+      interactHandVisible: Boolean(ctx.entities.interactHandGroup?.visible),
       activePuffs: ctx.effects.puffs.length,
       activeDebris: ctx.effects.debris.length,
       loadedModels: ctx.assets.loadedNames.length,
@@ -547,6 +595,7 @@ export function attachDebugApi(ctx) {
     openRecipeBook,
     triggerExitScreen,
     quitToTitle,
+    triggerSpecialTest,
     spawnTestCoinsNearThief,
     interactChest,
     loadSeed: (seed) => ctx.loadSeed?.(seed),
@@ -563,7 +612,7 @@ export function attachDebugApi(ctx) {
     simulatePerfIssue: (code = 'sustained_low_fps') => ctx.simulatePerfIssue?.(code),
     getOverrideCam: () => overrideCam,
     triggerThrowAnim,
-    throwAt: (x, z, id = 'breach') => ctx.entities.throwPotion(x, z, id, false),
+    throwAt: (x, z, id = 'breach', bouncing = false) => ctx.entities.throwPotion(x, z, id, false, bouncing),
   };
 
   return {

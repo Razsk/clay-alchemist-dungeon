@@ -64,6 +64,11 @@ const FLOOR_THEMES = [
   { id: 'obsidian', name: 'Obsidian Vault', floorTint: 0xc8c2dc, wallTint: 0x9c96b2, fogHex: 0x100e1c },
 ];
 
+export const SPECIAL_ROOM_TYPES = ['master_kiln'];
+export const SPECIAL_ROOM_NAMES = {
+  master_kiln: 'The Master Kiln',
+};
+
 /** Seeded mulberry32 PRNG */
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -931,10 +936,87 @@ export function generateWfcFloor(floorNum = 1, seed = null, options = {}) {
     }
   }
 
+  // 4b. Special Room Framework (exactly 1 unique non-entry, non-exit, non-secret, non-destructible chamber per floor)
+  const forcedSpecial = options && options.forcedSpecialRoom;
+  let specialType = null;
+  if (forcedSpecial && SPECIAL_ROOM_TYPES.includes(forcedSpecial)) {
+    specialType = forcedSpecial;
+  } else if (SPECIAL_ROOM_TYPES.length > 0) {
+    // Deterministic shuffled bag keyed to the base run seed so consecutive floors cycle without repeats
+    const bagBase = String(seed === null || seed === undefined || seed === '' ? floorSeedStr : seed)
+      .replace(/-\d+$/, '');
+    const bagRng = mulberry32(normalizeSeed(bagBase) ^ 0x51a7f3c9);
+    const bag = shuffleInPlace([...SPECIAL_ROOM_TYPES], bagRng);
+    specialType = bag[(Math.max(1, floorNum) - 1) % bag.length];
+  }
+
+  let specialTargetRoom = null;
+  let specialCenter = null;
+  const specialProps = [];
+  if (specialType) {
+    let eligible = rooms.filter((r) => !r._isEntry && !r._isExit && !r.secret && !r.destructible);
+    if (eligible.length === 0) {
+      eligible = rooms.filter((r) => !r._isEntry && !r._isExit && !r.secret);
+    }
+    const reachableEligible = eligible.filter((r) => {
+      const cx = Math.round((r.x0 + r.x1) * 0.5);
+      const cz = Math.round((r.z0 + r.z1) * 0.5);
+      return distFromSpawn.has(tileKey(cx, cz));
+    });
+    const pickPool = reachableEligible.length > 0 ? reachableEligible : eligible;
+    if (pickPool.length > 0) {
+      pickPool.sort((a, b) => {
+        const aCx = (a.x0 + a.x1) * 0.5;
+        const aCz = (a.z0 + a.z1) * 0.5;
+        const bCx = (b.x0 + b.x1) * 0.5;
+        const bCz = (b.z0 + b.z1) * 0.5;
+        const aDist = distToSpawn(aCx, aCz);
+        const bDist = distToSpawn(bCx, bCz);
+        // Prefer an engaging early/mid room (not too far behind the exit)
+        const aScore = Math.abs(aDist - 11);
+        const bScore = Math.abs(bDist - 11);
+        return aScore - bScore;
+      });
+      specialTargetRoom = pickPool[0];
+      specialTargetRoom.special = specialType;
+      specialTargetRoom.name = SPECIAL_ROOM_NAMES[specialType];
+
+      const cx = Math.round((specialTargetRoom.x0 + specialTargetRoom.x1) * 0.5);
+      const cz = Math.round((specialTargetRoom.z0 + specialTargetRoom.z1) * 0.5);
+      specialCenter = { tx: cx, tz: cz };
+      reserve(cx, cz);
+
+      const freeCorners = shuffleInPlace(
+        cornerTilesOf(specialTargetRoom).filter((t) => !isReserved(t.tx, t.tz) && distFromSpawn.has(tileKey(t.tx, t.tz))),
+        rng,
+      );
+      const freeOther = shuffleInPlace(
+        interiorTilesOf(specialTargetRoom).filter((t) => !isReserved(t.tx, t.tz) && (t.tx !== cx || t.tz !== cz)),
+        rng,
+      );
+      const propSpots = [...freeCorners, ...freeOther];
+
+      if (specialType === 'master_kiln') {
+        specialProps.push({ slug: 'kiln_furnace', tx: cx, tz: cz, rotY: 0, role: 'furnace' });
+        if (propSpots[0]) {
+          const p = propSpots[0];
+          reserve(p.tx, p.tz);
+          specialProps.push({ slug: 'clay_crucible', tx: p.tx, tz: p.tz, rotY: 0, role: 'crucible' });
+        }
+        if (propSpots[1]) {
+          const p = propSpots[1];
+          reserve(p.tx, p.tz);
+          const rotY = p.tz === specialTargetRoom.z0 ? 0 : (p.tz === specialTargetRoom.z1 ? Math.PI : Math.PI * 0.5);
+          specialProps.push({ slug: 'drying_rack', tx: p.tx, tz: p.tz, rotY, role: 'rack' });
+        }
+      }
+    }
+  }
+
   // 5. Solid Decorative Pillars (sparse, only in roomy non-volatile non-secret chambers)
   const pillars = [];
   for (const r of rooms) {
-    if (r._isEntry || r._isExit || r.destructible || r.secret) continue;
+    if (r._isEntry || r._isExit || r.destructible || r.secret || r.special) continue;
     const corners = shuffleInPlace(cornerTilesOf(r), rng);
     let placed = 0;
     for (const c of corners) {
@@ -980,7 +1062,7 @@ export function generateWfcFloor(floorNum = 1, seed = null, options = {}) {
   const tables = [];
   const entryRoom = rooms.find((r) => r._isEntry);
   const exitRoom = rooms.find((r) => r._isExit);
-  const midRoomCandidates = rooms.filter((r) => !r._isEntry && !r._isExit && !r.secret);
+  const midRoomCandidates = rooms.filter((r) => !r._isEntry && !r._isExit && !r.secret && !r.special);
   midRoomCandidates.sort((a, b) => {
     const aCx = (a.x0 + a.x1) * 0.5;
     const aCz = (a.z0 + a.z1) * 0.5;
@@ -1420,9 +1502,21 @@ export function generateWfcFloor(floorNum = 1, seed = null, options = {}) {
   };
 
   // Strip internal underscore fields from public room objects
-  const publicRooms = rooms.map(({ id, name, x0, z0, x1, z1, destructible, destroyed, secret, safeCenter }) => ({
-    id, name, x0, z0, x1, z1, destructible, destroyed, secret, safeCenter,
+  const publicRooms = rooms.map(({ id, name, x0, z0, x1, z1, destructible, destroyed, secret, safeCenter, special }) => ({
+    id, name, x0, z0, x1, z1, destructible, destroyed, secret, safeCenter, special: special || null,
   }));
+
+  const specialRoom = specialTargetRoom
+    ? {
+        id: specialTargetRoom.id,
+        type: specialType,
+        name: SPECIAL_ROOM_NAMES[specialType],
+        room: publicRooms.find((pr) => pr.id === specialTargetRoom.id) || null,
+        centerTx: specialCenter.tx,
+        centerTz: specialCenter.tz,
+        props: specialProps,
+      }
+    : null;
 
   const toWorld = (tx, tz) => ({
     x: (tx - W / 2 + 0.5) * TILE_SIZE,
@@ -1440,6 +1534,7 @@ export function generateWfcFloor(floorNum = 1, seed = null, options = {}) {
     seed: floorSeedStr,
     tiles,
     rooms: publicRooms,
+    specialRoom,
     toWorld,
     playerSpawn,
     exitTile,

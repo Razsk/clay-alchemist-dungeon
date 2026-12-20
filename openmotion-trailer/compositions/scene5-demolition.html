@@ -1,0 +1,276 @@
+<template id="scene5-demolition-template">
+  <div data-hf-id="hf-qj5m"
+    data-composition-id="scene5-demolition"
+    data-width="1920"
+    data-height="1080"
+    data-duration="5"
+  >
+    <div data-hf-id="hf-48l1" class="s5-stage">
+      <!-- Reveal layer (fades in after shockwave detonation beat at 2.8s) -->
+      <div data-hf-id="hf-7b3b" class="s5-ruins-wrap">
+        <img data-hf-id="hf-dis7" class="s5-ruins-img" src="assets/images/room_demolition_broken_walls.png" alt="Demolished Room Ruins" />
+        <div data-hf-id="hf-g1lv" class="s5-ruins-scrim"></div>
+      </div>
+
+      <!-- Bottom scrim over shot_5 live detonation -->
+      <div data-hf-id="hf-fomd" class="s5-scrim"></div>
+
+      <!-- Expanding amber shockwave rings timed to shot_5 keystone blast -->
+      <div data-hf-id="hf-j4or" class="s5-shockwave s5-sw-1"></div>
+      <div data-hf-id="hf-8974" class="s5-shockwave s5-sw-2"></div>
+      <div data-hf-id="hf-9k5c" class="s5-blast-flash"></div>
+
+      <!-- Phase A headline (0.0s - 2.15s) -->
+      <div data-hf-id="hf-zh8g" class="s5-phase-a">
+        <div data-hf-id="hf-cwp2" class="s5-kicker">VOLATILE KEYSTONE PILLAR</div>
+        <div data-hf-id="hf-h6sl" class="s5-big-a">SHATTER THE KEYSTONE</div>
+      </div>
+
+      <!-- Phase B headline (2.25s - 4.75s) -->
+      <div data-hf-id="hf-acq3" class="s5-phase-b">
+        <div data-hf-id="hf-9qor" class="s5-tag-b">PERMANENT BROKEN-WALL RUINS</div>
+        <div data-hf-id="hf-ibqr" class="s5-big-b">DEMOLISH ENTIRE ROOMS!</div>
+      </div>
+
+      <!-- Boss Cameo Card (2.95s - 4.75s) -->
+      <div data-hf-id="hf-vtst" class="s5-boss-card">
+        <img data-hf-id="hf-0otu" src="assets/images/boss_kiln_overseer.png" alt="Kiln Overseer Boss" />
+        <div data-hf-id="hf-vf2n" class="s5-boss-info">
+          <div data-hf-id="hf-nire" class="s5-boss-kicker">EVERY 3RD FLOOR</div>
+          <div data-hf-id="hf-nnvh" class="s5-boss-name">KILN OVERSEER</div>
+        </div>
+      </div>
+    </div>
+
+    <style>
+      [data-composition-id="scene5-demolition"] .s5-stage {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+      }
+      [data-composition-id="scene5-demolition"] .s5-ruins-wrap {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        overflow: hidden;
+      }
+      [data-composition-id="scene5-demolition"] .s5-ruins-img {
+        width: 1920px;
+        height: 1080px;
+        object-fit: cover;
+        transform-origin: center center;
+      }
+      [data-composition-id="scene5-demolition"] .s5-ruins-scrim {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          180deg,
+          rgba(14, 10, 20, 0.35) 0%,
+          rgba(14, 10, 20, 0.08) 45%,
+          rgba(14, 10, 20, 0.85) 100%
+        );
+      }
+      [data-composition-id="scene5-demolition"] .s5-scrim {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          180deg,
+          rgba(14, 10, 20, 0.25) 0%,
+          rgba(14, 10, 20, 0) 40%,
+          rgba(14, 10, 20, 0.78) 100%
+        );
+      }
+      [data-composition-id="scene5-demolition"] .s5-shockwave {
+        position: absolute;
+        left: 960px;
+        top: 500px;
+        width: 240px;
+        height: 240px;
+        margin-left: -120px;
+        margin-top: -120px;
+        border-radius: 50%;
+        border: 14px solid #ffb444;
+        box-shadow: 0 0 60px rgba(255, 130, 32, 0.85), inset 0 0 40px rgba(255, 220, 120, 0.7);
+        opacity: 0;
+      }
+      [data-composition-id="scene5-demolition"] .s5-sw-2 {
+        border-width: 8px;
+        border-color: #d676ff;
+        box-shadow: 0 0 50px rgba(204, 108, 255, 0.8);
+      }
+      [data-composition-id="scene5-demolition"] .s5-blast-flash {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle at 50% 48%, rgba(255, 240, 195, 0.96), rgba(255, 138, 36, 0.88) 45%, rgba(160, 42, 14, 0.7) 100%);
+        opacity: 0;
+      }
+      [data-composition-id="scene5-demolition"] .s5-phase-a {
+        position: absolute;
+        left: 90px;
+        bottom: 84px;
+        padding: 20px 32px;
+        border-radius: 18px;
+        background: rgba(24, 16, 32, 0.86);
+        border: 2px solid rgba(206, 118, 255, 0.75);
+        border-left: 10px solid #c66bff;
+        opacity: 0;
+      }
+      [data-composition-id="scene5-demolition"] .s5-kicker {
+        font-size: 17px;
+        font-weight: 900;
+        letter-spacing: 0.22em;
+        color: #dfa6ff;
+        margin-bottom: 6px;
+      }
+      [data-composition-id="scene5-demolition"] .s5-big-a {
+        font-size: 58px;
+        font-weight: 900;
+        color: #fff3df;
+        line-height: 1;
+      }
+      [data-composition-id="scene5-demolition"] .s5-phase-b {
+        position: absolute;
+        left: 90px;
+        bottom: 78px;
+        max-width: 1120px;
+        transform-origin: left bottom;
+        opacity: 0;
+      }
+      [data-composition-id="scene5-demolition"] .s5-tag-b {
+        display: inline-block;
+        padding: 8px 18px;
+        border-radius: 10px;
+        background: rgba(208, 56, 36, 0.92);
+        border: 2px solid rgba(255, 198, 128, 0.72);
+        font-size: 18px;
+        font-weight: 900;
+        letter-spacing: 0.18em;
+        color: #fff4df;
+        margin-bottom: 12px;
+      }
+      [data-composition-id="scene5-demolition"] .s5-big-b {
+        font-size: 86px;
+        font-weight: 900;
+        line-height: 0.98;
+        color: #ffe8c2;
+        text-shadow: 0 8px 0 rgba(48, 14, 10, 0.92), 0 18px 42px rgba(0, 0, 0, 0.78);
+      }
+      [data-composition-id="scene5-demolition"] .s5-boss-card {
+        position: absolute;
+        right: 84px;
+        bottom: 78px;
+        width: 440px;
+        border-radius: 22px;
+        overflow: hidden;
+        background: rgba(22, 16, 30, 0.94);
+        border: 3px solid rgba(255, 134, 68, 0.88);
+        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.68);
+        opacity: 0;
+      }
+      [data-composition-id="scene5-demolition"] .s5-boss-card img {
+        display: block;
+        width: 100%;
+        height: 220px;
+        object-fit: cover;
+        object-position: center 48%;
+      }
+      [data-composition-id="scene5-demolition"] .s5-boss-info {
+        padding: 14px 20px;
+        background: linear-gradient(90deg, rgba(168, 42, 24, 0.9), rgba(40, 18, 28, 0.95));
+      }
+      [data-composition-id="scene5-demolition"] .s5-boss-kicker {
+        font-size: 14px;
+        font-weight: 900;
+        letter-spacing: 0.2em;
+        color: #ffd48c;
+      }
+      [data-composition-id="scene5-demolition"] .s5-boss-name {
+        font-size: 28px;
+        font-weight: 900;
+        color: #fff6e6;
+      }
+    </style>
+
+    <script>
+      (function () {
+        const root = '[data-composition-id="scene5-demolition"] ';
+        const tl = gsap.timeline({ paused: true });
+
+        // Phase A: Before detonation
+        tl.fromTo(
+          root + ".s5-phase-a",
+          { opacity: 0, x: -46 },
+          { opacity: 1, x: 0, duration: 0.4, ease: "power3.out" },
+          0.16,
+        );
+        tl.to(root + ".s5-phase-a", { opacity: 0, duration: 0.2 }, 1.95);
+
+        // Detonation beat (~2.15s local, synced to Keystone blast!)
+        tl.fromTo(
+          root + ".s5-blast-flash",
+          { opacity: 0 },
+          { opacity: 0.72, duration: 0.08, ease: "power3.out", immediateRender: false },
+          2.1,
+        );
+        tl.to(root + ".s5-blast-flash", { opacity: 0, duration: 0.32, ease: "power2.in" }, 2.18);
+
+        tl.fromTo(
+          root + ".s5-sw-1",
+          { opacity: 0.95, scale: 0.4 },
+          { opacity: 0, scale: 9.2, duration: 0.72, ease: "power2.out", immediateRender: false },
+          2.12,
+        );
+        tl.fromTo(
+          root + ".s5-sw-2",
+          { opacity: 0.9, scale: 0.25 },
+          { opacity: 0, scale: 7.4, duration: 0.65, ease: "power2.out", immediateRender: false },
+          2.22,
+        );
+
+        // Giant Phase B impact headline slams in
+        tl.fromTo(
+          root + ".s5-phase-b",
+          { opacity: 0, scale: 1.24, y: 28 },
+          { opacity: 1, scale: 1, y: 0, duration: 0.4, ease: "back.out(1.7)" },
+          2.28,
+        );
+
+        // Quick flash reveal into high-res broken-wall ruins screenshot at 2.85s
+        tl.fromTo(
+          root + ".s5-blast-flash",
+          { opacity: 0 },
+          { opacity: 0.58, duration: 0.08, immediateRender: false },
+          2.8,
+        );
+        tl.to(root + ".s5-blast-flash", { opacity: 0, duration: 0.26 }, 2.88);
+        tl.set(root + ".s5-ruins-wrap", { opacity: 1 }, 2.86);
+        tl.fromTo(
+          root + ".s5-ruins-img",
+          { scale: 1.03 },
+          { scale: 1.12, duration: 2.15, ease: "none" },
+          2.86,
+        );
+
+        // Floor 3 Boss cameo card slides in on the right
+        tl.fromTo(
+          root + ".s5-boss-card",
+          { opacity: 0, x: 70, rotation: 2.5, scale: 0.92 },
+          { opacity: 1, x: 0, rotation: 0, scale: 1, duration: 0.44, ease: "back.out(1.4)" },
+          3.08,
+        );
+
+        // Clean exit before title card flash cut
+        tl.to(
+          root + ".s5-phase-b, " + root + ".s5-boss-card",
+          { opacity: 0, duration: 0.22, ease: "power2.in" },
+          4.72,
+        );
+
+        tl.set({}, {}, 5);
+        window.__timelines = window.__timelines || {};
+        window.__timelines["scene5-demolition"] = tl;
+      })();
+    </script>
+  </div>
+</template>

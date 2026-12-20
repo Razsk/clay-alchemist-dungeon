@@ -315,6 +315,19 @@
       </div>
     </div>
 
+    <!-- Reusable Special Room Choice Modal -->
+    <div id="special-modal" class="overlay-card modal-card special-card hidden" role="dialog" aria-modal="true" aria-labelledby="special-modal-title">
+      <div class="modal-head">
+        <div>
+          <div id="special-modal-badge" class="clay-badge compact">SPECIAL CHAMBER</div>
+          <h2 id="special-modal-title">The Master Kiln</h2>
+        </div>
+        <button id="btn-close-special" class="clay-icon-btn" type="button" aria-label="Close Chamber Modal">✕</button>
+      </div>
+      <p id="special-modal-subtitle" class="subtitle special-subtitle">Choose one blessing to temper your flasks for this floor.</p>
+      <div id="special-modal-choices" class="special-choices-grid"></div>
+    </div>
+
     <!-- Pause Menu Overlay -->
     <div id="pause-overlay" class="overlay-card pause-card hidden">
       <div class="clay-badge">WORKSHOP PAUSED</div>
@@ -357,11 +370,12 @@
           <div class="guide-grid">
             <div class="guide-item"><kbd>WASD</kbd> / <kbd>L-Stick</kbd><span>Camera-relative move (blocks when rooted)</span></div>
             <div class="guide-item"><kbd>Mouse</kbd> + <kbd>LMB</kbd><span>360° twin-stick aim &amp; throw (reflects off walls!)</span></div>
+            <div class="guide-item"><kbd>MMB Click</kbd><span>Throw potion in <b>Bouncing Mode</b> (without scrolling — ricochets off walls until hitting a goblin, you, an urn, or a chest!)</span></div>
             <div class="guide-item"><kbd>Arrows</kbd> / <kbd>R-Stick</kbd><span>Stick aim &amp; auto-throw</span></div>
             <div class="guide-item"><kbd>Q</kbd><kbd>E</kbd> / <kbd>RMB Drag</kbd><span>Orbit diorama camera (walls auto-cutaway)</span></div>
             <div class="guide-item"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> / <kbd>Tab</kbd><span>Select Ember, Cluster, Breach, or Gas flask</span></div>
             <div class="guide-item"><kbd>5</kbd> / <kbd>6</kbd><span>Drink Healing Elixir [5] • Deploy Ward Kit [6]</span></div>
-            <div class="guide-item"><kbd>F</kbd><span>Open Chest • Alchemy Station • Disarm Trap</span></div>
+            <div class="guide-item"><kbd>F</kbd> / <kbd>LMB</kbd><span>Open Chest • Alchemy Station • Disarm Trap (click when close &amp; hovering)</span></div>
             <div class="guide-item"><kbd>Space</kbd> / <kbd>Shift</kbd><span>Clay roll dash (dodges spikes &amp; self-blasts!)</span></div>
             <div class="guide-item"><kbd>R</kbd><span>Reset camera angle</span></div>
             <div class="guide-item"><kbd>Esc</kbd> / <kbd>P</kbd><span>Pause &amp; workshop menu</span></div>
@@ -377,6 +391,7 @@
             <li><span class="dot-tag gas"></span><b>Gas Cloud [4] (4.2s CD):</b> 6.5s toxic fog (14 dmg/s, slows foes, snuffs Flame Vents) &amp; flash-ignites from Ember, Flame Vents, or Braziers! <i>Con:</i> hurts you inside too.</li>
             <li><span class="dot-tag gold"></span><b>Cooldowns &amp; Charge Bypass:</b> Every flask has a free recharge timer. Gather 4 sculpted materials or craft charges at an <b>Alchemy Station [F]</b> to fire immediately during cooldown!</li>
             <li><span class="dot-tag iron"></span><b>Friendly Fire, Wall Bounces &amp; Low Cover:</b> Tall walls ricochet flasks (watch the bounced aim arc!). <b>Sarcophagi, Braziers &amp; Tables</b> block footsteps but let you lob flasks clean over them! A <b>red reticle ring</b> warns you're inside your own blast radius.</li>
+            <li><span class="dot-tag gold"></span><b>Bouncing Mode (Middle Click):</b> Click the <b>middle mouse button</b> without scrolling to throw any flask in continuous <b>Bouncing Mode</b>. It hops across the floor and ricochets off walls indefinitely until it hits a <b>goblin</b>, <b>you</b>, an <b>urn</b>, or a <b>chest</b> — watch out for rebounds!</li>
             <li><span class="dot-tag heal"></span><b>Chests, Elixirs [5] &amp; Ward Kits [6]:</b> Open chests with <kbd>F</kbd> for 100% loot (blasting loses ~half). First cooldown refresh at each Workbench is free; repeat refreshes spend 1 Sulfur (or Iron).</li>
           </ul>
         </div>

@@ -194,6 +194,45 @@ export class MinimapOverlay {
       }
     }
 
+    // Special Room marker (glowing golden star once center or within 2 tiles visited)
+    const sr = layout.specialRoom;
+    if (sr && Number.isFinite(sr.centerTx) && Number.isFinite(sr.centerTz)) {
+      let srSeen = false;
+      for (let dz = -2; dz <= 2 && !srSeen; dz++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const ntx = sr.centerTx + dx;
+          const ntz = sr.centerTz + dz;
+          if (ntx < 0 || ntz < 0 || ntx >= W || ntz >= H) continue;
+          if (dx * dx + dz * dz <= 4 && this.visited.has(ntz * W + ntx)) {
+            srSeen = true;
+            break;
+          }
+        }
+      }
+      if (srSeen) {
+        const pos = toPx(sr.centerTx, sr.centerTz);
+        const outerR = Math.max(4.4, scale * 1.05) + Math.sin(this._pulseTime * 3.8) * 0.55;
+        const innerR = outerR * 0.46;
+        ctx.save();
+        ctx.fillStyle = '#ffd64a';
+        ctx.strokeStyle = '#3d2204';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const ang = -Math.PI * 0.5 + (i * Math.PI) / 5;
+          const r = i % 2 === 0 ? outerR : innerR;
+          const px = pos.x + Math.cos(ang) * r;
+          const py = pos.y + Math.sin(ang) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     // Discovered Exit Portal (glowing cyan diamond)
     if (this.portalDiscovered && dungeon?.exitPos) {
       const et = this._worldToTile(dungeon.exitPos.x, dungeon.exitPos.z);
