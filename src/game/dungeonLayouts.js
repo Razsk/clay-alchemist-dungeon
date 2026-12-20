@@ -9,6 +9,6 @@ import { generateWfcFloor, incrementSeedForFloor } from './wfcDungeon.js';
 export const TILE_SIZE = 2.0;
 export { incrementSeedForFloor };
 
-export function createFloorLayout(floorNum = 1, seed = null) {
-  return generateWfcFloor(floorNum, seed);
+export function createFloorLayout(floorNum = 1, seed = null, options = {}) {
+  return generateWfcFloor(floorNum, seed, options);
 }

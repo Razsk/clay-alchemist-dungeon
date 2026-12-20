@@ -364,6 +364,11 @@ def export_asset(slug, all_objs=None, save_blend=True):
         export_texcoords=True,
         export_normals=True,
         export_materials='EXPORT',
+        export_animations=True,
+        export_animation_mode='NLA_TRACKS',
+        export_nla_strips=True,
+        export_force_sampling=True,
+        export_def_bones=False,
     )
     bmin, bmax = get_world_bbox(all_objs)
     tris = sum(sum(max(0, len(p.vertices) - 2) for p in o.data.polygons) for o in all_objs if o.type == 'MESH')

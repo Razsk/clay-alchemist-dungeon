@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { quantizeTime } from './animTiming.js';
 
 /**
  * Lightweight single-renderer 3D stop-motion turntable preview shared by
@@ -124,7 +125,7 @@ export class RecipePreview3D {
     const step = Number.isFinite(dt) ? Math.max(0, Math.min(0.1, dt)) : 0;
     this._time += step;
     // 12-fps stop-motion turntable spin + subtle ceramic bob
-    const snapped = Math.floor(this._time * 12) / 12;
+    const snapped = quantizeTime(this._time);
     this.pivot.rotation.y = snapped * 1.15;
     this.pivot.position.y = Math.sin(snapped * 2.4) * 0.06;
     this.renderer.render(this.scene, this.camera);

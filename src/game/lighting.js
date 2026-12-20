@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { quantizeTime } from './animTiming.js';
 
 /**
  * Stop-motion tabletop studio lighting rig + subtle UnrealBloom post-processing.
@@ -107,7 +108,7 @@ export function createLightingRig(scene, renderer) {
       keyLight.target.updateMatrixWorld();
 
       // Update closest 6 torches with subtle 12-fps stop-motion flicker (intensity=0 when inactive)
-      const stepTime = Math.floor(time * 12) / 12;
+      const stepTime = quantizeTime(time);
       if (activeTorches && activeTorches.length > 0) {
         const sorted = activeTorches
           .filter((t) => !t.destroyed)

@@ -27,6 +27,9 @@ export class TwinStickControls {
     this.cameraPitch = 0.84; // ~48° tabletop diorama elevation
     this.targetPitch = 0.84;
     this.zoomDist = 17.5;
+    this.autoTurnCamera = false;
+    this.autoTurnSpeed = 0.65;
+    this._manualCamCooldown = 0;
 
     this.selectedPotion = 'ember';
     this.dashRequested = false;
@@ -59,6 +62,17 @@ export class TwinStickControls {
       this.clearInputs();
     }
     this.uiBlocked = blocked;
+  }
+
+  setAutoTurnCamera(flag) {
+    this.autoTurnCamera = Boolean(flag);
+  }
+
+  setAutoTurnSpeed(radPerSec) {
+    const parsed = Number(radPerSec);
+    this.autoTurnSpeed = Number.isFinite(parsed)
+      ? Math.max(0.15, Math.min(2.0, parsed))
+      : 0.65;
   }
 
   _isTypingInField(target) {
@@ -107,8 +121,14 @@ export class TwinStickControls {
       }
       if (e.code === 'Tab') this.cyclePotion(1);
       if (e.code === 'KeyR') {
+        const deltaFromDefault = Math.atan2(
+          Math.sin(this.cameraYaw - this.defaultYaw),
+          Math.cos(this.cameraYaw - this.defaultYaw),
+        );
+        this.cameraYaw = this.defaultYaw + deltaFromDefault;
         this.targetYaw = this.defaultYaw;
         this.targetPitch = 0.84;
+        this._manualCamCooldown = 0.6;
       }
       if (this.onInteract) this.onInteract();
     });
@@ -129,6 +149,7 @@ export class TwinStickControls {
         this.targetPitch = Math.max(0.55, Math.min(1.18, this.targetPitch + dy * 0.005));
         this.lastDragX = e.clientX;
         this.lastDragY = e.clientY;
+        this._manualCamCooldown = 0.45;
       }
     });
 
@@ -183,18 +204,36 @@ export class TwinStickControls {
   }
 
   update(dt) {
+    this._manualCamCooldown = Math.max(0, this._manualCamCooldown - dt);
+
     if (!this.uiBlocked) {
       // Keyboard camera rotation (Q / E)
       const rotSpeed = 1.95;
-      if (this.keys.has('KeyQ')) this.targetYaw += rotSpeed * dt;
-      if (this.keys.has('KeyE')) this.targetYaw -= rotSpeed * dt;
+      if (this.keys.has('KeyQ')) {
+        this.targetYaw += rotSpeed * dt;
+        this._manualCamCooldown = 0.45;
+      }
+      if (this.keys.has('KeyE')) {
+        this.targetYaw -= rotSpeed * dt;
+        this._manualCamCooldown = 0.45;
+      }
 
       // Gamepad camera rotation (LB / RB) & dash
       const gp = this._getGamepad();
       if (gp) {
-        if (gp.buttons[4]?.pressed) this.targetYaw += rotSpeed * dt;
-        if (gp.buttons[5]?.pressed) this.targetYaw -= rotSpeed * dt;
+        if (gp.buttons[4]?.pressed) {
+          this.targetYaw += rotSpeed * dt;
+          this._manualCamCooldown = 0.45;
+        }
+        if (gp.buttons[5]?.pressed) {
+          this.targetYaw -= rotSpeed * dt;
+          this._manualCamCooldown = 0.45;
+        }
         if (gp.buttons[0]?.pressed || gp.buttons[6]?.pressed) this.dashRequested = true;
+      }
+
+      if (this.draggingCam) {
+        this._manualCamCooldown = 0.45;
       }
     }
 
@@ -202,6 +241,26 @@ export class TwinStickControls {
     const k = 1 - Math.exp(-12 * dt);
     this.cameraYaw += (this.targetYaw - this.cameraYaw) * k;
     this.cameraPitch += (this.targetPitch - this.cameraPitch) * k;
+  }
+
+  /**
+   * Gently turns the camera yaw toward the player's world-space walking direction.
+   * Uses sin(diff) so moving straight forward (0) or backward (±π, kiting) produces no jitter.
+   */
+  applyWalkCameraTurn(moveX, moveZ, dt) {
+    if (!this.autoTurnCamera || this.uiBlocked || this.draggingCam || this._manualCamCooldown > 0 || dt <= 0) {
+      return;
+    }
+    const mag = Math.hypot(moveX, moveZ);
+    if (mag < 0.05) return;
+    const dx = moveX / mag;
+    const dz = moveZ / mag;
+    const desiredYaw = Math.atan2(-dx, -dz);
+    const diff = Math.atan2(
+      Math.sin(desiredYaw - this.targetYaw),
+      Math.cos(desiredYaw - this.targetYaw),
+    );
+    this.targetYaw += Math.sin(diff) * this.autoTurnSpeed * dt;
   }
 
   _getGamepad() {

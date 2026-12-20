@@ -682,7 +682,7 @@ function shuffleInPlace(arr, rng) {
 /**
  * Main entry point: generate a complete playable floor layout matching the shared contract.
  */
-export function generateWfcFloor(floorNum = 1, seed = null) {
+export function generateWfcFloor(floorNum = 1, seed = null, options = {}) {
   const floorSeedStr = incrementSeedForFloor(seed, floorNum);
   const baseSeed = normalizeSeed(floorSeedStr);
   const maxAttempts = 60;
@@ -1315,7 +1315,13 @@ export function generateWfcFloor(floorNum = 1, seed = null) {
   shuffleInPlace(goblinCorridorSpots, rng);
   const goblinPool = [...goblinRoomSpots, ...goblinCorridorSpots];
 
-  const baseGoblins = 8 + Math.min(6, (floorNum - 1) * 2);
+  const rawGoblinsPerLevel = Number(options?.goblinsPerLevel);
+  const configuredBase = Number.isFinite(rawGoblinsPerLevel)
+    ? Math.max(0, Math.min(24, Math.round(rawGoblinsPerLevel)))
+    : 8;
+  const perFloorExtra = configuredBase > 0 ? Math.max(1, Math.round(configuredBase * 0.25)) : 0;
+  const extraCap = configuredBase > 0 ? Math.max(3, Math.round(configuredBase * 0.75)) : 0;
+  const baseGoblins = configuredBase + Math.min(extraCap, Math.max(0, floorNum - 1) * perFloorExtra);
   const goblinRoles = [
     'goblin_grunt',
     'goblin_bomber',
@@ -1459,6 +1465,7 @@ export function generateWfcFloor(floorNum = 1, seed = null) {
       gridH: GRID_H,
       roomCount: publicRooms.length,
       secretCount,
+      goblinsPerLevel: configuredBase,
     },
   };
 }

@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clay Alchemist Dungeon — Goblin Cast Final Form Showcase</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><circle cx=%2216%22 cy=%2216%22 r=%2214%22 fill=%22%237abf46%22/></svg>" />
+  <style>
+    :root {
+      --bg: #100e16;
+      --card: #1a1623;
+      --card-2: #221d2d;
+      --border: #312a40;
+      --text: #f5efe6;
+      --muted: #b4a8c0;
+      --accent: #ff9838;
+      --teal: #4ad8c4;
+      --green: #68d873;
+      --violet: #b67cff;
+      --red: #ff6b5a;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: ui-rounded, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 50% -10%, #241d34, var(--bg) 52%);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 40px 24px 26px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: rgba(255, 152, 56, 0.12);
+      border: 1px solid rgba(255, 152, 56, 0.38);
+      padding: 4px 11px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(1.75rem, 3vw, 2.35rem);
+      letter-spacing: -0.02em;
+    }
+    .sub {
+      margin: 8px 0 0;
+      color: var(--muted);
+      max-width: 740px;
+      font-size: 0.98rem;
+    }
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .btn {
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.92rem;
+      padding: 10px 18px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      color: var(--text);
+      background: var(--card);
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: var(--accent); }
+    .btn.primary {
+      background: linear-gradient(135deg, #ff9e38, #e05618);
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 6px 20px rgba(224, 86, 24, 0.32);
+    }
+    nav.jump-bar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(12px);
+      background: rgba(16, 14, 22, 0.85);
+      border-bottom: 1px solid var(--border);
+    }
+    .jump-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 10px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .jump-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+    .jump-pill {
+      text-decoration: none;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 6px 13px;
+      border-radius: 999px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .jump-pill:hover { background: var(--card-2); border-color: var(--teal); }
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 32px 24px 72px;
+    }
+    .summary-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-bottom: 40px;
+    }
+    .summary-stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+    .summary-stat .val {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--accent);
+    }
+    .summary-stat.ok .val { color: var(--green); }
+    .summary-stat .lbl {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    section.goblin-card {
+      background: linear-gradient(180deg, rgba(30, 25, 42, 0.78), rgba(22, 18, 30, 0.92));
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 26px;
+      margin-bottom: 40px;
+      scroll-margin-top: 66px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.34);
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .role-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      border-radius: 6px;
+      margin-bottom: 6px;
+    }
+    .role-grunt { background: rgba(104, 216, 115, 0.14); color: var(--green); border: 1px solid rgba(104, 216, 115, 0.35); }
+    .role-bomber { background: rgba(255, 152, 56, 0.14); color: var(--accent); border: 1px solid rgba(255, 152, 56, 0.38); }
+    .role-brute { background: rgba(255, 107, 90, 0.14); color: var(--red); border: 1px solid rgba(255, 107, 90, 0.38); }
+    .role-thief { background: rgba(182, 124, 255, 0.14); color: var(--violet); border: 1px solid rgba(182, 124, 255, 0.38); }
+    h2 {
+      margin: 0;
+      font-size: 1.65rem;
+      letter-spacing: -0.01em;
+    }
+    .arch-desc {
+      margin: 4px 0 0;
+      color: var(--muted);
+      max-width: 660px;
+      font-size: 0.94rem;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .chip {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 11px;
+      font-size: 0.8rem;
+      color: var(--text);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .chip.pass {
+      border-color: rgba(104, 216, 115, 0.48);
+      color: var(--green);
+    }
+    .shots-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 760px) {
+      .shots-grid { grid-template-columns: 1fr; }
+    }
+    figure.shot {
+      margin: 0;
+      background: #14111c;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      transition: transform 0.16s ease, border-color 0.16s ease;
+    }
+    figure.shot:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+    figure.shot img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 800 / 680;
+      object-fit: cover;
+      background: #0d0b12;
+      cursor: zoom-in;
+    }
+    figure.shot figcaption {
+      padding: 11px 14px;
+      font-size: 0.86rem;
+      color: var(--muted);
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .shot-badge {
+      flex-shrink: 0;
+      font-size: 0.7rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--teal);
+      background: rgba(74, 216, 196, 0.12);
+      border: 1px solid rgba(74, 216, 196, 0.3);
+      border-radius: 5px;
+      padding: 2px 6px;
+    }
+    figure.shot figcaption b { color: var(--text); }
+    details.breakdown {
+      margin-top: 18px;
+      background: rgba(16, 13, 22, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+    }
+    details.breakdown summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: var(--teal);
+      user-select: none;
+    }
+    details.breakdown summary:hover { color: var(--accent); }
+    .strip-block {
+      margin-top: 14px;
+    }
+    .strip-title {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 0 0 6px;
+      font-weight: 700;
+    }
+    .strip-img {
+      display: block;
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      cursor: zoom-in;
+      background: #0d0b12;
+    }
+    .evo-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    @media (max-width: 820px) {
+      .evo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .evo-item {
+      margin: 0;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      overflow: hidden;
+    }
+    .evo-item img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      cursor: zoom-in;
+    }
+    .evo-item figcaption {
+      font-size: 0.72rem;
+      text-align: center;
+      color: var(--muted);
+      padding: 5px 6px;
+      font-weight: 600;
+    }
+    .evo-item.final { border-color: var(--accent); }
+    .evo-item.final figcaption { color: var(--accent); }
+    .notes-list {
+      margin: 14px 0 4px;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+    .notes-list li { margin-bottom: 4px; }
+    .notes-list b { color: var(--text); }
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(8, 6, 12, 0.92);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      cursor: zoom-out;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: 96vw;
+      max-height: 90vh;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    }
+    .lightbox-cap {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(24, 20, 34, 0.92);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      max-width: 90vw;
+      text-align: center;
+    }
+    footer {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 26px 24px 42px;
+      text-align: center;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+    footer a { color: var(--accent); text-decoration: none; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="badge">Blender 5.2.3 LTS • EEVEE AgX • 4 Iterations Each • 12-fps Stop-Motion</div>
+      <h1>Goblin Cast — Final Form Showcase</h1>
+      <p class="sub">Four inspected 3D modeling &amp; animation iterations for every goblin in <b>Clay Alchemist Dungeon</b> — upgraded from early primitive blockouts into sculpted stop-motion clay figurines with baked <b>Idle</b>, <b>Walk</b>, and signature <b>Attack</b> NLA clips wired live into Three.js. Click any shot to zoom.</p>
+    </div>
+    <div class="header-actions">
+      <a class="btn" href="./progress.html">Milestone Gallery</a>
+      <a class="btn primary" href="/">Play Game &rarr;</a>
+    </div>
+  </header>
+
+  <nav class="jump-bar">
+    <div class="jump-inner">
+      <span class="jump-label">Jump to:</span>
+      <a class="jump-pill" href="#goblin-grunt">Goblin Grunt</a>
+      <a class="jump-pill" href="#goblin-bomber">Goblin Bomber</a>
+      <a class="jump-pill" href="#goblin-brute">Goblin Brute</a>
+      <a class="jump-pill" href="#goblin-thief">Goblin Thief</a>
+    </div>
+  </nav>
+
+  <main>
+    <div class="summary-bar">
+      <div class="summary-stat ok"><div class="val">4 / 4</div><div class="lbl">Goblins Through 4 Iterations</div></div>
+      <div class="summary-stat"><div class="val">16 Shots</div><div class="lbl">4 Final Studio Shots Per Goblin</div></div>
+      <div class="summary-stat ok"><div class="val">54 / 54</div><div class="lbl">GLBs Audited (0 Failures)</div></div>
+      <div class="summary-stat ok"><div class="val">9 / 9 Pass</div><div class="lbl">Rig &amp; Animation Unit Tests</div></div>
+      <div class="summary-stat"><div class="val">Idle · Walk · Attack</div><div class="lbl">12-fps NLA Clips in Every GLB</div></div>
+    </div>
+
+    <!-- 1. GOBLIN GRUNT -->
+    <section class="goblin-card" id="goblin-grunt">
+      <div class="card-head">
+        <div>
+          <span class="role-tag role-grunt">Melee Brawler</span>
+          <h2>Goblin Grunt</h2>
+          <p class="arch-desc">Feral hunched clay warrior armed with a gnarled spiked war-club, leather grip wraps, diagonal war-baldric, brass ear hoop, left forearm bracer, and bare clawed feet.</p>
+        </div>
+        <div class="chips">
+          <span class="chip">8,960 tris</span>
+          <span class="chip">360 KB</span>
+          <span class="chip">1.01m tall</span>
+          <span class="chip pass">Idle / Walk / Attack</span>
+          <span class="chip pass">4 / 4 Iterations</span>
+        </div>
+      </div>
+      <div class="shots-grid">
+        <figure class="shot">
+          <img src="./progress/goblins/goblin_grunt/shot1_hero34.png" alt="Goblin Grunt Hero 3/4 Portrait" />
+          <figcaption><span class="shot-badge">Shot 1</span><span><b>Hero 3/4 Portrait</b> — Grounded rest pose with spiked war-club, brass ear hoop &amp; baldric.</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="./progress/goblins/goblin_grunt/shot2_closeup.png" alt="Goblin Grunt Face Close-Up" />
+          <figcaption><span class="shot-badge">Shot 2</span><span><b>Face &amp; Detail Close-Up</b> — Furrowed brow, lidded amber eyes, hooked nose, snarling fangs &amp; gripped club wraps.</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="./progress/goblins/goblin_grunt/shot3_walk.png" alt="Goblin Grunt Walk Cycle Action Shot" />
+          <figcaption><span class="shot-badge">Shot 3</span><span><b>Walk Cycle Mid-Stride</b> — Scrappy opposite arm/leg swagger heading toward the plinth forward arrow.</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="./progress/goblins/goblin_grunt/shot4_attack.png" alt="Goblin Grunt Overhead Club Smash" />
+          <figcaption><span class="shot-badge">Shot 4</span><span><b>Overhead Club Smash</b> — Coiled torso twist with spiked war-club cocked high behind the shoulder (frame 7).</span></figcaption>
+        </figure>
+      </div>
+      <details class="breakdown">
+        <summary>Inspect 6-Frame Walk/Attack Strips &amp; 4-Iteration Evolution</summary>
+        <div class="strip-block">
+          <p class="strip-title">Walk Cycle Contact Strip (frames 0, 2, 4, 6, 8, 12 • 0.667s loop)</p>
+          <img class="strip-img" src="./progress/goblins/goblin_grunt/walk_strip.png" alt="Goblin Grunt Walk Strip" />
+        </div>
+        <div class="strip-block">
+          <p class="strip-title">Attack Contact Strip — Overhead Club Smash (frames 0, 3, 5, 7, 9, 12 • 0.583s)</p>
+          <img class="strip-img" src="./progress/goblins/goblin_grunt/attack_strip.png" alt="Goblin Grunt Attack Strip" />
+        </div>
+        <div class="strip-block">
+          <p class="strip-title">Model Evolution (Baseline &rarr; Iteration 4)</p>
+          <div class="evo-grid">
+            <figure class="evo-item"><img src="./progress/goblins/iter0/goblin_grunt_iter0_hero.png" alt="Grunt baseline" /><figcaption>Baseline (2,272 tris)</figcaption></figure>
+            <figure class="evo-item"><img src="./progress/goblins/iter1/goblin_grunt_iter1_hero.png" alt="Grunt Iter 1" /><figcaption>Iter 1 — Anatomy</figcaption></figure>
+            <figure class="evo-item"><img src="./progress/goblins/iter2/goblin_grunt_iter2_hero.png" alt="Grunt Iter 2" /><figcaption>Iter 2 — Gear</figcaption></figure>
+            <figure class="evo-item"><img src="./progress/goblins/iter3/goblin_grunt_iter3_hero.png" alt="Grunt Iter 3" /><figcaption>Iter 3 — Polish</figcaption></figure>
+            <figure class="evo-item final"><img src="./progress/goblins/iter4/goblin_grunt_iter4_hero.png" alt="Grunt Iter 4" /><figcaption>Iter 4 — Final</figcaption></figure>
+          </div>
+        </div>
+        <ul class="notes-list">
+          <li><b>Iter 1:</b> Replaced sphere/cylinder blockout with curved bat-ears, hooked nose, lidded amber eyes, snarling multi-tooth mouth, sculpted 3-clawed bare feet, and curved arms/legs.</li>
+          <li><b>Iter 2:</b> Sculpted gnarled spiked war-club with leather grip wraps &amp; dual iron bands, added diagonal chest baldric, left forearm bracer, back pouch, and brass ear hoop.</li>
+          <li><b>Iter 3–4:</b> Flattened chest/cheek planes, snugged baldric wrap to torso &amp; back, authored <code>Idle</code>, swaggering <code>Walk</code>, and <code>Attack</code> overhead club smash clips.</li>
+        </ul>
+      </details>
+    </section>
+
+    <!-- 2. GOBLIN BOMBER -->
+    <section class="goblin-card" id="goblin-bomber">
+      <div class="card-head">
+        <div>
+          <span class="role-tag role-bomber">Ranged Grenadier</span>
+          <h2>Goblin Bomber</h2>
+          <p class="arch-desc">Manic pyromaniac goblin wearing riveted brass goggles with glowing teal lenses &amp; leather head strap, cross-body hip satchel holding a spare mini-bomb, heat cuffs, and a smoking seamed cast-iron bomb.</p>
+        </div>
+        <div class="chips">
+          <span class="chip">10,320 tris</span>
+          <span class="chip">399 KB</span>
+          <span class="chip">0.95m tall</span>
+          <span class="chip pass">Idle / Walk / Attack</span>
+          <span class="chip pass">4 / 4 Iterations</span>
+        </div>
+      </div>
+      <div class="shots-grid">
+        <figure class="shot">
+          <img src="./progress/goblins/goblin_bomber/shot1_hero34.png" alt="Goblin Bomber Hero 3/4 Portrait" />
+          <figcaption><span class="shot-badge">Shot 1</span><span><b>Hero 3/4 Portrait</b> — Grounded stance cradling seamed iron bomb with sizzling curled fuse &amp; spare satchel bomb.</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="./progress/goblins/goblin_bomber/shot2_closeup.png" alt="Goblin Bomber Face Close-Up" />
+          <figcaption><span class="shot-badge">Shot 2</span><span><b>Face &amp; Detail Close-Up</b> — Riveted brass goggles, nose bridge, leather strap, convex teal lenses &amp; manic grin.</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="./progress/goblins/goblin_bomber/shot3_walk.png" alt="Goblin Bomber Walk Cycle Action Shot" />
+          <figcaption><span class="shot-badge">Shot 3</span><span><b>Walk Cycle Mid-Stride</b> — Quick scurrying pyromaniac trot carrying bomb forward clear of torso.</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="./progress/goblins/goblin_bomber/shot4_attack.png" alt="Goblin Bomber Overhand Bomb Lob" />
+          <figcaption><span class="shot-badge">Shot 4</span><span><b>Overhand Bomb Lob</b> — Explosive cocked wind-up clearing goggles &amp; ears with sparkling fuse trailing (frame 5).</span></figcaption>
+        </figure>
+      </div>
+      <details class="breakdown">
+        <summary>Inspect 6-Frame Walk/Attack Strips &amp; 4-Iteration Evolution</summary>
+        <div class="strip-block">
+          <p class="strip-title">Walk Cycle Contact Strip (frames 0, 2, 4, 6, 8, 12 • 0.667s loop)</p>
+          <img class="strip-img" src="./progress/goblins/goblin_bomber/walk_strip.png" alt="Goblin Bomber Walk Strip" />
+        </div>
+        <div class="strip-block">
+          <p class="strip-title">Attack Contact Strip — Overhand Bomb Lob (frames 0, 3, 5, 7, 9, 12 • 0.583s)</p>
+          <img class="strip-img" src="./progress/goblins/goblin_bomber/attack_strip.png" alt="Goblin Bomber Attack Strip" />
+        </div>
+        <div class="strip-block">
+          <p class="strip-title">Model Evolution (Baseline &rarr; Iteration 4)</p>
+          <div class="evo-grid">
+            <figure class="evo-item"><img src="./progress/goblins/iter0/goblin_bomber_iter0_hero.png" alt="Bomber baseline" /><figcaption>Baseline (3,056 tris)</figcaption></figure>
+            <figure class="evo-item"><img src="./progress/goblins/iter1/goblin_bomber_iter1_hero.png" alt="Bomber Iter 1" /><figcaption>Iter 1 — Anatomy</figcaption></figure>
+            <figure class="evo-item"><img src="./progress/goblins/iter2/goblin_bomber_iter2_hero.png" alt="Bomber Iter 2" /><figcaption>Iter 2 — Gear</figcaption></figure>
+            <figure class="evo-item"><img src="./progress/goblins/iter3/goblin_bomber_iter3_hero.png" alt="Bomber Iter 3" /><figcaption>Iter 3 — Polish</figcaption></figure>
+            <figure class="evo-item final"><img src="./progress/goblins/iter4/goblin_bomber_iter4_hero.png" alt="Bomber Iter 4" /><figcaption>Iter 4 — Final</figcaption></figure>
+          </div>
+        </div>
+        <ul class="notes-list">
+          <li><b>Iter 1:</b> Sculpted lean hunched body, drooping bat-ears, manic crooked-tooth grin, hooked nose, curved limbs, and 3-toed bare clawed feet.</li>
+          <li><b>Iter 2:</b> Replaced floating octagonal rims with 22-seg riveted brass goggles, leather cups, nose bridge, teal lenses, skull strap, seamed bomb with braided fuse &amp; multi-lobe sparks, heat cuffs, and buckled hip satchel with spare mini-bomb.</li>
+          <li><b>Iter 3–4:</b> Eliminated lens-to-pupil clipping, snugged satchel strap &amp; goggle strap, authored twitchy <code>Idle</code>, scurrying <code>Walk</code>, and overhand lob <code>Attack</code> clips.</li>
+        </ul>
+      </details>
+    </section>
+
+    <!-- 3. GOBLIN BRUTE -->
+    <section class="goblin-card" id="goblin-brute">
+      <div class="card-head">
+        <div>
+          <span class="role-tag role-brute">Heavy Bruiser</span>
+          <h2>Goblin Brute</h2>
+          <p class="arch-desc">Hulking barrel-chested bruiser sporting curved lower tusks, hammered riveted brass pauldrons, spiked iron forearm bracers, trophy belt tusks, crossed chest harness, and a rope-lashed staved volatile powder keg.</p>
+        </div>
+        <div class="chips">
+          <span class="chip">11,980 tris</span>
+          <span class="chip">457 KB</span>
+          <span class="chip">1.31m tall</span>
+          <span class="chip pass">Idle / Walk / Attack</span>
+          <span class="chip pass">4 / 4 Iterations</span>
+        </div>
+      </div>
+      <div class="shots-grid">
+        <figure class="shot">
+          <img src="./progress/goblins/goblin_brute/shot1_hero34.png" alt="Goblin Brute Hero 3/4 Portrait" />
+          <figcaption><span class="shot-badge">Shot 1</span><span><b>Hero 3/4 Portrait</b> — Planted heavy stance showcasing crossed harness, iron ring, spiked bracers &amp; volatile keg.</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="./progress/goblins/goblin_brute/shot2_closeup.png" alt="Goblin Brute Face Close-Up" />
+          <figcaption><span class="shot-badge">Shot 2</span><span><b>Face &amp; Detail Close-Up</b> — Heavy brow scowl, curved lower tusks, layered riveted pauldrons &amp; outer buckled belt.</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="./progress/goblins/goblin_brute/shot3_walk.png" alt="Goblin Brute Walk Cycle Action Shot" />
+          <figcaption><span class="shot-badge">Shot 3</span><span><b>Walk Cycle Mid-Stride</b> — Lumbering shoulder-rolling stomp displaying side keg stave ribs &amp; X-brace hemp rope wrap.</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="./progress/goblins/goblin_brute/shot4_attack.png" alt="Goblin Brute Double-Fist Ground Slam" />
+          <figcaption><span class="shot-badge">Shot 4</span><span><b>Double-Fist Ground Slam</b> — Violent forward crunch slamming both massive fists down as keg surges overhead (frame 11).</span></figcaption>
+        </figure>
+      </div>
+      <details class="breakdown">
+        <summary>Inspect 6-Frame Walk/Attack Strips &amp; 4-Iteration Evolution</summary>
+        <div class="strip-block">
+          <p class="strip-title">Walk Cycle Contact Strip (frames 0, 3, 6, 10, 14, 18 • 0.833s loop)</p>
+          <img class="strip-img" src="./progress/goblins/goblin_brute/walk_strip.png" alt="Goblin Brute Walk Strip" />
+        </div>
+        <div class="strip-block">
+          <p class="strip-title">Attack Contact Strip — Double-Fist Ground Slam (frames 0, 4, 6, 8, 11, 14 • 0.667s)</p>
+          <img class="strip-img" src="./progress/goblins/goblin_brute/attack_strip.png" alt="Goblin Brute Attack Strip" />
+        </div>
+        <div class="strip-block">
+          <p class="strip-title">Model Evolution (Baseline &rarr; Iteration 4)</p>
+          <div class="evo-grid">
+            <figure class="evo-item"><img src="./progress/goblins/iter0/goblin_brute_iter0_hero.png" alt="Brute baseline" /><figcaption>Baseline (4,044 tris)</figcaption></figure>
+            <figure class="evo-item"><img src="./progress/goblins/iter1/goblin_brute_iter1_hero.png" alt="Brute Iter 1" /><figcaption>Iter 1 — Anatomy</figcaption></figure>
+            <figure class="evo-item"><img src="./progress/goblins/iter2/goblin_brute_iter2_hero.png" alt="Brute Iter 2" /><figcaption>Iter 2 — Gear</figcaption></figure>
+            <figure class="evo-item"><img src="./progress/goblins/iter3/goblin_brute_iter3_hero.png" alt="Brute Iter 3" /><figcaption>Iter 3 — Polish</figcaption></figure>
+            <figure class="evo-item final"><img src="./progress/goblins/iter4/goblin_brute_iter4_hero.png" alt="Brute Iter 4" /><figcaption>Iter 4 — Final</figcaption></figure>
+          </div>
+        </div>
+        <ul class="notes-list">
+          <li><b>Iter 1:</b> Massive barrel chest, heavy trapezius hunch, curved sweeping lower tusks, clenched sculpted fists, bent thick legs, and 3-toed clawed feet; aligned keg hoops into exact keg local frame.</li>
+          <li><b>Iter 2:</b> Added visible crossed chest harness + forged iron ring, layered riveted pauldrons, spiked forearm bracers, outer belly belt + buckle, trophy tusks, staved keg ribs, bung, and curved sizzling fuse.</li>
+          <li><b>Iter 3–4:</b> Tightened X-brace hemp rope lashings to exact barrel radius curve, enlarged iron bracers to remove skin z-fighting, authored heavy <code>Idle</code>, stomping <code>Walk</code>, and double-fist slam <code>Attack</code>.</li>
+        </ul>
+      </details>
+    </section>
+
+    <!-- 4. GOBLIN THIEF -->
+    <section class="goblin-card" id="goblin-thief">
+      <div class="card-head">
+        <div>
+          <span class="role-tag role-thief">Agile Looter</span>
+          <h2>Goblin Thief</h2>
+          <p class="arch-desc">Sneaky crouched burglar in a stitched plum hood &amp; layered bandana mask, wielding cuffed leather gloves, soft burglar boots, overflowing hip coin pouch, curved iron prybar, and a separate dynamic <code>LootBag</code> bursting with gold coins &amp; emerald gem.</p>
+        </div>
+        <div class="chips">
+          <span class="chip">9,674 tris</span>
+          <span class="chip">373 KB</span>
+          <span class="chip">1.01m tall</span>
+          <span class="chip pass">Idle / Walk / Attack</span>
+          <span class="chip pass">LootBag Preserved</span>
+        </div>
+      </div>
+      <div class="shots-grid">
+        <figure class="shot">
+          <img src="./progress/goblins/goblin_thief/shot1_hero34.png" alt="Goblin Thief Hero 3/4 Portrait" />
+          <figcaption><span class="shot-badge">Shot 1</span><span><b>Hero 3/4 Portrait</b> — Grounded stealth stance showing plum hood, hip coin pouch, burglar boots &amp; overflowing <code>LootBag</code>.</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="./progress/goblins/goblin_thief/shot2_closeup.png" alt="Goblin Thief Face Close-Up" />
+          <figcaption><span class="shot-badge">Shot 2</span><span><b>Face &amp; Detail Close-Up</b> — Squinting lidded amber eyes peeking cleanly between raised hood brim &amp; pleated bandana.</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="./progress/goblins/goblin_thief/shot3_walk.png" alt="Goblin Thief Walk Cycle Action Shot" />
+          <figcaption><span class="shot-badge">Shot 3</span><span><b>Walk Cycle Mid-Stride</b> — Rapid tiptoeing burglar scurry with stitched sack patch, prybar &amp; glowing emerald gem.</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="./progress/goblins/goblin_thief/shot4_attack.png" alt="Goblin Thief Darting Loot Snatch" />
+          <figcaption><span class="shot-badge">Shot 4</span><span><b>Darting Loot Snatch</b> — Coiled forward lunge reaching both gloved hands outward while <code>LootBag</code> pitches forward (frame 6).</span></figcaption>
+        </figure>
+      </div>
+      <details class="breakdown">
+        <summary>Inspect 6-Frame Walk/Attack Strips &amp; 4-Iteration Evolution</summary>
+        <div class="strip-block">
+          <p class="strip-title">Walk Cycle Contact Strip (frames 0, 2, 4, 6, 8, 12 • 0.583s loop)</p>
+          <img class="strip-img" src="./progress/goblins/goblin_thief/walk_strip.png" alt="Goblin Thief Walk Strip" />
+        </div>
+        <div class="strip-block">
+          <p class="strip-title">Attack Contact Strip — Darting Loot Snatch (frames 0, 2, 4, 6, 8, 10 • 0.500s)</p>
+          <img class="strip-img" src="./progress/goblins/goblin_thief/attack_strip.png" alt="Goblin Thief Attack Strip" />
+        </div>
+        <div class="strip-block">
+          <p class="strip-title">Model Evolution (Baseline &rarr; Iteration 4)</p>
+          <div class="evo-grid">
+            <figure class="evo-item"><img src="./progress/goblins/iter0/goblin_thief_iter0_hero.png" alt="Thief baseline" /><figcaption>Baseline (4,698 tris)</figcaption></figure>
+            <figure class="evo-item"><img src="./progress/goblins/iter1/goblin_thief_iter1_hero.png" alt="Thief Iter 1" /><figcaption>Iter 1 — Anatomy</figcaption></figure>
+            <figure class="evo-item"><img src="./progress/goblins/iter2/goblin_thief_iter2_hero.png" alt="Thief Iter 2" /><figcaption>Iter 2 — Gear</figcaption></figure>
+            <figure class="evo-item"><img src="./progress/goblins/iter3/goblin_thief_iter3_hero.png" alt="Thief Iter 3" /><figcaption>Iter 3 — Polish</figcaption></figure>
+            <figure class="evo-item final"><img src="./progress/goblins/iter4/goblin_thief_iter4_hero.png" alt="Thief Iter 4" /><figcaption>Iter 4 — Final</figcaption></figure>
+          </div>
+        </div>
+        <ul class="notes-list">
+          <li><b>Iter 1:</b> Recessed squinting eyes with clay eyelids, curved organic bat-ears, draped curved hood tail, curved arms with cuffed open gloves, and rounded leather burglar boots via <code>add_boot_shape</code>.</li>
+          <li><b>Iter 2:</b> Enriched separate <code>LootBag</code> child node (tie ends, knot, stitched patch, 5 gold coins + emerald gem), raised hood seam crest, overflowing hip coin pouch, curved iron prybar, and flowing bandana knot tails.</li>
+          <li><b>Iter 3–4:</b> Seated stitched patch cleanly on burlap curve, enlarged plum shoulder caps, authored shifty <code>Idle</code>, rapid scurry <code>Walk</code>, and snatch lunge <code>Attack</code> — rotation-only on <code>LootBag</code> so runtime coin-steal scaling stays intact!</li>
+        </ul>
+      </details>
+    </section>
+  </main>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Image preview">
+    <img id="lightbox-img" src="" alt="" />
+    <div class="lightbox-cap" id="lightbox-cap"></div>
+  </div>
+
+  <footer>
+    Clay Alchemist Dungeon &bull; 4 Upgraded Blender 5.2.3 LTS Goblin GLBs &bull; 12-fps Stop-Motion Walk &amp; Attack Animations &bull;
+    <a href="./progress.html">Milestone Gallery</a> &bull;
+    <a href="/">Play Game</a>
+  </footer>
+
+  <script>
+    const lb = document.getElementById('lightbox');
+    const lbImg = document.getElementById('lightbox-img');
+    const lbCap = document.getElementById('lightbox-cap');
+    document.querySelectorAll('figure.shot img, .strip-img, .evo-item img').forEach((img) => {
+      img.addEventListener('click', () => {
+        lbImg.src = img.src;
+        lbImg.alt = img.alt;
+        lbCap.textContent = img.alt || '';
+        lb.classList.add('open');
+      });
+    });
+    lb.addEventListener('click', () => lb.classList.remove('open'));
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') lb.classList.remove('open');
+    });
+  </script>
+</body>
+</html>

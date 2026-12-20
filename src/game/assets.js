@@ -48,11 +48,19 @@ const MAT_TO_TEX = {
   mat_goblin_skin: { tex: 'tex_clay_goblin_skin', tint: 0xcde494, rough: 0.82, normScale: 0.78 },
   mat_goblin_light: { tex: 'tex_clay_goblin_skin', tint: 0xe2f0b0, rough: 0.80, normScale: 0.72 },
   mat_goblin_sage: { tex: 'tex_clay_goblin_skin', tint: 0xb2d0a4, rough: 0.82, normScale: 0.78 },
+  mat_goblin_dark: { tex: 'tex_clay_goblin_skin', tint: 0x627c44, rough: 0.86, normScale: 0.84 },
+  mat_goblin_belly: { tex: 'tex_clay_goblin_skin', tint: 0xdce4a8, rough: 0.84, normScale: 0.74 },
+  mat_lip_dark: { tex: 'tex_clay_goblin_skin', tint: 0x768a4d, rough: 0.82, normScale: 0.70 },
+  mat_wood_dark: { tex: 'tex_clay_wood_chest', tint: 0x8d6346, rough: 0.88, normScale: 1.05 },
+  mat_keg_stave: { tex: 'tex_clay_wood_chest', tint: 0x7a3428, rough: 0.88, normScale: 1.0 },
   mat_robe_indigo: { tex: 'tex_clay_robe_fabric', tint: 0xa29cf0, rough: 0.88, normScale: 0.86 },
   mat_robe_dark: { tex: 'tex_clay_robe_fabric', tint: 0x766eb8, rough: 0.90, normScale: 0.86 },
   mat_thief_hood: { tex: 'tex_clay_robe_fabric', tint: 0x52345e, rough: 0.90, normScale: 0.88 },
   mat_thief_hood_dark: { tex: 'tex_clay_robe_fabric', tint: 0x362040, rough: 0.92, normScale: 0.88 },
   mat_burlap: { tex: 'tex_clay_robe_fabric', tint: 0xc29e70, rough: 0.94, normScale: 1.05 },
+  mat_burlap_dark: { tex: 'tex_clay_robe_fabric', tint: 0x94734a, rough: 0.95, normScale: 1.08 },
+  mat_rope: { tex: 'tex_clay_robe_fabric', tint: 0xcfb284, rough: 0.96, normScale: 1.15 },
+  mat_claw: { tex: 'tex_clay_raw_stone', tint: 0x6a5b48, rough: 0.76, normScale: 0.55 },
   mat_sarcophagus: { tex: 'tex_clay_raw_stone', tint: 0x9b96a0, rough: 0.92, normScale: 1.15 },
   mat_sarcophagus_dark: { tex: 'tex_clay_raw_stone', tint: 0x67616d, rough: 0.94, normScale: 1.25 },
   mat_pentagram_stone: { tex: 'tex_clay_raw_stone', tint: 0x3c3442, rough: 0.92, normScale: 1.18 },
@@ -66,6 +74,7 @@ const MAT_TO_TEX = {
 export class AssetStore {
   constructor() {
     this.models = new Map();
+    this.animations = new Map();
     this.textures = new Map();
     this.thumbprintNormal = null;
     this.loadedNames = [];
@@ -129,6 +138,7 @@ export class AssetStore {
       });
       this._enhanceClayMaterials(gltf.scene, slug);
       this.models.set(slug, gltf.scene);
+      this.animations.set(slug, gltf.animations || []);
       this.loadedNames.push(slug);
       tick(slug);
     }
@@ -145,7 +155,7 @@ export class AssetStore {
       matName.includes('goo') || matName.includes('gas') ||
       matName.includes('pentagram') || matName.includes('crystal') ||
       matName.includes('sulfur') || matName.includes('moss_bud') ||
-      matName.includes('aether');
+      matName.includes('aether') || matName.includes('gem_emerald');
 
     // Keep cached cloned materials per root so modifications don't leak globally
     const matCache = new Map();
@@ -280,11 +290,28 @@ export class AssetStore {
           mat.normalMap = this.thumbprintNormal;
           mat.normalScale.set(0.22, 0.22);
         }
+      } else if (name.includes('iron_dark')) {
+        mat.color.setHex(0x1b1b20);
+        mat.roughness = 0.56;
+        mat.metalness = 0.36;
+        mat.envMapIntensity = 0.45;
       } else if (name.includes('iron')) {
         mat.color.setHex(0x28282d);
         mat.roughness = 0.68;
         mat.metalness = 0.22;
         mat.envMapIntensity = 0.36;
+      } else if (name.includes('gem_emerald')) {
+        mat.color.setHex(0x2be072);
+        mat.emissive.setHex(0x1cb85c);
+        mat.emissiveIntensity = 0.85;
+        mat.roughness = 0.14;
+        mat.metalness = 0.08;
+        mat.envMapIntensity = 1.25;
+      } else if (name.includes('fuse_tip')) {
+        mat.color.setHex(0xffda44);
+        mat.emissive.setHex(0xffcc22);
+        mat.emissiveIntensity = 2.6;
+        mat.roughness = 0.25;
       } else if (name.includes('brass')) {
         mat.color.setHex(0xd6a43e);
         mat.roughness = 0.32;
@@ -490,5 +517,9 @@ export class AssetStore {
     const src = this.models.get(slug);
     if (!src) throw new Error(`Unknown model slug: ${slug}`);
     return src.clone(true);
+  }
+
+  getAnimations(slug) {
+    return this.animations.get(slug) || [];
   }
 }

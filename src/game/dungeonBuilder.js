@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TILE_SIZE } from './dungeonLayouts.js';
+import { quantizeTime } from './animTiming.js';
 
 /**
  * Instantiates Blender claymation dungeon architecture from a floor layout.
@@ -753,7 +754,7 @@ export class DungeonBuilder {
 
   update(dt, time, cameraPos = null, focusPos = null) {
     // 12-fps stop-motion flame flicker on clay torches
-    const stepT = Math.floor(time * 12) / 12;
+    const stepT = quantizeTime(time);
     for (let i = 0; i < this.torches.length; i++) {
       const tr = this.torches[i];
       if (tr.destroyed || !tr.flame) continue;

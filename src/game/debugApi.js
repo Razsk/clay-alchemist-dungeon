@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isSmoothAnimation } from './animTiming.js';
 
 /**
  * Deterministic inspection & automated screenshot hook (`window.__GAME_DEBUG__`)
@@ -66,6 +67,14 @@ export function attachDebugApi(ctx) {
       overrideCam = {
         pos: new THREE.Vector3(focusX + 2.6, 4.8, focusZ + 4.8),
         target: new THREE.Vector3(focusX + 0.5, 0.55, focusZ - 0.1),
+      };
+    } else if (preset === 'closeup_protagonist') {
+      const facing = p?.facing ?? 0;
+      const sideAng = facing + Math.PI * 0.36;
+      const dist = 3.25;
+      overrideCam = {
+        pos: new THREE.Vector3(focusX + Math.sin(sideAng) * dist, 1.52, focusZ + Math.cos(sideAng) * dist),
+        target: new THREE.Vector3(focusX, 0.80, focusZ),
       };
     } else if (preset === 'lowangle') {
       overrideCam = {
@@ -198,6 +207,9 @@ export function attachDebugApi(ctx) {
     const ok = ctx.dungeon.detonateRoom(room.id, () => {
       ctx.entities.stats.roomsDestroyed++;
     });
+    if (ok) {
+      ctx.perfMonitor?.recordEvent?.(`room_collapse:${room.id}`);
+    }
     ctx.effects.update(0.08, ctx.camera);
     return ok;
   };
@@ -224,6 +236,7 @@ export function attachDebugApi(ctx) {
     ctx.effects.update(0.016, ctx.camera);
     const breachMs = performance.now() - t0;
     ctx.recordBreachFrameMs?.(breachMs);
+    ctx.perfMonitor?.recordEvent?.(`wall_breach (${Math.round(breachMs)}ms)`);
     const after = countPointLights();
     return {
       breached,
@@ -351,6 +364,23 @@ export function attachDebugApi(ctx) {
     return ctx.banter?.getActiveCount?.() ?? 0;
   };
 
+  const readNodeEuler = (node) => {
+    if (!node || !node.rotation) return null;
+    return {
+      x: Number(node.rotation.x.toFixed(4)),
+      y: Number(node.rotation.y.toFixed(4)),
+      z: Number(node.rotation.z.toFixed(4)),
+    };
+  };
+
+  const triggerThrowAnim = (dur = 0.42) => {
+    const p = ctx.entities.player;
+    if (!p) return false;
+    p.throwAnim = dur;
+    p.animator?.triggerThrow(dur);
+    return true;
+  };
+
   const getState = () => {
     const pl = countPointLights();
     const traps = getTrapSummary();
@@ -396,6 +426,17 @@ export function attachDebugApi(ctx) {
       playerPos: ctx.entities.player
         ? { x: ctx.entities.player.x, z: ctx.entities.player.z, hp: ctx.entities.player.hp, maxHp: ctx.entities.player.maxHp }
         : null,
+      playerAnim: ctx.entities.player?.animator?.getState?.() ?? null,
+      playerRig: ctx.entities.player?.rig
+        ? {
+            torso: readNodeEuler(ctx.entities.player.rig.torso),
+            head: readNodeEuler(ctx.entities.player.rig.head),
+            lArm: readNodeEuler(ctx.entities.player.rig.lArm),
+            rArm: readNodeEuler(ctx.entities.player.rig.rArm),
+            lLeg: readNodeEuler(ctx.entities.player.rig.lLeg),
+            rLeg: readNodeEuler(ctx.entities.player.rig.rLeg),
+          }
+        : null,
       rootedTimer: Number((ctx.entities.player?.rootedTimer || 0).toFixed(2)),
       carriedHeal: Boolean(ctx.entities.player?.carriedHeal),
       wardKits: ctx.entities.player?.wardKits ?? pState?.wardKits ?? 0,
@@ -410,10 +451,26 @@ export function attachDebugApi(ctx) {
             z: th.z,
             hp: th.hp,
             dead: Boolean(th.dead),
+            aiState: th.aiState || 'patrol',
+            subState: th.subState || th.aiState || 'patrol',
+            pathLen: th.path?.length || 0,
             stolenCount: th.stolenLoot ? th.stolenLoot.length : 0,
             lootBagScale: th.lootBag ? Number(th.lootBag.scale.x.toFixed(3)) : null,
           }
         : null,
+      goblins: gobs.map((g) => ({
+        id: g.speakerId,
+        type: g.type,
+        x: Number(g.x.toFixed(2)),
+        z: Number(g.z.toFixed(2)),
+        hp: g.hp,
+        dead: Boolean(g.dead),
+        aiState: g.aiState,
+        subState: g.subState || g.aiState,
+        pathLen: g.path?.length || 0,
+        moving: Boolean(g.isMoving),
+        rooted: Boolean((g.rootedTimer || 0) > 0),
+      })),
       patrollingGoblins: gobs.filter((g) => !g.dead && g.aiState === 'patrol').length,
       totalGoblinsAlive: gobs.filter((g) => !g.dead).length,
       trapsCount: traps.count,
@@ -444,8 +501,17 @@ export function attachDebugApi(ctx) {
       visiblePointLightCount: pl.visible,
       maxFrameMs: Number(metrics.maxFrameMs.toFixed(2)),
       lastBreachFrameMs: Number(metrics.lastBreachFrameMs.toFixed(2)),
+      perf: ctx.perfMonitor?.getHudSummary?.() || null,
+      perfModalOpen: Boolean(ctx.isPerfModalOpen?.()),
       cameraYaw: ctx.controls.cameraYaw,
       selectedPotion: ctx.controls.selectedPotion,
+      settings: {
+        cooldownMultiplier: ctx.entities.cooldownMultiplier ?? 1,
+        goblinsPerLevel: ctx.dungeon.layout?.wfcMeta?.goblinsPerLevel ?? null,
+        autoTurnCamera: Boolean(ctx.controls.autoTurnCamera),
+        autoTurnSpeed: ctx.controls.autoTurnSpeed ?? 0.65,
+        smoothAnimation: isSmoothAnimation(),
+      },
       stats: { ...ctx.entities.stats },
       activeProjectiles: ctx.entities.projectiles.length,
       activePuffs: ctx.effects.puffs.length,
@@ -492,7 +558,11 @@ export function attachDebugApi(ctx) {
     teleportPlayerToTile,
     startGame: () => ctx.startGame(),
     getState,
+    getPerfReport: () => ctx.perfMonitor?.buildReport?.() || null,
+    openPerfModal: (reason) => ctx.openPerfModal?.(reason),
+    simulatePerfIssue: (code = 'sustained_low_fps') => ctx.simulatePerfIssue?.(code),
     getOverrideCam: () => overrideCam,
+    triggerThrowAnim,
     throwAt: (x, z, id = 'breach') => ctx.entities.throwPotion(x, z, id, false),
   };
 

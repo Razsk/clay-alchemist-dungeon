@@ -18,6 +18,10 @@ import { EffectsManager } from './game/effects.js';
 import { DungeonBuilder } from './game/dungeonBuilder.js';
 import { EntityManager, CRAFT_RECIPES } from './game/entities.js';
 import { attachDebugApi } from './game/debugApi.js';
+import { setSmoothAnimation } from './game/animTiming.js';
+import { PerfMonitor } from './game/perfMonitor.js';
+
+const BASE_AUTO_TURN_SPEED = 0.65;
 
 const INTRO_BEATS = [
   {
@@ -100,6 +104,7 @@ const introVoIndicator = document.getElementById('intro-vo-indicator');
 const pauseOverlay = document.getElementById('pause-overlay');
 const helpModal = document.getElementById('help-modal');
 const settingsModal = document.getElementById('settings-modal');
+const perfModal = document.getElementById('perf-modal');
 const alchemyModal = document.getElementById('alchemy-modal');
 const hudEl = document.getElementById('hud');
 const endOverlay = document.getElementById('end-overlay');
@@ -165,6 +170,34 @@ const sliderVoiceVol = document.getElementById('slider-voice-vol');
 const valVoiceVol = document.getElementById('val-voice-vol');
 const chkVoiceEnabled = document.getElementById('chk-voice-enabled');
 const chkBanterEnabled = document.getElementById('chk-banter-enabled');
+const sliderCooldownScale = document.getElementById('slider-cooldown-scale');
+const valCooldownScale = document.getElementById('val-cooldown-scale');
+const sliderGoblinSpawn = document.getElementById('slider-goblin-spawn');
+const valGoblinSpawn = document.getElementById('val-goblin-spawn');
+const chkAutoTurnCamera = document.getElementById('chk-auto-turn-camera');
+const rowAutoTurnSpeed = document.getElementById('row-auto-turn-speed');
+const sliderAutoTurnSpeed = document.getElementById('slider-auto-turn-speed');
+const valAutoTurnSpeed = document.getElementById('val-auto-turn-speed');
+const btnAnimStopMotion = document.getElementById('btn-anim-stopmotion');
+const btnAnimSmooth = document.getElementById('btn-anim-smooth');
+const chkPerfHud = document.getElementById('chk-perf-hud');
+const chkPerfAlerts = document.getElementById('chk-perf-alerts');
+const btnSettingsPerf = document.getElementById('btn-settings-perf');
+const perfPill = document.getElementById('perf-pill');
+const perfDot = document.getElementById('perf-dot');
+const perfFpsEl = document.getElementById('perf-fps');
+const perfModalTitle = document.getElementById('perf-modal-title');
+const perfTriggerSummary = document.getElementById('perf-trigger-summary');
+const perfStatFps = document.getElementById('perf-stat-fps');
+const perfStatFrame = document.getElementById('perf-stat-frame');
+const perfStatGpu = document.getElementById('perf-stat-gpu');
+const perfStatMem = document.getElementById('perf-stat-mem');
+const perfReportText = document.getElementById('perf-report-text');
+const btnClosePerf = document.getElementById('btn-close-perf');
+const btnCopyPerf = document.getElementById('btn-copy-perf');
+const btnRefreshPerf = document.getElementById('btn-refresh-perf');
+const btnMutePerfAlerts = document.getElementById('btn-mute-perf-alerts');
+const btnResumePerf = document.getElementById('btn-resume-perf');
 
 const potionSlotEls = Array.from(document.querySelectorAll('.potion-slot')).map((el) => ({
   el,
@@ -178,6 +211,7 @@ const recipeMap = new Map(CRAFT_RECIPES.map((r) => [r.id, r]));
 const recipeBtnEls = Array.from(document.querySelectorAll('button.craft-btn[data-recipe]'));
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.info.autoReset = false;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
@@ -251,6 +285,13 @@ const savedSettings = loadJsonStorage(SETTINGS_KEY, {
   voiceEnabled: true,
   banterEnabled: true,
   skipIntro: false,
+  cooldownScale: 100,
+  goblinsPerLevel: 8,
+  autoTurnCamera: false,
+  autoTurnSpeed: 100,
+  smoothAnimation: false,
+  showPerfHud: true,
+  perfAutoPopup: true,
 });
 const records = loadJsonStorage(RECORDS_KEY, {
   bestFloor: 1,
@@ -287,10 +328,36 @@ function checkAndSaveRecords() {
   }
 }
 
+function formatCooldownScale(pct) {
+  const mult = pct / 100;
+  return Number.isInteger(mult) ? `${mult.toFixed(1)}×` : `${Number(mult.toFixed(2))}×`;
+}
+
+function syncAutoTurnSpeedUi(enabled) {
+  if (rowAutoTurnSpeed) rowAutoTurnSpeed.classList.toggle('is-disabled', !enabled);
+  if (sliderAutoTurnSpeed) sliderAutoTurnSpeed.disabled = !enabled;
+}
+
+function syncAnimModeUi(smooth) {
+  const isSmooth = Boolean(smooth);
+  setSmoothAnimation(isSmooth);
+  if (btnAnimStopMotion) {
+    btnAnimStopMotion.classList.toggle('active', !isSmooth);
+    btnAnimStopMotion.setAttribute('aria-checked', String(!isSmooth));
+  }
+  if (btnAnimSmooth) {
+    btnAnimSmooth.classList.toggle('active', isSmooth);
+    btnAnimSmooth.setAttribute('aria-checked', String(isSmooth));
+  }
+}
+
 function applySavedSettings() {
   const sfx = Math.max(0, Math.min(100, Number(savedSettings.sfxVol ?? 85)));
   const mus = Math.max(0, Math.min(100, Number(savedSettings.musicVol ?? 70)));
   const voi = Math.max(0, Math.min(100, Number(savedSettings.voiceVol ?? 85)));
+  const cdPct = Math.max(50, Math.min(300, Number(savedSettings.cooldownScale ?? 100)));
+  const gob = Math.max(0, Math.min(24, Math.round(Number(savedSettings.goblinsPerLevel ?? 8))));
+  const autoTurn = Boolean(savedSettings.autoTurnCamera);
   if (sliderSfxVol) sliderSfxVol.value = String(sfx);
   if (valSfxVol) valSfxVol.textContent = `${sfx}%`;
   audio.setSfxVolume?.(sfx / 100);
@@ -305,6 +372,24 @@ function applySavedSettings() {
   if (chkBanterEnabled) chkBanterEnabled.checked = Boolean(savedSettings.banterEnabled);
   banter.setEnabled(Boolean(savedSettings.banterEnabled));
   if (chkSkipIntro) chkSkipIntro.checked = Boolean(savedSettings.skipIntro);
+  if (sliderCooldownScale) sliderCooldownScale.value = String(cdPct);
+  if (valCooldownScale) valCooldownScale.textContent = formatCooldownScale(cdPct);
+  entities.setCooldownMultiplier(cdPct / 100);
+  if (sliderGoblinSpawn) sliderGoblinSpawn.value = String(gob);
+  if (valGoblinSpawn) valGoblinSpawn.textContent = String(gob);
+  if (chkAutoTurnCamera) chkAutoTurnCamera.checked = autoTurn;
+  controls.setAutoTurnCamera(autoTurn);
+  const turnSpeedPct = Math.max(25, Math.min(250, Number(savedSettings.autoTurnSpeed ?? 100)));
+  if (sliderAutoTurnSpeed) sliderAutoTurnSpeed.value = String(turnSpeedPct);
+  if (valAutoTurnSpeed) valAutoTurnSpeed.textContent = `${turnSpeedPct}%`;
+  controls.setAutoTurnSpeed((turnSpeedPct / 100) * BASE_AUTO_TURN_SPEED);
+  syncAutoTurnSpeedUi(autoTurn);
+  syncAnimModeUi(Boolean(savedSettings.smoothAnimation));
+  const showPerfHud = savedSettings.showPerfHud !== false;
+  const perfAutoPopup = savedSettings.perfAutoPopup !== false;
+  if (chkPerfHud) chkPerfHud.checked = showPerfHud;
+  if (perfPill) perfPill.classList.toggle('hidden', !showPerfHud);
+  if (chkPerfAlerts) chkPerfAlerts.checked = perfAutoPopup;
 }
 applySavedSettings();
 renderRecords();
@@ -339,6 +424,177 @@ let activeAlchemyStation = null;
 let maxFrameDtMs = 0;
 let lastBreachFrameMs = 0;
 let frameCount = 0;
+let lastPerfPillUpdate = 0;
+let lastPerfPillText = '';
+let lastPerfPillStatus = '';
+let perfCopyTimer = null;
+
+function countScenePointLights() {
+  let total = 0;
+  let visible = 0;
+  scene.traverse((obj) => {
+    if (obj.isPointLight) {
+      total++;
+      if (obj.visible) visible++;
+    }
+  });
+  return { total, visible };
+}
+
+function getGameModeLabel() {
+  if (!loadingScreen.classList.contains('hidden')) return 'loading';
+  if (exitOverlay && !exitOverlay.classList.contains('hidden')) return 'exit';
+  if (!titleOverlay.classList.contains('hidden')) return 'title';
+  if (introActive) return 'intro';
+  if (gameOver) return 'gameOver';
+  if (paused) return 'paused';
+  if (isModalPaused()) return 'modal';
+  return started ? 'gameplay' : 'title';
+}
+
+function getPerfContextSnapshot() {
+  const pl = countScenePointLights();
+  const gobs = entities.goblins || [];
+  const boss = entities.boss || null;
+  const thief = entities.thief || null;
+  return {
+    mode: getGameModeLabel(),
+    floor: currentFloor,
+    seed: currentSeed,
+    floorTheme: dungeon.layout?.floorTheme || null,
+    smoothAnimation: Boolean(savedSettings.smoothAnimation),
+    pointLightsTotal: pl.total,
+    pointLightsVisible: pl.visible,
+    goblinsTotal: gobs.length,
+    goblinsAlive: gobs.filter((g) => !g.dead).length,
+    bossAlive: Boolean(boss && !boss.dead),
+    thiefAlive: Boolean(thief && !thief.dead),
+    projectiles: entities.projectiles?.length || 0,
+    gasClouds: entities.gasClouds?.length || 0,
+    puffs: effects.puffs?.length || 0,
+    debris: effects.debris?.length || 0,
+    traps: entities.traps?.traps?.length || 0,
+    chests: entities.chests?.length || 0,
+    blockers: entities.blockers?.length || 0,
+    reagentPickups: (entities.reagentPickups || []).filter((r) => !r.picked).length,
+    activeBubbles: banter.getActiveCount?.() ?? 0,
+    torches: dungeon.torches?.length || 0,
+    crackedWalls: dungeon.crackedWalls?.length || 0,
+    consoleErrors: errCount,
+    lastBreachFrameMs,
+  };
+}
+
+const perfMonitor = new PerfMonitor({
+  renderer,
+  canvas,
+  getContextSnapshot: getPerfContextSnapshot,
+  onIssueDetected: (report) => {
+    openPerfModal(report);
+  },
+});
+perfMonitor.setAlertsEnabled(savedSettings.perfAutoPopup !== false);
+
+document.addEventListener('visibilitychange', () => {
+  perfMonitor.notifyVisibilityChange(document.hidden);
+});
+canvas.addEventListener('webglcontextlost', () => {
+  perfMonitor.notifyWebGLContextLost();
+});
+
+function syncPerfMuteButton() {
+  if (!btnMutePerfAlerts) return;
+  btnMutePerfAlerts.textContent = perfMonitor.alertsMuted
+    ? 'Alerts Muted (Unmute)'
+    : 'Mute Alerts This Run';
+}
+
+function renderPerfModalReport(report) {
+  if (!report) return;
+  const { trigger, status, likelyCause, metrics, promptText } = report;
+  if (perfModalTitle) {
+    perfModalTitle.textContent = trigger?.title || 'Performance Report';
+  }
+  if (perfTriggerSummary) {
+    perfTriggerSummary.classList.remove('is-warn', 'is-critical');
+    if (trigger?.code === 'webgl_context_lost' || status === 'critical' || trigger?.code === 'sustained_low_fps' || trigger?.code === 'severe_stutter') {
+      perfTriggerSummary.classList.add('is-critical');
+    } else if (status === 'warn' || (trigger?.code && trigger.code !== 'manual')) {
+      perfTriggerSummary.classList.add('is-warn');
+    }
+    perfTriggerSummary.textContent = `${trigger?.detail || 'Live diagnostic snapshot.'} Likely cause: ${likelyCause}`;
+  }
+  if (perfStatFps) {
+    perfStatFps.textContent = `${metrics.avgFps} / ${metrics.fps1PctLow}`;
+  }
+  if (perfStatFrame) {
+    perfStatFrame.textContent = `${metrics.avgIntervalMs} / ${metrics.avgWorkMs}ms`;
+  }
+  if (perfStatGpu) {
+    const triK = metrics.triangles >= 1000 ? `${(metrics.triangles / 1000).toFixed(1)}k` : String(metrics.triangles);
+    perfStatGpu.textContent = `${metrics.drawCalls} / ${triK}`;
+  }
+  if (perfStatMem) {
+    const memPart = metrics.heapUsedMB !== null ? `${Math.round(metrics.heapUsedMB)}MB` : 'N/A';
+    const deltaSign = metrics.geoDelta >= 0 ? '+' : '';
+    perfStatMem.textContent = `${memPart} (${deltaSign}${metrics.geoDelta}g)`;
+  }
+  if (perfReportText) {
+    perfReportText.value = promptText || '';
+    perfReportText.scrollTop = 0;
+  }
+  syncPerfMuteButton();
+}
+
+function openPerfModal(reportOrReason = null) {
+  if (!perfModal) return;
+  if (document.body.classList.contains('clean-capture')) return;
+  const report = (reportOrReason && typeof reportOrReason === 'object' && typeof reportOrReason.promptText === 'string')
+    ? reportOrReason
+    : perfMonitor.buildReport(
+        typeof reportOrReason === 'string'
+          ? { code: 'manual', title: 'Performance Snapshot', detail: reportOrReason }
+          : { code: 'manual', title: 'Performance Snapshot', detail: 'Captured manually by player.' },
+      );
+  perfMonitor.setSuspended(true);
+  renderPerfModalReport(report);
+  perfModal.classList.remove('hidden');
+  helpModal.classList.add('hidden');
+  settingsModal.classList.add('hidden');
+  alchemyModal?.classList.add('hidden');
+  unmountPreviewIfIdle();
+  syncUiBlocked();
+}
+
+function closePerfModal() {
+  if (!perfModal) return;
+  perfModal.classList.add('hidden');
+  perfMonitor.setSuspended(false);
+  syncUiBlocked();
+}
+
+function isPerfModalOpen() {
+  return Boolean(perfModal && !perfModal.classList.contains('hidden'));
+}
+
+function updatePerfPill(now) {
+  if (!perfPill || !perfFpsEl || !perfDot) return;
+  if (savedSettings.showPerfHud === false || document.body.classList.contains('clean-capture')) {
+    return;
+  }
+  if (now - lastPerfPillUpdate < 250) return;
+  lastPerfPillUpdate = now;
+  const hud = perfMonitor.getHudSummary();
+  const text = hud.fps > 0 ? `${hud.fps} FPS` : '-- FPS';
+  if (text !== lastPerfPillText) {
+    lastPerfPillText = text;
+    perfFpsEl.textContent = text;
+  }
+  if (hud.status !== lastPerfPillStatus) {
+    lastPerfPillStatus = hud.status;
+    perfDot.className = `perf-dot ${hud.status}`;
+  }
+}
 
 // Cached HUD values so DOM never thrashes
 const hudCache = {
@@ -401,6 +657,7 @@ function isModalPaused() {
   return (
     !helpModal.classList.contains('hidden') ||
     !settingsModal.classList.contains('hidden') ||
+    Boolean(perfModal && !perfModal.classList.contains('hidden')) ||
     Boolean(alchemyModal && !alchemyModal.classList.contains('hidden'))
   );
 }
@@ -492,10 +749,12 @@ function startIntro() {
   pauseOverlay.classList.add('hidden');
   helpModal.classList.add('hidden');
   settingsModal.classList.add('hidden');
+  perfModal?.classList.add('hidden');
   alchemyModal?.classList.add('hidden');
   endOverlay.classList.add('hidden');
   hudEl.classList.add('hidden');
   unmountPreviewIfIdle();
+  perfMonitor.setSuspended(false);
   if (!document.body.classList.contains('clean-capture')) {
     introOverlay.classList.remove('hidden');
   }
@@ -522,9 +781,11 @@ function enterActiveGameplay() {
   pauseOverlay.classList.add('hidden');
   helpModal.classList.add('hidden');
   settingsModal.classList.add('hidden');
+  perfModal?.classList.add('hidden');
   alchemyModal?.classList.add('hidden');
   endOverlay.classList.add('hidden');
   unmountPreviewIfIdle();
+  perfMonitor.setSuspended(false);
   if (!document.body.classList.contains('clean-capture')) {
     hudEl.classList.remove('hidden');
   }
@@ -553,6 +814,7 @@ function quitToTitle() {
   pauseOverlay.classList.add('hidden');
   helpModal.classList.add('hidden');
   settingsModal.classList.add('hidden');
+  perfModal?.classList.add('hidden');
   alchemyModal?.classList.add('hidden');
   endOverlay.classList.add('hidden');
   exitOverlay?.classList.add('hidden');
@@ -560,6 +822,7 @@ function quitToTitle() {
   interactPrompt.classList.add('hidden');
   rootedBanner?.classList.add('hidden');
   unmountPreviewIfIdle();
+  perfMonitor.setSuspended(false);
   if (!document.body.classList.contains('clean-capture')) {
     titleOverlay.classList.remove('hidden');
   }
@@ -586,12 +849,14 @@ function exitToDesktop() {
   pauseOverlay.classList.add('hidden');
   helpModal.classList.add('hidden');
   settingsModal.classList.add('hidden');
+  perfModal?.classList.add('hidden');
   alchemyModal?.classList.add('hidden');
   endOverlay.classList.add('hidden');
   hudEl.classList.add('hidden');
   interactPrompt.classList.add('hidden');
   rootedBanner?.classList.add('hidden');
   unmountPreviewIfIdle();
+  perfMonitor.setSuspended(true);
   if (!document.body.classList.contains('clean-capture')) {
     exitOverlay?.classList.remove('hidden');
   }
@@ -626,7 +891,9 @@ function openHelpTab(tabName = 'controls') {
   });
   helpModal.classList.remove('hidden');
   settingsModal.classList.add('hidden');
+  perfModal?.classList.add('hidden');
   alchemyModal?.classList.add('hidden');
+  perfMonitor.setSuspended(false);
   if (tabName === 'recipes') {
     showMaterialPreview('reagent_sulfur');
   } else {
@@ -651,7 +918,9 @@ function openSettings() {
   renderVoiceRoster();
   settingsModal.classList.remove('hidden');
   helpModal.classList.add('hidden');
+  perfModal?.classList.add('hidden');
   alchemyModal?.classList.add('hidden');
+  perfMonitor.setSuspended(false);
   unmountPreviewIfIdle();
   syncUiBlocked();
 }
@@ -713,6 +982,8 @@ function openAlchemyModal(station = null) {
   alchemyModal.classList.remove('hidden');
   helpModal.classList.add('hidden');
   settingsModal.classList.add('hidden');
+  perfModal?.classList.add('hidden');
+  perfMonitor.setSuspended(false);
   showAlchemyPreview('ember_pack', 'potion_ember');
   syncUiBlocked();
 }
@@ -732,9 +1003,11 @@ function setPause(flag) {
   if (paused) {
     helpModal.classList.add('hidden');
     settingsModal.classList.add('hidden');
+    perfModal?.classList.add('hidden');
     alchemyModal?.classList.add('hidden');
     unmountPreviewIfIdle();
   }
+  perfMonitor.setSuspended(paused);
   syncUiBlocked();
 }
 
@@ -814,6 +1087,11 @@ controls.onPauseToggle = () => {
     finishIntro();
     return;
   }
+  if (isPerfModalOpen()) {
+    audio.playUiClick?.();
+    closePerfModal();
+    return;
+  }
   if (alchemyModal && !alchemyModal.classList.contains('hidden')) {
     closeAlchemyModal();
     return;
@@ -851,6 +1129,15 @@ window.addEventListener('keydown', (e) => {
   if (!typing && e.code === 'KeyM' && started && !gameOver) {
     minimap.toggle();
     audio.playUiClick?.();
+  }
+  if (e.code === 'F3') {
+    e.preventDefault();
+    audio.playUiClick?.();
+    if (isPerfModalOpen()) {
+      closePerfModal();
+    } else {
+      openPerfModal();
+    }
   }
 });
 
@@ -995,6 +1282,121 @@ chkBanterEnabled?.addEventListener('change', (e) => {
   savedSettings.banterEnabled = Boolean(e.target.checked);
   persistSettings();
 });
+sliderCooldownScale?.addEventListener('input', (e) => {
+  const v = Math.max(50, Math.min(300, Number(e.target.value)));
+  if (valCooldownScale) valCooldownScale.textContent = formatCooldownScale(v);
+  entities.setCooldownMultiplier(v / 100);
+  savedSettings.cooldownScale = v;
+  persistSettings();
+  updateHud(true);
+});
+sliderGoblinSpawn?.addEventListener('input', (e) => {
+  const v = Math.max(0, Math.min(24, Math.round(Number(e.target.value))));
+  if (valGoblinSpawn) valGoblinSpawn.textContent = String(v);
+  savedSettings.goblinsPerLevel = v;
+  persistSettings();
+});
+chkAutoTurnCamera?.addEventListener('change', (e) => {
+  const enabled = Boolean(e.target.checked);
+  controls.setAutoTurnCamera(enabled);
+  syncAutoTurnSpeedUi(enabled);
+  savedSettings.autoTurnCamera = enabled;
+  persistSettings();
+});
+sliderAutoTurnSpeed?.addEventListener('input', (e) => {
+  const v = Math.max(25, Math.min(250, Number(e.target.value)));
+  if (valAutoTurnSpeed) valAutoTurnSpeed.textContent = `${v}%`;
+  controls.setAutoTurnSpeed((v / 100) * BASE_AUTO_TURN_SPEED);
+  savedSettings.autoTurnSpeed = v;
+  persistSettings();
+});
+btnAnimStopMotion?.addEventListener('click', () => {
+  audio.playUiClick?.();
+  savedSettings.smoothAnimation = false;
+  syncAnimModeUi(false);
+  persistSettings();
+});
+btnAnimSmooth?.addEventListener('click', () => {
+  audio.playUiClick?.();
+  savedSettings.smoothAnimation = true;
+  syncAnimModeUi(true);
+  persistSettings();
+});
+chkPerfHud?.addEventListener('change', (e) => {
+  const show = Boolean(e.target.checked);
+  savedSettings.showPerfHud = show;
+  if (perfPill) perfPill.classList.toggle('hidden', !show);
+  persistSettings();
+});
+chkPerfAlerts?.addEventListener('change', (e) => {
+  const enabled = Boolean(e.target.checked);
+  savedSettings.perfAutoPopup = enabled;
+  perfMonitor.setAlertsEnabled(enabled);
+  persistSettings();
+});
+btnSettingsPerf?.addEventListener('click', () => {
+  audio.playUiClick?.();
+  openPerfModal('Opened from Settings.');
+});
+perfPill?.addEventListener('click', () => {
+  audio.playUiClick?.();
+  openPerfModal('Opened from HUD FPS pill.');
+});
+btnClosePerf?.addEventListener('click', () => {
+  audio.playUiClick?.();
+  closePerfModal();
+});
+btnResumePerf?.addEventListener('click', () => {
+  audio.playUiClick?.();
+  closePerfModal();
+});
+btnRefreshPerf?.addEventListener('click', () => {
+  audio.playUiClick?.();
+  perfMonitor.setSuspended(false);
+  const report = perfMonitor.buildReport({
+    code: 'manual',
+    title: 'Performance Snapshot',
+    detail: 'Refreshed manually by player.',
+  });
+  perfMonitor.setSuspended(true);
+  renderPerfModalReport(report);
+});
+btnMutePerfAlerts?.addEventListener('click', () => {
+  audio.playUiClick?.();
+  perfMonitor.setAlertsMuted(!perfMonitor.alertsMuted);
+  syncPerfMuteButton();
+});
+btnCopyPerf?.addEventListener('click', async () => {
+  audio.playUiClick?.();
+  const text = perfReportText?.value || '';
+  if (!text) return;
+  let copied = false;
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    }
+  } catch {
+    copied = false;
+  }
+  if (!copied && perfReportText) {
+    try {
+      perfReportText.focus();
+      perfReportText.select();
+      copied = document.execCommand('copy');
+    } catch {
+      copied = false;
+    }
+  }
+  if (btnCopyPerf) {
+    btnCopyPerf.textContent = copied ? 'Copied! Paste in Chat' : 'Select Text & Press Ctrl+C';
+    if (perfCopyTimer !== null) clearTimeout(perfCopyTimer);
+    perfCopyTimer = setTimeout(() => {
+      btnCopyPerf.textContent = 'Copy Report for Chat';
+      perfCopyTimer = null;
+    }, 2200);
+  }
+});
 chkSkipIntro?.addEventListener('change', (e) => {
   savedSettings.skipIntro = Boolean(e.target.checked);
   persistSettings();
@@ -1091,10 +1493,15 @@ function loadFloor(floorNum, seed = null) {
   activeAlchemyStation = null;
   portalBanterPlayed = false;
   interactPrompt.classList.add('hidden');
-  const layout = createFloorLayout(floorNum, seed);
+  const loadT0 = performance.now();
+  const layout = createFloorLayout(floorNum, seed, {
+    goblinsPerLevel: savedSettings.goblinsPerLevel,
+  });
   currentSeed = String(layout.seed ?? seed ?? '');
   dungeon.build(layout);
   entities.spawnFloor(layout);
+  const loadMs = performance.now() - loadT0;
+  perfMonitor.notifyFloorLoaded(loadMs, floorNum);
   minimap.reset(layout);
   syncAlchemyInventory();
   checkAndSaveRecords();
@@ -1323,12 +1730,26 @@ const debugCtrl = attachDebugApi({
     return currentSeed;
   },
   setCleanModeExtra: (flag) => {
+    perfMonitor.setCleanCapture(flag);
     if (flag) {
       interactPrompt.classList.add('hidden');
       rootedBanner?.classList.add('hidden');
       exitOverlay?.classList.add('hidden');
+      perfModal?.classList.add('hidden');
     }
     syncUiBlocked();
+  },
+  perfMonitor,
+  openPerfModal,
+  isPerfModalOpen,
+  simulatePerfIssue: (code = 'sustained_low_fps') => {
+    const report = perfMonitor.buildReport({
+      code,
+      title: 'Simulated Performance Issue',
+      detail: `Manual simulation trigger (${code}).`,
+    });
+    openPerfModal(report);
+    return report;
   },
   getStarted: () => started,
   getIntroActive: () => introActive,
@@ -1415,14 +1836,34 @@ function animate(now) {
     activeCamTarget = camTarget;
   }
 
+  let phDungeon = 0;
+  let phEntities = 0;
+  let phEffects = 0;
   if (!simPaused) {
+    const tD = performance.now();
     dungeon.update(dt, elapsed, camera.position, activeCamTarget);
+    phDungeon = performance.now() - tD;
     if (started && !gameOver) {
+      const tE = performance.now();
+      const prevPx = entities.player ? entities.player.x : 0;
+      const prevPz = entities.player ? entities.player.z : 0;
       entities.update(dt, elapsed, controls, camera);
+      if (dt > 0 && entities.player && entities.player.moving && entities.player.rootedTimer <= 0 && entities.player.dashTimer <= 0) {
+        const moveDx = entities.player.x - prevPx;
+        const moveDz = entities.player.z - prevPz;
+        if (Math.hypot(moveDx, moveDz) > 0.002) {
+          controls.applyWalkCameraTurn(moveDx / dt, moveDz / dt, dt);
+        }
+      }
+      phEntities = performance.now() - tE;
     }
+    const tFx = performance.now();
     effects.update(dt, camera);
+    phEffects = performance.now() - tFx;
   }
+  const tL = performance.now();
   lighting.update(activeCamTarget, elapsed, dungeon.torches, effects.flashPower, dungeon.crackedWalls);
+  const phLighting = performance.now() - tL;
 
   // Portal proximity music + active-trap tension cue + once-per-floor banter
   const distToPortal = entities.player && dungeon.exitPos
@@ -1438,12 +1879,17 @@ function animate(now) {
     banter.trigger('portal_near', entities.player);
   }
 
+  const tUi = performance.now();
   minimap.update(simPaused ? 0 : rawDt, dungeon.layout, entities, dungeon, controls);
   recipePreview?.update(rawDt);
   banter.update(simPaused ? 0 : dt, camera);
   updateInteractPrompt();
   if (started && !gameOver) updateHud(false);
+  updatePerfPill(now);
+  const phUi = performance.now() - tUi;
 
+  const tR = performance.now();
+  renderer.info.reset();
   if (debugCtrl.isWireframeMode()) {
     renderer.shadowMap.autoUpdate = false;
     renderer.render(scene, camera);
@@ -1451,8 +1897,18 @@ function animate(now) {
     renderer.shadowMap.autoUpdate = true;
     composer.render();
   }
+  const phRender = performance.now() - tR;
 
   updateDebugJson(now);
+
+  perfMonitor.recordFrame(now, frameStart, {
+    dungeon: phDungeon,
+    entities: phEntities,
+    effects: phEffects,
+    lighting: phLighting,
+    ui: phUi,
+    render: phRender,
+  });
 
   const frameMs = performance.now() - frameStart;
   frameCount++;

@@ -1,5 +1,16 @@
 import * as THREE from 'three';
 import { TrapManager } from './traps.js';
+import { PlayerAnimator } from './playerAnimation.js';
+import { GoblinAnimator } from './goblinAnimation.js';
+import { DungeonNavigator } from './goblinNavigation.js';
+import {
+  GOBLIN_ROLE_CONFIG,
+  initGoblinAIState,
+  updateGoblinMovement,
+  updateThiefMovement,
+  updateBossPathing,
+} from './goblinAI.js';
+import { quantizeTime, quantizeSteps } from './animTiming.js';
 
 /**
  * Stop-motion 12-fps animation, entities, 4 ballistic wall-bouncing potions with cooldowns & charges,
@@ -83,16 +94,6 @@ function speakerMeta(entity) {
   return { theme: 'alchemist', speakerId: 0 };
 }
 
-const STEER_ANGLES = [
-  0,
-  Math.PI * 0.25,
-  -Math.PI * 0.25,
-  Math.PI * 0.5,
-  -Math.PI * 0.5,
-  Math.PI * 0.75,
-  -Math.PI * 0.75,
-];
-
 export class EntityManager {
   constructor(scene, assets, dungeon, effects, audio, lighting) {
     this.scene = scene;
@@ -106,6 +107,35 @@ export class EntityManager {
     this.scene.add(this.group);
 
     this.traps = new TrapManager(scene, assets, effects, audio);
+    this.navigator = new DungeonNavigator();
+    this._aiCtx = {
+      navigator: this.navigator,
+      dungeon: this.dungeon,
+      entities: this,
+      traps: this.traps,
+      gasSlowAt: (x, z) => this._gasSlowAt(x, z),
+      onAlert: (g, sx, sz, prop) => this._alertGoblin(g, sx, sz, prop),
+      onPanicBanter: (g) => this._triggerBanter('goblin_panic', g),
+      onPatrolBanter: (g) => this._triggerBanter('goblin_patrol', g),
+      onBomberThrow: (g, tx, tz) => {
+        this.spawnProjectile(g.x, g.z, 0.9, tx, tz, 'ember', true, 0.85, 2.5, false);
+        this._triggerBanter('goblin_throw', g);
+      },
+      onMeleeHit: (g, dmg) => {
+        if (this.player && this.player.invuln <= 0) this.hurtPlayer(dmg);
+      },
+      onBruteWindup: (g) => {
+        this._tmpVec.set(g.x, g.height + 0.35, g.z);
+        this.effects.spawnPopup('CHARGE!', this._tmpVec, '#ff9842');
+        this.audio.playTrapClick?.();
+      },
+      onBruteChargeStart: (g) => {
+        this._tmpVec.set(g.x, 0.12, g.z);
+        this.effects.spawnDashDust?.(this._tmpVec);
+      },
+      onThiefFleeBanter: (th) => this._triggerBanter('thief_flee', th),
+      onThiefSteal: (th, lootIdx) => this._handleThiefSteal(th, lootIdx),
+    };
 
     this.player = null;
     this.goblins = [];
@@ -138,6 +168,7 @@ export class EntityManager {
     this._pendingTimers = [];
     this._nextSpeakerId = 1;
     this._deniedCooldown = 0;
+    this.cooldownMultiplier = 1.0;
     this._portalBanterDone = false;
 
     // Reusable root-ring geometry/material for Pentagram-rooted entities
@@ -166,6 +197,8 @@ export class EntityManager {
     this._hitVec = new THREE.Vector3();
     this._tmpVec = new THREE.Vector3();
     this._projBarVec = new THREE.Vector3();
+    this._mutedAimBase = new THREE.Color(0x7c7684);
+    this._tmpAimCol = new THREE.Color();
     this._previewPts = Array.from({ length: 8 }, () => ({ x: 0, y: 0, z: 0 }));
 
     this.hpBarsContainer = null;
@@ -276,13 +309,31 @@ export class EntityManager {
     this.onPotionsChange?.(this.getPotionsState());
   }
 
+  _getEffectiveCooldown(potionId) {
+    const spec = POTION_SPECS[potionId];
+    if (!spec) return 1.0;
+    return spec.cooldown * this.cooldownMultiplier * (this.player?.overcharged ? 0.75 : 1.0);
+  }
+
+  setCooldownMultiplier(mult) {
+    const parsed = Number(mult);
+    this.cooldownMultiplier = Number.isFinite(parsed) ? Math.max(0.5, Math.min(3.0, parsed)) : 1.0;
+    if (this.player?.potions) {
+      for (const id of POTION_IDS) {
+        const eff = this._getEffectiveCooldown(id);
+        this.player.potions[id].cooldown = Math.min(this.player.potions[id].cooldown, eff);
+      }
+    }
+    this.onPotionsChange?.(this.getPotionsState());
+  }
+
   getPotionsState() {
     const out = {};
     for (const id of POTION_IDS) {
       const pSlot = this.player?.potions?.[id];
       out[id] = {
         cooldown: pSlot ? pSlot.cooldown : 0,
-        maxCooldown: POTION_SPECS[id].cooldown * (this.player?.overcharged ? 0.75 : 1.0),
+        maxCooldown: this._getEffectiveCooldown(id),
         charges: pSlot ? pSlot.charges : (this._potionCharges[id] || 0),
       };
     }
@@ -414,6 +465,7 @@ export class EntityManager {
     this.player = {
       mesh: pMesh,
       rig: findAnimRig(pMesh),
+      animator: new PlayerAnimator(pMesh, this.assets.getAnimations?.('alchemist') || []),
       rootRing: this._createRootRing(pMesh),
       speakerId: 0,
       x: pSpawn.x, z: pSpawn.z,
@@ -442,6 +494,7 @@ export class EntityManager {
       throwAnim: 0,
       walkPhase: 0,
       moving: false,
+      vx: 0, vz: 0,
     };
     this.onHealChange?.(this.player.carriedHeal);
     this.onReagentsChange?.(this.player.reagents, this.player.wardKits);
@@ -610,9 +663,11 @@ export class EntityManager {
         ? g.patrol.map((pt) => toWorld(pt.tx, pt.tz))
         : [{ x: p.x, z: p.z }];
 
-      this.goblins.push({
+      const roleCfg = GOBLIN_ROLE_CONFIG[g.type] || GOBLIN_ROLE_CONFIG.goblin_grunt;
+      const goblinRec = {
         mesh: m,
         rig: findAnimRig(m),
+        animator: new GoblinAnimator(m, this.assets.getAnimations?.(g.type) || []),
         rootRing: this._createRootRing(m),
         speakerId: this._nextSpeakerId++,
         x: p.x, z: p.z,
@@ -622,10 +677,11 @@ export class EntityManager {
         maxHp: isBrute ? 85 : (g.type === 'goblin_bomber' ? 36 : 40),
         radius: isBrute ? 0.52 : 0.36,
         height: isBrute ? 1.55 : 1.15,
-        speed: isBrute ? 2.1 : (g.type === 'goblin_bomber' ? 3.1 : 2.85),
+        speed: roleCfg.speed,
         facing: -Math.PI * 0.5,
         phase: Math.random() * 10,
         attackCooldown: 1.5 + Math.random() * 1.5,
+        meleeAnimCooldown: 0,
         hurtTimer: 0,
         rootedTimer: 0,
         vx: 0, vz: 0,
@@ -639,7 +695,9 @@ export class EntityManager {
         hopTimer: 0,
         panicCooldown: 0,
         patrolBanterTimer: 4.5 + Math.random() * 9.0,
-      });
+      };
+      initGoblinAIState(goblinRec);
+      this.goblins.push(goblinRec);
     }
 
     // 11. Lone Goblin Thief
@@ -658,6 +716,7 @@ export class EntityManager {
       this.thief = {
         mesh: tMesh,
         rig: findAnimRig(tMesh),
+        animator: new GoblinAnimator(tMesh, this.assets.getAnimations?.('goblin_thief') || []),
         rootRing: this._createRootRing(tMesh),
         speakerId: this._nextSpeakerId++,
         lootBag,
@@ -669,7 +728,7 @@ export class EntityManager {
         maxHp: 48,
         radius: 0.36,
         height: 1.05,
-        speed: 4.9,
+        speed: GOBLIN_ROLE_CONFIG.goblin_thief.speed,
         facing: Math.PI * 0.5,
         phase: Math.random() * 10,
         hurtTimer: 0,
@@ -677,6 +736,7 @@ export class EntityManager {
         vx: 0, vz: 0,
         dead: false,
         active: false,
+        aiState: 'patrol',
         stolenLoot: [
           { kind: 'coin', value: 10 },
           { kind: 'coin', value: 10 },
@@ -687,6 +747,7 @@ export class EntityManager {
         fleeCooldown: 0,
         stealBanterCooldown: 0,
       };
+      initGoblinAIState(this.thief);
       this._updateThiefBagScale();
     }
 
@@ -735,8 +796,10 @@ export class EntityManager {
         slamTimer: 4.5,
         slamWindup: 0,
       };
+      initGoblinAIState(this.boss);
     }
 
+    this.navigator.sync(this.dungeon, this);
     this._markVisitedAround(pSpawn.x, pSpawn.z);
 
     this.aimPos.set(pSpawn.x + 4.0, 0, pSpawn.z);
@@ -1013,7 +1076,7 @@ export class EntityManager {
     if (!spec || !slot) return false;
 
     if (slot.cooldown <= 0) {
-      slot.cooldown = spec.cooldown * (this.player.overcharged ? 0.75 : 1.0);
+      slot.cooldown = this._getEffectiveCooldown(potionId);
     } else if (slot.charges > 0) {
       slot.charges--;
       this._potionCharges[potionId] = slot.charges;
@@ -1030,7 +1093,8 @@ export class EntityManager {
 
     this.spawnProjectile(this.player.x, this.player.z, 1.05, this.aimPos.x, this.aimPos.z, potionId, false);
     this.player.throwCooldown = 0.20; // tiny global throw cadence gate
-    this.player.throwAnim = 0.25;
+    this.player.throwAnim = 0.42;
+    this.player.animator?.triggerThrow(0.42);
     this.onPotionsChange?.(this.getPotionsState());
     return true;
   }
@@ -1038,6 +1102,16 @@ export class EntityManager {
   throwPotion(targetX, targetZ, potionId = 'ember', isEnemy = false) {
     const startX = isEnemy ? targetX : this.player.x;
     const startZ = isEnemy ? targetZ : this.player.z;
+    if (!isEnemy && this.player) {
+      this.player.throwAnim = 0.42;
+      this.player.animator?.triggerThrow(0.42);
+      const dx = targetX - startX;
+      const dz = targetZ - startZ;
+      if (Math.hypot(dx, dz) > 0.15) {
+        this.player.facing = Math.atan2(dx, dz);
+        this.aimPos.set(targetX, 0, targetZ);
+      }
+    }
     return this.spawnProjectile(startX, startZ, 1.05, targetX, targetZ, potionId, isEnemy);
   }
 
@@ -1539,32 +1613,21 @@ export class EntityManager {
     return layout.tiles[tz][tx] > 0;
   }
 
-  _steerWalkable(x, z, dirX, dirZ, radius, probeDist = 1.15) {
-    const baseAng = Math.atan2(dirZ, dirX);
-    let bestDirX = dirX;
-    let bestDirZ = dirZ;
-    let bestScore = -Infinity;
-
-    for (let i = 0; i < STEER_ANGLES.length; i++) {
-      const ang = baseAng + STEER_ANGLES[i];
-      const cx = Math.cos(ang);
-      const cz = Math.sin(ang);
-      const tx = x + cx * probeDist;
-      const tz = z + cz * probeDist;
-      if (!this._isWalkableTile(tx, tz)) continue;
-
-      const resolved = this.dungeon.resolveCircleCollision(tx, tz, radius);
-      const moved = Math.hypot(resolved.x - x, resolved.z - z);
-      const alignment = cx * dirX + cz * dirZ;
-      const score = moved * 1.4 + alignment * 0.85;
-      if (moved > 0.35 && score > bestScore) {
-        bestScore = score;
-        bestDirX = cx;
-        bestDirZ = cz;
-      }
+  _handleThiefSteal(th, lootIdx) {
+    if (!th || th.dead || lootIdx < 0 || lootIdx >= this.loot.length) return;
+    const stolen = this.loot.splice(lootIdx, 1)[0];
+    this.group.remove(stolen.mesh);
+    th.stolenLoot.push({ kind: stolen.kind, value: stolen.value });
+    th.lastStealTime = this._elapsedTime || 0;
+    this._updateThiefBagScale();
+    th.animator?.triggerAttack(0.50);
+    this.audio.playThiefSteal?.();
+    this._tmpVec.set(th.x, 1.35, th.z);
+    this.effects.spawnPopup('YOINK!', this._tmpVec, '#c89eff');
+    if (th.stealBanterCooldown <= 0) {
+      th.stealBanterCooldown = 2.6;
+      this._triggerBanter('thief_steal', th);
     }
-
-    return { dirX: bestDirX, dirZ: bestDirZ };
   }
 
   _simulateAimPreview(spec) {
@@ -1654,7 +1717,7 @@ export class EntityManager {
   update(dt, time, controls, camera) {
     if (!this.player) return;
     this._elapsedTime = time;
-    const stepTime = Math.floor(time * 12) / 12;
+    const stepTime = quantizeTime(time);
 
     // 1. Update Player Cooldowns & Root State
     this._deniedCooldown = Math.max(0, this._deniedCooldown - dt);
@@ -1704,16 +1767,26 @@ export class EntityManager {
       vz = this.player.dashDirZ * 15.5;
     }
 
+    const prevPX = this.player.x;
+    const prevPZ = this.player.z;
     let next = this.dungeon.resolveCircleCollision(this.player.x + vx * dt, this.player.z + vz * dt, this.player.radius);
     next = this._resolveBlockerCollisions(next.x, next.z, this.player.radius);
     this.player.x = next.x;
     this.player.z = next.z;
+    if (dt > 1e-4) {
+      this.player.vx = (this.player.x - prevPX) / dt;
+      this.player.vz = (this.player.z - prevPZ) / dt;
+    } else {
+      this.player.vx = 0;
+      this.player.vz = 0;
+    }
     this._markVisitedAround(this.player.x, this.player.z);
     this.player.moving = Math.hypot(vx, vz) > 0.35;
     if (this.player.moving) this.player.walkPhase += dt * 10.5;
 
     // 2. Twin-Stick Aiming (aiming & throwing ALWAYS work even when Pentagram-rooted!)
-    const activeSpec = POTION_SPECS[controls.selectedPotion] || POTION_SPECS.ember;
+    const activePotionId = POTION_SPECS[controls.selectedPotion] ? controls.selectedPotion : 'ember';
+    const activeSpec = POTION_SPECS[activePotionId];
     const stickAim = controls.getStickAim();
     let wantsThrow = false;
     if (stickAim) {
@@ -1755,7 +1828,18 @@ export class EntityManager {
     this.player.mesh.rotation.y = this.player.facing;
     const blinkHide = this.player.invuln > 0 && Math.floor(time * 20) % 2 === 0;
     this.player.mesh.visible = !blinkHide;
-    this._animateCharacter(this.player.rig, this.player.mesh, this.player.moving ? Math.floor(this.player.walkPhase * 2) / 2 : 0, this.player.throwAnim > 0, this.player.dashTimer > 0);
+    const playerSpeed = Math.hypot(vx, vz);
+    const speedRatio = this.player.speed > 0 ? playerSpeed / this.player.speed : 1.0;
+    if (this.player.animator) {
+      this.player.animator.update(dt, {
+        moving: this.player.moving,
+        dashActive: this.player.dashTimer > 0,
+        speedRatio: this.player.moving ? Math.max(0.4, Math.min(1.8, speedRatio)) : 1.0,
+        time,
+      });
+    } else {
+      this._animateCharacter(this.player.rig, this.player.mesh, this.player.moving ? quantizeSteps(this.player.walkPhase, 2) : 0, this.player.throwAnim > 0, this.player.dashTimer > 0);
+    }
 
     // Update Aim Reticle & Reflected Wall-Bounce Arc Preview
     if (!this.cleanMode) {
@@ -1764,14 +1848,35 @@ export class EntityManager {
       const selfRisk = (activeSpec.selfDmg > 0 || activeSpec.palette === 'gas')
         && Math.hypot(landed.x - this.player.x, landed.z - this.player.z) < effRadius * 0.85;
       const blastCol = selfRisk ? 0xff2c2c : activeSpec.color;
+      const activeSlot = this.player.potions?.[activePotionId];
+      const aimMuted = Boolean(activeSlot && activeSlot.cooldown > 0 && (activeSlot.charges || 0) <= 0);
       this.reticleGroup.position.set(landed.x, 0, landed.z);
-      this.reticleInner.material.color.setHex(activeSpec.color);
-      this.reticleBlast.material.color.setHex(blastCol);
-      this.reticleBlast.material.opacity = selfRisk ? 0.65 : 0.34;
       this.reticleBlast.scale.setScalar(effRadius / 2.5);
-      for (let i = 0; i < this.arcDots.length; i++) {
-        this.arcDots[i].position.set(this._previewPts[i].x, Math.max(0.08, this._previewPts[i].y), this._previewPts[i].z);
-        this.arcDots[i].material.color.setHex(activeSpec.color);
+      if (aimMuted) {
+        this._tmpAimCol.setHex(activeSpec.color).lerp(this._mutedAimBase, 0.72).multiplyScalar(0.75);
+        this.reticleInner.material.color.copy(this._tmpAimCol);
+        this.reticleInner.material.opacity = 0.34;
+        if (selfRisk) {
+          this.reticleBlast.material.color.setHex(0xff2c2c).lerp(this._mutedAimBase, 0.72).multiplyScalar(0.75);
+        } else {
+          this.reticleBlast.material.color.copy(this._tmpAimCol);
+        }
+        this.reticleBlast.material.opacity = selfRisk ? 0.26 : 0.14;
+        for (let i = 0; i < this.arcDots.length; i++) {
+          this.arcDots[i].position.set(this._previewPts[i].x, Math.max(0.08, this._previewPts[i].y), this._previewPts[i].z);
+          this.arcDots[i].material.color.copy(this._tmpAimCol);
+          this.arcDots[i].material.opacity = 0.28;
+        }
+      } else {
+        this.reticleInner.material.color.setHex(activeSpec.color);
+        this.reticleInner.material.opacity = 0.85;
+        this.reticleBlast.material.color.setHex(blastCol);
+        this.reticleBlast.material.opacity = selfRisk ? 0.65 : 0.34;
+        for (let i = 0; i < this.arcDots.length; i++) {
+          this.arcDots[i].position.set(this._previewPts[i].x, Math.max(0.08, this._previewPts[i].y), this._previewPts[i].z);
+          this.arcDots[i].material.color.setHex(activeSpec.color);
+          this.arcDots[i].material.opacity = 0.72;
+        }
       }
     }
 
@@ -1802,7 +1907,7 @@ export class EntityManager {
       }
       if (c.lidAnimating && c.lid) {
         c.lidAnim = Math.min(1, c.lidAnim + dt / c.lidDuration);
-        const stepped = Math.floor(c.lidAnim * 4) / 4;
+        const stepped = quantizeSteps(c.lidAnim, 4);
         c.lid.rotation.x = THREE.MathUtils.lerp(0, c.lidTarget, c.lidAnim >= 1 ? 1 : stepped);
         if (c.lidAnim >= 1) c.lidAnimating = false;
       }
@@ -2077,11 +2182,16 @@ export class EntityManager {
       pr.mesh.rotation.z += dt * 6.5;
     }
 
-    // 10. Update Goblin AI (patrol -> alert -> chase -> return + Pentagram root!)
+    // 10. Sync navigation grid & update role-based Goblin AI (patrol -> alert -> chase -> return + Pentagram root!)
+    this.navigator.sync(this.dungeon, this);
+    const aiCtx = this._aiCtx;
+    aiCtx.dungeon = this.dungeon;
+
     for (const g of this.goblins) {
       if (g.dead) continue;
       g.hurtTimer = Math.max(0, g.hurtTimer - dt);
       g.attackCooldown = Math.max(0, g.attackCooldown - dt);
+      g.meleeAnimCooldown = Math.max(0, (g.meleeAnimCooldown || 0) - dt);
       g.panicCooldown = Math.max(0, g.panicCooldown - dt);
       g.hopTimer = Math.max(0, g.hopTimer - dt);
       g.rootedTimer = Math.max(0, (g.rootedTimer || 0) - dt);
@@ -2091,127 +2201,11 @@ export class EntityManager {
         if (gRooted) g.rootRing.scale.setScalar(0.94 + Math.sin(time * 16 + g.phase) * 0.08);
       }
 
-      const dx = this.player.x - g.x;
-      const dz = this.player.z - g.z;
-      const dist = Math.hypot(dx, dz);
-      const gSlow = this.traps.getSpeedMultiplier(g.x, g.z) * this._gasSlowAt(g.x, g.z);
-
-      let moveX = 0;
-      let moveZ = 0;
-
-      let panicked = false;
-      if (!gRooted) {
-        for (const pr of this.projectiles) {
-          if (!pr.isEnemy) {
-            const pdx = g.x - pr.x;
-            const pdz = g.z - pr.z;
-            const pd = Math.hypot(pdx, pdz);
-            if (pd < 2.8 && pd > 0.05) {
-              moveX += (pdx / pd) * g.speed * 1.1 * gSlow;
-              moveZ += (pdz / pd) * g.speed * 1.1 * gSlow;
-              panicked = true;
-            }
-          }
-        }
-      }
-      if (panicked && g.panicCooldown <= 0) {
-        g.panicCooldown = 4.0;
-        this._triggerBanter('goblin_panic', g);
-      }
-
-      if (!panicked) {
-        if (g.aiState === 'patrol' || g.aiState === 'return') {
-          let seesPlayer = dist < 9.5;
-          if (!seesPlayer && dist < 12.5 && dist > 0.1) {
-            const fx = Math.sin(g.facing);
-            const fz = Math.cos(g.facing);
-            if ((dx * fx + dz * fz) / dist > 0.35) seesPlayer = true;
-          }
-          if (seesPlayer) {
-            this._alertGoblin(g, this.player.x, this.player.z, true);
-          }
-        }
-
-        if (g.aiState === 'patrol') {
-          const wp = g.patrol[g.patrolIdx % g.patrol.length];
-          if (gRooted || g.waitTimer > 0) {
-            if (!gRooted) g.waitTimer -= dt;
-            g.facing += Math.sin(time * 2.2 + g.phase) * dt * 0.9;
-          } else if (wp) {
-            const wdx = wp.x - g.x;
-            const wdz = wp.z - g.z;
-            const wd = Math.hypot(wdx, wdz);
-            if (wd < 0.55) {
-              g.patrolIdx = (g.patrolIdx + 1) % g.patrol.length;
-              g.waitTimer = 1.0 + Math.random() * 1.2;
-            } else {
-              const spd = g.speed * 0.55 * gSlow;
-              moveX = (wdx / wd) * spd;
-              moveZ = (wdz / wd) * spd;
-              g.facing = Math.atan2(wdx, wdz);
-            }
-          }
-          g.patrolBanterTimer -= dt;
-          if (g.patrolBanterTimer <= 0) {
-            g.patrolBanterTimer = 8.0 + Math.random() * 10.0;
-            if (dist < 14.0) this._triggerBanter('goblin_patrol', g);
-          }
-        } else if (g.aiState === 'alert') {
-          g.alertTimer -= dt;
-          g.facing = Math.atan2(dx, dz);
-          if (g.alertTimer <= 0) {
-            g.aiState = 'chase';
-            g.loseSightTimer = 0;
-          }
-        } else if (g.aiState === 'chase') {
-          if (dist > 16.0) {
-            g.loseSightTimer += dt;
-            if (g.loseSightTimer > 4.5) {
-              g.aiState = 'return';
-              g.loseSightTimer = 0;
-            }
-          } else {
-            g.loseSightTimer = 0;
-          }
-
-          if (g.type === 'goblin_bomber' && dist > 3.2 && dist < 8.5) {
-            if (g.attackCooldown <= 0) {
-              this.spawnProjectile(g.x, g.z, 0.9, this.player.x + (Math.random() - 0.5) * 1.2, this.player.z + (Math.random() - 0.5) * 1.2, 'ember', true, 0.85, 2.5, false);
-              g.attackCooldown = 3.1;
-              this._triggerBanter('goblin_throw', g);
-            }
-          } else if (dist > g.radius + this.player.radius + 0.15) {
-            if (!gRooted) {
-              const spd = g.speed * gSlow;
-              const st = this._steerWalkable(g.x, g.z, dx / Math.max(0.01, dist), dz / Math.max(0.01, dist), g.radius, 1.15);
-              moveX = st.dirX * spd;
-              moveZ = st.dirZ * spd;
-            }
-          } else if (this.player.invuln <= 0) {
-            this.hurtPlayer(1);
-          }
-          g.facing = Math.atan2(dx, dz);
-        } else if (g.aiState === 'return') {
-          const wp = g.patrol[g.patrolIdx % g.patrol.length] || { x: g.homeX, z: g.homeZ };
-          const wdx = wp.x - g.x;
-          const wdz = wp.z - g.z;
-          const wd = Math.hypot(wdx, wdz);
-          if (wd < 0.65) {
-            g.aiState = 'patrol';
-            g.waitTimer = 1.0 + Math.random() * 0.8;
-          } else if (!gRooted) {
-            const spd = g.speed * 0.72 * gSlow;
-            const st = this._steerWalkable(g.x, g.z, wdx / wd, wdz / wd, g.radius, 1.15);
-            moveX = st.dirX * spd;
-            moveZ = st.dirZ * spd;
-            g.facing = Math.atan2(st.dirX, st.dirZ);
-          }
-        }
-      }
+      const aiRes = updateGoblinMovement(g, this.player, aiCtx, dt, time);
+      const moveX = aiRes.moveX;
+      const moveZ = aiRes.moveZ;
 
       if (gRooted) {
-        moveX = 0;
-        moveZ = 0;
         g.vx = 0;
         g.vz = 0;
       } else {
@@ -2219,16 +2213,47 @@ export class EntityManager {
         g.vz *= 1 - Math.min(1, dt * 8.0);
       }
 
-      let nextG = this.dungeon.resolveCircleCollision(g.x + (moveX + g.vx) * dt, g.z + (moveZ + g.vz) * dt, g.radius);
+      const prevGX = g.x;
+      const prevGZ = g.z;
+      const stepDX = (moveX + g.vx) * dt;
+      const stepDZ = (moveZ + g.vz) * dt;
+      let nextG = this.dungeon.resolveCircleCollision(g.x + stepDX, g.z + stepDZ, g.radius);
       nextG = this._resolveBlockerCollisions(nextG.x, nextG.z, g.radius);
       g.x = nextG.x;
       g.z = nextG.z;
+
+      const actualStep = Math.hypot(g.x - prevGX, g.z - prevGZ);
+      const intendedStep = Math.hypot(stepDX, stepDZ);
+      // Detect Brute bull-rush wall/pillar/blocker impact
+      if (g.type === 'goblin_brute' && g.chargePhase === 'charge' && intendedStep > 0.02 && actualStep < intendedStep * 0.35) {
+        g.chargePhase = 'recover';
+        g.chargeTimer = 0.60;
+        g.chargeCooldown = 4.6;
+        g.moveVelX = 0;
+        g.moveVelZ = 0;
+        this._tmpVec.set(g.x, 0.2, g.z);
+        this.effects.spawnDashDust?.(this._tmpVec);
+      }
+
       const hopY = g.hopTimer > 0 ? Math.sin((g.hopTimer / 0.30) * Math.PI) * 0.38 : 0;
       g.mesh.position.set(g.x, hopY, g.z);
       g.mesh.rotation.y = g.facing;
-      const movingG = Math.hypot(moveX, moveZ) > 0.25;
+      const actualSpeed = dt > 1e-4 ? actualStep / dt : Math.hypot(moveX, moveZ);
+      const movingG = aiRes.moving && actualSpeed > 0.18 && !gRooted;
       if (movingG) g.phase += dt * 9.0;
-      this._animateCharacter(g.rig, g.mesh, movingG ? Math.floor(g.phase * 2) / 2 : 0, g.hurtTimer > 0, false, movingG);
+      if (g.animator) {
+        const gSpeedRatio = Math.max(0.45, Math.min(2.0, actualSpeed / Math.max(0.5, g.speed)));
+        g.animator.update(dt, {
+          moving: movingG,
+          speedRatio: gSpeedRatio,
+          hurt: g.hurtTimer > 0,
+          chargeWindup: aiRes.chargeWindup,
+          charging: aiRes.charging,
+          roleStyle: aiRes.roleStyle,
+        });
+      } else {
+        this._animateCharacter(g.rig, g.mesh, movingG ? quantizeSteps(g.phase, 2) : 0, g.hurtTimer > 0, false, movingG);
+      }
     }
 
     // 11. Update Lone Goblin Thief & Kiln Overseer Boss
@@ -2343,13 +2368,15 @@ export class EntityManager {
         this.audio.playTrapClick?.();
       } else if (!bRooted && dist > b.radius + this.player.radius + 0.25) {
         const spd = b.speed * slow;
-        const st = this._steerWalkable(b.x, b.z, dx / Math.max(0.01, dist), dz / Math.max(0.01, dist), b.radius, 1.3);
-        moveX = st.dirX * spd;
-        moveZ = st.dirZ * spd;
+        const bp = updateBossPathing(b, this.player.x, this.player.z, spd, this._aiCtx, dt);
+        moveX = bp.moveX;
+        moveZ = bp.moveZ;
       } else if (dist <= b.radius + this.player.radius + 0.25 && this.player.invuln <= 0) {
         this.hurtPlayer(1);
+        b.facing = Math.atan2(dx, dz);
+      } else {
+        b.facing = Math.atan2(dx, dz);
       }
-      b.facing = Math.atan2(dx, dz);
     } else if (b.patrol && b.patrol.length > 0 && !bRooted) {
       const wp = b.patrol[b.patrolIdx % b.patrol.length];
       const wdx = wp.x - b.x;
@@ -2359,9 +2386,9 @@ export class EntityManager {
         b.patrolIdx = (b.patrolIdx + 1) % b.patrol.length;
       } else {
         const spd = b.speed * 0.45 * slow;
-        moveX = (wdx / wd) * spd;
-        moveZ = (wdz / wd) * spd;
-        b.facing = Math.atan2(wdx, wdz);
+        const bp = updateBossPathing(b, wp.x, wp.z, spd, this._aiCtx, dt);
+        moveX = bp.moveX;
+        moveZ = bp.moveZ;
       }
     }
 
@@ -2384,7 +2411,7 @@ export class EntityManager {
 
     const movingB = Math.hypot(moveX, moveZ) > 0.2;
     if (movingB) b.phase += dt * 6.5;
-    this._animateCharacter(b.rig, b.mesh, movingB ? Math.floor(b.phase * 2) / 2 : 0, b.hurtTimer > 0 || b.slamWindup > 0, false, movingB);
+    this._animateCharacter(b.rig, b.mesh, movingB ? quantizeSteps(b.phase, 2) : 0, b.hurtTimer > 0 || b.slamWindup > 0, false, movingB);
   }
 
   _updateHpBars(camera) {
@@ -2472,106 +2499,11 @@ export class EntityManager {
       if (thRooted) th.rootRing.scale.setScalar(0.94 + Math.sin(time * 16) * 0.08);
     }
 
-    const slow = this.traps.getSpeedMultiplier(th.x, th.z) * this._gasSlowAt(th.x, th.z);
-    const spd = th.speed * slow;
-
-    let nearestLoot = null;
-    let nearestLootIdx = -1;
-    let nearestLootDist = Infinity;
-    const scanCap = th.active ? Infinity : 18.0;
-    for (let i = 0; i < this.loot.length; i++) {
-      const l = this.loot[i];
-      if (l.age < 0.15 || (l.kind !== 'coin' && l.kind !== 'gem')) continue;
-      const d = Math.hypot(l.x - th.x, l.z - th.z);
-      if (d < nearestLootDist && d <= scanCap) {
-        nearestLootDist = d;
-        nearestLoot = l;
-        nearestLootIdx = i;
-      }
-    }
-
-    const px = this.player.x;
-    const pz = this.player.z;
-    const pDist = Math.hypot(px - th.x, pz - th.z);
-    if (pDist < 9.5 || nearestLoot) th.active = true;
-
-    let moveX = 0;
-    let moveZ = 0;
+    const thRes = updateThiefMovement(th, this.player, this._aiCtx, dt, time);
+    const moveX = thRes.moveX;
+    const moveZ = thRes.moveZ;
 
     if (!thRooted) {
-      let dodging = false;
-      for (const pr of this.projectiles) {
-        if (!pr.isEnemy) {
-          const pdx = th.x - pr.x;
-          const pdz = th.z - pr.z;
-          const pd = Math.hypot(pdx, pdz);
-          if (pd < 3.0 && pd > 0.05) {
-            const st = this._steerWalkable(th.x, th.z, pdx / pd, pdz / pd, th.radius);
-            moveX = st.dirX * spd * 1.15;
-            moveZ = st.dirZ * spd * 1.15;
-            th.facing = Math.atan2(st.dirX, st.dirZ);
-            dodging = true;
-            break;
-          }
-        }
-      }
-
-      if (!dodging) {
-        const grabUrgent = nearestLoot && nearestLootDist < 1.6;
-        if (pDist < 5.5 && !grabUrgent) {
-          const awayX = (th.x - px) / Math.max(0.05, pDist);
-          const awayZ = (th.z - pz) / Math.max(0.05, pDist);
-          const st = this._steerWalkable(th.x, th.z, awayX, awayZ, th.radius, 1.35);
-          moveX = st.dirX * spd;
-          moveZ = st.dirZ * spd;
-          th.facing = Math.atan2(st.dirX, st.dirZ);
-          if (th.fleeCooldown <= 0) {
-            th.fleeCooldown = 5.0;
-            this._triggerBanter('thief_flee', th);
-          }
-        } else if (nearestLoot) {
-          const ldx = nearestLoot.x - th.x;
-          const ldz = nearestLoot.z - th.z;
-          const ld = Math.max(0.05, nearestLootDist);
-          const st = this._steerWalkable(th.x, th.z, ldx / ld, ldz / ld, th.radius, 0.9);
-          moveX = st.dirX * spd;
-          moveZ = st.dirZ * spd;
-          th.facing = Math.atan2(ldx, ldz);
-          if (nearestLootDist < 0.85 && nearestLootIdx >= 0) {
-            const stolen = this.loot.splice(nearestLootIdx, 1)[0];
-            this.group.remove(stolen.mesh);
-            th.stolenLoot.push({ kind: stolen.kind, value: stolen.value });
-            th.lastStealTime = this._elapsedTime || 0;
-            this._updateThiefBagScale();
-            this.audio.playThiefSteal?.();
-            this._tmpVec.set(th.x, 1.35, th.z);
-            this.effects.spawnPopup('YOINK!', this._tmpVec, '#c89eff');
-            if (th.stealBanterCooldown <= 0) {
-              th.stealBanterCooldown = 2.6;
-              this._triggerBanter('thief_steal', th);
-            }
-          }
-        } else if (th.patrol && th.patrol.length > 0) {
-          if (th.waitTimer > 0) {
-            th.waitTimer -= dt;
-            th.facing += Math.sin(time * 3.1 + th.phase) * dt * 1.4;
-          } else {
-            const wp = th.patrol[th.patrolIdx % th.patrol.length];
-            const wdx = wp.x - th.x;
-            const wdz = wp.z - th.z;
-            const wd = Math.hypot(wdx, wdz);
-            if (wd < 0.6) {
-              th.patrolIdx = (th.patrolIdx + 1) % th.patrol.length;
-              th.waitTimer = 0.6 + Math.random() * 0.9;
-            } else {
-              const pspd = spd * 0.62;
-              moveX = (wdx / wd) * pspd;
-              moveZ = (wdz / wd) * pspd;
-              th.facing = Math.atan2(wdx, wdz);
-            }
-          }
-        }
-      }
       th.vx *= 1 - Math.min(1, dt * 8.0);
       th.vz *= 1 - Math.min(1, dt * 8.0);
     } else {
@@ -2579,6 +2511,8 @@ export class EntityManager {
       th.vz = 0;
     }
 
+    const prevTX = th.x;
+    const prevTZ = th.z;
     let nextT = this.dungeon.resolveCircleCollision(th.x + (moveX + th.vx) * dt, th.z + (moveZ + th.vz) * dt, th.radius);
     nextT = this._resolveBlockerCollisions(nextT.x, nextT.z, th.radius);
     th.x = nextT.x;
@@ -2586,9 +2520,19 @@ export class EntityManager {
     th.mesh.position.set(th.x, 0, th.z);
     th.mesh.rotation.y = th.facing;
 
-    const movingT = Math.hypot(moveX, moveZ) > 0.25;
+    const actualThiefSpeed = dt > 1e-4 ? Math.hypot(th.x - prevTX, th.z - prevTZ) / dt : Math.hypot(moveX, moveZ);
+    const movingT = thRes.moving && actualThiefSpeed > 0.18 && !thRooted;
     if (movingT) th.phase += dt * 13.0;
-    this._animateCharacter(th.rig, th.mesh, movingT ? Math.floor(th.phase * 2) / 2 : 0, th.hurtTimer > 0, false, movingT);
+    if (th.animator) {
+      th.animator.update(dt, {
+        moving: movingT,
+        speedRatio: Math.max(0.55, Math.min(2.0, actualThiefSpeed / Math.max(0.5, th.speed * 0.8))),
+        hurt: th.hurtTimer > 0,
+        roleStyle: thRes.roleStyle,
+      });
+    } else {
+      this._animateCharacter(th.rig, th.mesh, movingT ? quantizeSteps(th.phase, 2) : 0, th.hurtTimer > 0, false, movingT);
+    }
   }
 
   _animateCharacter(rig, rootMesh, walkPhase, actionFlag, dashFlag, isMoving = true) {
@@ -2625,6 +2569,20 @@ export class EntityManager {
     }
     this.traps.clear();
     this._clearHpBars();
+    if (this.player?.animator) {
+      this.player.animator.dispose();
+      this.player.animator = null;
+    }
+    for (const g of this.goblins) {
+      if (g?.animator) {
+        g.animator.dispose();
+        g.animator = null;
+      }
+    }
+    if (this.thief?.animator) {
+      this.thief.animator.dispose();
+      this.thief.animator = null;
+    }
     this.goblins = [];
     this.boss = null;
     this.thief = null;

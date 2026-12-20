@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { quantizeSteps } from './animTiming.js';
 
 const PUFF_PALETTES = {
   ember: [0xff9e2c, 0xd84814, 0x523442, 0x2e232a],
@@ -496,7 +497,7 @@ export class EffectsManager {
       p.vy -= dt * 2.2;
       if (p.mesh.position.y < 0.08) p.mesh.position.y = 0.08;
 
-      const t = Math.floor((p.age / p.life) * 8) / 8; // Stop-motion puff quantization!
+      const t = quantizeSteps(p.age / p.life, 8); // Stop-motion puff quantization!
       const s = t < 0.25 ? p.baseScale * (0.4 + t * 3.4) : p.baseScale * (1.25 - (t - 0.25) * 1.45);
       p.mesh.scale.setScalar(Math.max(0.05, s));
       p.mesh.rotation.x += p.spinX * dt;

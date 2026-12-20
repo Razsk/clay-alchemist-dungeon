@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { quantizeTime } from './animTiming.js';
 
 function findNode(root, targetName) {
   if (!root) return null;
@@ -375,7 +376,7 @@ export class TrapManager {
   }
 
   update(dt, time, player, goblins = [], callbacks = {}) {
-    const stepT = Math.floor(time * 12) / 12;
+    const stepT = quantizeTime(time);
     const onHurtPlayer = callbacks.onHurtPlayer;
     const onDamageGoblin = callbacks.onDamageGoblin;
     const onIgnite = callbacks.onIgnite;

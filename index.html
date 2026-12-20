@@ -129,6 +129,10 @@
       </div>
 
       <div class="hud-top-right">
+        <button id="perf-pill" class="clay-pill perf-pill" type="button" title="Performance Monitor [F3] — Click to open diagnostic report">
+          <span id="perf-dot" class="perf-dot ok" aria-hidden="true"></span>
+          <span id="perf-fps">-- FPS</span>
+        </button>
         <div class="clay-pill compass-pill" title="Q/E or Right-Drag to rotate camera • Cyan needle tracks discovered portal">
           <div class="compass-dial">
             <div id="portal-needle" class="portal-needle hidden" aria-hidden="true">◆</div>
@@ -467,7 +471,7 @@
     <div id="settings-modal" class="overlay-card modal-card settings-card hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
       <div class="modal-head">
         <div>
-          <div class="clay-badge compact">AUDIO &amp; BANTER</div>
+          <div class="clay-badge compact">AUDIO, GAMEPLAY &amp; CAMERA</div>
           <h2 id="settings-modal-title">Settings</h2>
         </div>
         <button id="btn-close-settings" class="clay-icon-btn" type="button" aria-label="Close Settings">✕</button>
@@ -504,6 +508,56 @@
           <input id="chk-banter-enabled" type="checkbox" checked />
         </label>
 
+        <div class="settings-section-divider">
+          <div class="craft-section-label compact">GAMEPLAY &amp; CAMERA</div>
+        </div>
+        <div class="settings-row">
+          <label for="slider-cooldown-scale">Potion Cooldowns</label>
+          <div class="slider-wrap">
+            <input id="slider-cooldown-scale" type="range" min="50" max="300" step="25" value="100" />
+            <span id="val-cooldown-scale" class="slider-val">1.0×</span>
+          </div>
+        </div>
+        <div class="settings-row">
+          <label for="slider-goblin-spawn">Goblins per Level</label>
+          <div class="slider-wrap">
+            <input id="slider-goblin-spawn" type="range" min="0" max="24" step="1" value="8" />
+            <span id="val-goblin-spawn" class="slider-val">8</span>
+          </div>
+          <span class="settings-hint">Floor 1 base (+25% per deeper floor). Applies on next floor or restart.</span>
+        </div>
+        <label class="settings-toggle-row" for="chk-auto-turn-camera">
+          <span>Slowly Turn Camera While Walking</span>
+          <input id="chk-auto-turn-camera" type="checkbox" />
+        </label>
+        <div id="row-auto-turn-speed" class="settings-row settings-subrow">
+          <label for="slider-auto-turn-speed">Walk Auto-Turn Speed</label>
+          <div class="slider-wrap">
+            <input id="slider-auto-turn-speed" type="range" min="25" max="250" step="25" value="100" />
+            <span id="val-auto-turn-speed" class="slider-val">100%</span>
+          </div>
+        </div>
+        <div class="settings-row">
+          <span class="settings-label">Animation Style</span>
+          <div id="anim-mode-group" class="settings-segmented" role="radiogroup" aria-label="Animation Style">
+            <button id="btn-anim-stopmotion" class="seg-btn active" type="button" role="radio" aria-checked="true" data-anim-mode="stopmotion">Stop-Motion 12 fps</button>
+            <button id="btn-anim-smooth" class="seg-btn" type="button" role="radio" aria-checked="false" data-anim-mode="smooth">Smooth 60 fps</button>
+          </div>
+        </div>
+
+        <div class="settings-section-divider">
+          <div class="craft-section-label compact">PERFORMANCE &amp; DIAGNOSTICS</div>
+        </div>
+        <label class="settings-toggle-row" for="chk-perf-hud">
+          <span>Show Live FPS Pill</span>
+          <input id="chk-perf-hud" type="checkbox" checked />
+        </label>
+        <label class="settings-toggle-row" for="chk-perf-alerts">
+          <span>Auto-Popup Report on Slowdown / Heavy Load</span>
+          <input id="chk-perf-alerts" type="checkbox" checked />
+        </label>
+        <button id="btn-settings-perf" class="clay-btn secondary small" type="button">Open Performance Report [F3]</button>
+
         <div class="voice-test-section">
           <div class="craft-section-label compact">VOICE AUDITION (DISTINCT MALE CAST)</div>
           <div class="voice-test-row">
@@ -513,6 +567,50 @@
           </div>
           <div id="voice-roster-list" class="voice-roster-list"></div>
         </div>
+      </div>
+    </div>
+
+    <!-- Performance Diagnostic Report Modal -->
+    <div id="perf-modal" class="overlay-card modal-card perf-card hidden" role="dialog" aria-modal="true" aria-labelledby="perf-modal-title">
+      <div class="modal-head">
+        <div>
+          <div class="clay-badge compact">PERFORMANCE DIAGNOSTIC</div>
+          <h2 id="perf-modal-title">Performance Report</h2>
+        </div>
+        <button id="btn-close-perf" class="clay-icon-btn" type="button" aria-label="Close Performance Report">✕</button>
+      </div>
+
+      <div id="perf-trigger-summary" class="perf-trigger-summary">
+        Captured live performance metrics. Copy the prompt below and paste it back into chat to debug.
+      </div>
+
+      <div id="perf-summary-grid" class="perf-summary-grid">
+        <div class="perf-stat-box">
+          <span class="perf-stat-label">FPS / 1% LOW</span>
+          <strong id="perf-stat-fps" class="perf-stat-val">--</strong>
+        </div>
+        <div class="perf-stat-box">
+          <span class="perf-stat-label">FRAME / WORK</span>
+          <strong id="perf-stat-frame" class="perf-stat-val">--</strong>
+        </div>
+        <div class="perf-stat-box">
+          <span class="perf-stat-label">DRAWS / TRIS</span>
+          <strong id="perf-stat-gpu" class="perf-stat-val">--</strong>
+        </div>
+        <div class="perf-stat-box">
+          <span class="perf-stat-label">MEM / GEO</span>
+          <strong id="perf-stat-mem" class="perf-stat-val">--</strong>
+        </div>
+      </div>
+
+      <div class="craft-section-label compact">READY-TO-PASTE DEBUG PROMPT</div>
+      <textarea id="perf-report-text" class="perf-report-textarea" readonly spellcheck="false" aria-label="Performance diagnostic report prompt"></textarea>
+
+      <div class="perf-actions-row">
+        <button id="btn-copy-perf" class="clay-btn primary" type="button">Copy Report for Chat</button>
+        <button id="btn-refresh-perf" class="clay-btn secondary small" type="button">Refresh</button>
+        <button id="btn-mute-perf-alerts" class="clay-btn secondary small" type="button">Mute Alerts This Run</button>
+        <button id="btn-resume-perf" class="clay-btn secondary small" type="button">Resume</button>
       </div>
     </div>
 
