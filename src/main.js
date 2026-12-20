@@ -244,7 +244,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.06;
 
 let shadowDirty = true;
-let shadowFrameCounter = 0;
+let lastShadowUpdateNow = -Infinity;
 let staticFrameRendered = false;
 let lastTitleRenderNow = -Infinity;
 
@@ -831,6 +831,11 @@ function getPerfContextSnapshot() {
     seed: currentSeed,
     floorTheme,
     smoothAnimation: Boolean(savedSettings.smoothAnimation),
+    fpsCap: activeFpsCap,
+    graphicsQuality: activeGraphicsQuality,
+    bloomEnabled: Boolean(bloomPass?.enabled),
+    shadowEnabled: Boolean(renderer.shadowMap?.enabled),
+    shadowMapSize: renderer.shadowMap?.enabled ? (lighting.keyLight.shadow.mapSize?.x || null) : null,
     pointLightsTotal: pl.total,
     pointLightsVisible: pl.visible,
     goblinsTotal: gobs.length,
@@ -2507,12 +2512,14 @@ function animate(now) {
     renderer.shadowMap.needsUpdate = false;
     renderer.render(scene, camera);
   } else {
-    // Update shadow map every 2nd active frame (~30Hz), or immediately when marked dirty;
-    // on static title screen only re-bake shadows when dirty.
-    if (renderer.shadowMap.enabled && !isTitleIdle && ++shadowFrameCounter % 2 === 0) {
+    // Update shadow map at ~30 Hz (wall-clock, not frame-count) so Uncapped 144/165Hz monitors
+    // don't burn GPU re-baking shadow maps 72-82 times/sec; still updates immediately when marked dirty.
+    if (renderer.shadowMap.enabled && !isTitleIdle && now - lastShadowUpdateNow >= 33) {
       shadowDirty = true;
     }
-    renderer.shadowMap.needsUpdate = renderer.shadowMap.enabled && shadowDirty;
+    const doShadowUpdate = renderer.shadowMap.enabled && shadowDirty;
+    renderer.shadowMap.needsUpdate = doShadowUpdate;
+    if (doShadowUpdate) lastShadowUpdateNow = now;
     shadowDirty = false;
     composer.render();
   }

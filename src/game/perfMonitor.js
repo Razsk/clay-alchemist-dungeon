@@ -119,6 +119,8 @@ export class PerfMonitor {
     this.baselineFps = null;
     this.baselineGeometries = null;
     this.baselineTextures = null;
+    this.sessionBaselineGeometries = null;
+    this.sessionBaselineTextures = null;
     this.startHeapMB = null;
     this.lastFloorLoadMs = 0;
 
@@ -236,9 +238,9 @@ export class PerfMonitor {
     this._resetStreaks();
     this.recordEvent(`floor_${floorNum}_load (${Math.round(this.lastFloorLoadMs)}ms)`);
     this._sampleRendererInfo();
-    if (this.baselineGeometries === null) {
-      this._pendingBaselineCapture = true;
-    }
+    // Re-capture per-floor geometry/texture baseline once the new floor's assets settle
+    // so one-time uploads for a newly introduced Special Room/enemy don't look like leaks.
+    this._pendingBaselineCapture = true;
   }
 
   notifyVisibilityChange(hidden) {
@@ -440,6 +442,10 @@ export class PerfMonitor {
 
     const warmedUp = (now - this.sessionStartNow >= this.warmupMs) && count >= 30;
     if (this._pendingBaselineCapture && count >= 10 && now >= this.graceUntilNow && this.renderer?.info?.memory) {
+      if (this.sessionBaselineGeometries === null) {
+        this.sessionBaselineGeometries = this.rendererStats.geometries;
+        this.sessionBaselineTextures = this.rendererStats.textures;
+      }
       this.baselineGeometries = this.rendererStats.geometries;
       this.baselineTextures = this.rendererStats.textures;
       this._pendingBaselineCapture = false;
@@ -506,7 +512,15 @@ export class PerfMonitor {
     }
 
     // 3. Baseline FPS degradation (thermal throttling / progressive slowdown)
-    if (this.baselineFps !== null && this.baselineFps >= 40 && avgFps <= this.baselineFps * 0.6) {
+    // Guard with a smoothness floor so normal variance on high-refresh monitors (e.g. 165 -> 75 FPS)
+    // never fires a false-positive thermal alert while frame rate is still well above 60 FPS.
+    const degradeFloorFps = this.fpsCap > 0 ? Math.max(20, this.fpsCap * 0.85) : 55;
+    if (
+      this.baselineFps !== null &&
+      this.baselineFps >= 40 &&
+      avgFps <= this.baselineFps * 0.6 &&
+      avgFps < degradeFloorFps
+    ) {
       if (this.degradedSince === null) this.degradedSince = now;
       if (!trigger && now - this.degradedSince >= 6000) {
         trigger = {
@@ -623,7 +637,13 @@ export class PerfMonitor {
     } else if (m.avgIntervalMs >= 30 && m.avgWorkMs < m.avgIntervalMs * 0.45) {
       causes.push(`GPU fill-rate, shadow/bloom, or thermal throttle bound (frame ${round(m.avgIntervalMs)}ms vs JS work ${round(m.avgWorkMs)}ms${megapixels > 0 ? `, ${round(megapixels, 2)}MP buffer` : ''})`);
     }
-    if (this.baselineFps && this.baselineFps >= 40 && m.avgFps <= this.baselineFps * 0.6) {
+    const degradeFloorFps = this.fpsCap > 0 ? Math.max(20, this.fpsCap * 0.85) : 55;
+    if (
+      this.baselineFps &&
+      this.baselineFps >= 40 &&
+      m.avgFps <= this.baselineFps * 0.6 &&
+      m.avgFps < degradeFloorFps
+    ) {
       causes.push(`Sharp slowdown vs ${round(this.baselineFps)} FPS baseline (possible thermal throttling)`);
     }
     if (causes.length === 0) {
@@ -665,6 +685,8 @@ export class PerfMonitor {
     const m = this._latest;
     const geoDelta = this.baselineGeometries !== null ? this.rendererStats.geometries - this.baselineGeometries : 0;
     const texDelta = this.baselineTextures !== null ? this.rendererStats.textures - this.baselineTextures : 0;
+    const sessionGeoDelta = this.sessionBaselineGeometries !== null ? this.rendererStats.geometries - this.sessionBaselineGeometries : geoDelta;
+    const sessionTexDelta = this.sessionBaselineTextures !== null ? this.rendererStats.textures - this.sessionBaselineTextures : texDelta;
     const heapDelta = this.startHeapMB !== null && mem.heapUsedMB !== null ? mem.heapUsedMB - this.startHeapMB : null;
     const cpuBudgetPct = m.avgIntervalMs > 0 ? Math.min(999, (m.avgWorkMs / m.avgIntervalMs) * 100) : 0;
     const sessionSec = round(Math.max(0, (now - this.sessionStartNow) / 1000), 1);
@@ -693,6 +715,12 @@ export class PerfMonitor {
       ? `${round(mem.heapUsedMB, 1)} MB${mem.heapLimitMB ? ` / ${round(mem.heapLimitMB, 0)} MB (${Math.round((mem.heapUsedMB / mem.heapLimitMB) * 100)}%)` : ''}${heapDelta !== null ? `, delta ${heapDelta >= 0 ? '+' : ''}${round(heapDelta, 1)} MB` : ''}`
       : 'unavailable (non-Chromium browser)';
 
+    const liveShadowEnabled = ctx.shadowEnabled !== undefined ? Boolean(ctx.shadowEnabled) : this.gpuInfo.shadowEnabled;
+    const liveShadowSize = ctx.shadowMapSize ? `, ${ctx.shadowMapSize}px` : '';
+    const liveBloomStr = ctx.bloomEnabled === false ? 'OFF' : 'ON';
+    const fpsCapStr = (ctx.fpsCap ?? this.fpsCap) > 0 ? `${ctx.fpsCap ?? this.fpsCap} FPS` : 'Uncapped';
+    const qualityStr = ctx.graphicsQuality ? String(ctx.graphicsQuality) : 'unknown';
+
     const promptLines = [
       'My Clay Alchemist Dungeon game had a performance issue. Please analyze this diagnostic report and help me debug and fix the root cause:',
       '',
@@ -704,7 +732,7 @@ export class PerfMonitor {
       `- Session Duration: ${sessionSec}s | Alerts This Session: ${this.alertsCount}`,
       '',
       '### Frame & Timing Breakdown',
-      `- FPS: ${round(m.avgFps, 1)} avg | ${round(m.fps1PctLow, 1)} 1% low | baseline ${this.baselineFps ? `${round(this.baselineFps, 1)} FPS` : 'establishing'}`,
+      `- FPS: ${round(m.avgFps, 1)} avg | ${round(m.fps1PctLow, 1)} 1% low | baseline ${this.baselineFps ? `${round(this.baselineFps, 1)} FPS` : 'establishing'} | cap ${fpsCapStr}`,
       `- Frame Interval: ${round(m.avgIntervalMs, 1)}ms avg | ${round(m.p95IntervalMs, 1)}ms p95 | ${round(m.maxWindowIntervalMs, 1)}ms window max | ${round(this.maxFrameIntervalMs, 1)}ms session max`,
       `- JS Frame Work: ${round(m.avgWorkMs, 2)}ms avg | ${round(m.p95WorkMs, 1)}ms p95 | ${round(m.maxWindowWorkMs, 1)}ms window max | ${round(this.maxWorkMs, 1)}ms session max (${Math.round(cpuBudgetPct)}% of frame interval)`,
       `- Phase Timings: ${phaseLines}`,
@@ -714,9 +742,9 @@ export class PerfMonitor {
       '### Renderer & Hardware',
       `- Viewport: ${vw}x${vh} CSS px | DPR: ${round(dpr, 2)} | Canvas Buffer: ${bufW}x${bufH} px (${round(megapixels, 2)} MP)`,
       `- GPU: ${this.gpuInfo.renderer} (Vendor: ${this.gpuInfo.vendor})`,
-      `- Post/Shadows: ShadowMap ${this.gpuInfo.shadowEnabled ? `ON (${this.gpuInfo.shadowType})` : 'OFF'} | UnrealBloom (half-res) ON | Animation: ${ctx.smoothAnimation ? 'Smooth 60fps' : 'Stop-Motion 12fps'}`,
+      `- Post/Shadows: Quality ${qualityStr} | ShadowMap ${liveShadowEnabled ? `ON (${this.gpuInfo.shadowType}${liveShadowSize})` : 'OFF'} | UnrealBloom (half-res) ${liveBloomStr} | Animation: ${ctx.smoothAnimation ? 'Smooth 60fps' : 'Stop-Motion 12fps'}`,
       `- Draw Calls: ${this.rendererStats.calls} | Triangles: ${this.rendererStats.triangles.toLocaleString()} | Programs: ${this.rendererStats.programs}`,
-      `- GPU Memory Counts: Geometries ${this.rendererStats.geometries} (${geoDelta >= 0 ? '+' : ''}${geoDelta}) | Textures ${this.rendererStats.textures} (${texDelta >= 0 ? '+' : ''}${texDelta})`,
+      `- GPU Memory Counts: Geometries ${this.rendererStats.geometries} (floor ${geoDelta >= 0 ? '+' : ''}${geoDelta}, session ${sessionGeoDelta >= 0 ? '+' : ''}${sessionGeoDelta}) | Textures ${this.rendererStats.textures} (floor ${texDelta >= 0 ? '+' : ''}${texDelta}, session ${sessionTexDelta >= 0 ? '+' : ''}${sessionTexDelta})`,
       `- JS Heap: ${heapStr}`,
       `- CPU/RAM Hints: ${this.gpuInfo.hardwareConcurrency ?? '?'} logical cores | ${this.gpuInfo.deviceMemoryGB ?? '?'} GB deviceMemory | MaxTex ${this.gpuInfo.maxTextureSize ?? '?'}`,
       '',

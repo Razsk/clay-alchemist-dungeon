@@ -193,4 +193,33 @@ function pass(msg) {
   pass('Initial upload ignored; post-baseline geometry growth (+300) triggers resource_growth');
 }
 
-console.log('\nALL PERF MONITOR TESTS PASSED (8/8).');
+// 9. High-refresh drop (165 -> 75 FPS) does NOT falsely trigger thermal_or_fps_degradation,
+//    while a real drop below 55 FPS (165 -> 45 FPS) DOES trigger it.
+{
+  const h = createHarness();
+  h.stepFrames(800, 6.06, 2.0); // ~4.8s at 165 FPS -> baseline ~165 FPS
+  h.stepFrames(600, 13.33, 5.0); // ~8s at 75 FPS (smooth, well above 60 FPS)
+  assert.equal(h.alerts.length, 0, '165 -> 75 FPS must not trigger false thermal alert');
+  h.stepFrames(400, 22.22, 8.0); // ~8.9s at 45 FPS (<55 FPS and <=60% of 165)
+  assert.equal(h.alerts.length, 1, '165 -> 45 FPS should trigger thermal_or_fps_degradation');
+  assert.equal(h.alerts[0].trigger.code, 'thermal_or_fps_degradation');
+  pass('High-refresh 165->75 FPS ignored; 165->45 FPS triggers thermal_or_fps_degradation');
+}
+
+// 10. Floor transition re-captures per-floor geometry baseline (prevents false leak on new Special Room)
+{
+  const h = createHarness();
+  h.renderer.info.memory.geometries = 274;
+  h.monitor.notifyFloorLoaded(40, 1);
+  h.stepFrames(320, 16.67, 4.0); // floor 1 settled (session=274, floor=274)
+  h.monitor.notifyFloorLoaded(25, 2);
+  h.stepFrames(15, 16.67, 4.0);
+  h.renderer.info.memory.geometries = 560; // +286 new Special Room / enemy models uploaded on floor 2
+  h.stepFrames(120, 16.67, 4.0); // past floor 2 grace; floor 2 baseline recaptured as 560
+  assert.equal(h.alerts.length, 0, 'floor 2 first-time model uploads must not trigger false resource_growth');
+  const rep = h.monitor.buildReport();
+  assert.ok(rep.promptText.includes('floor +0, session +286'), `expected floor +0, session +286 in report: ${rep.promptText}`);
+  pass('Floor transition resets per-floor geo baseline while preserving session delta');
+}
+
+console.log('\nALL PERF MONITOR TESTS PASSED (10/10).');

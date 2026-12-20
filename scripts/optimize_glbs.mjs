@@ -48,14 +48,40 @@ const TARGETS = [
   { file: 'alchemy_table.glb', ratio: 0.40, error: 0.02 },
   { file: 'potion_heal.glb', ratio: 0.35, error: 0.02 },
   { file: 'kiln_furnace.glb', ratio: 0.40, error: 0.02 },
+
+  // Pass 2: Repeated instanced dungeon tiles, props & Floor 2/Special Room centerpieces
+  { file: 'wall_solid.glb', ratio: 0.55, error: 0.015 },
+  { file: 'wall_arch.glb', ratio: 0.45, error: 0.02 },
+  { file: 'wall_cracked.glb', ratio: 0.55, error: 0.015 },
+  { file: 'wall_corner.glb', ratio: 0.55, error: 0.015 },
+  { file: 'floor_tile_a.glb', ratio: 0.55, error: 0.015 },
+  { file: 'floor_tile_b.glb', ratio: 0.55, error: 0.015 },
+  { file: 'torch_sconce.glb', ratio: 0.55, error: 0.015 },
+  { file: 'pillar_keystone.glb', ratio: 0.45, error: 0.02 },
+  { file: 'brazier.glb', ratio: 0.45, error: 0.02 },
+  { file: 'powder_keg.glb', ratio: 0.50, error: 0.02 },
+  { file: 'urn_tall.glb', ratio: 0.50, error: 0.02 },
+  { file: 'planter_bed.glb', ratio: 0.45, error: 0.02 },
+  { file: 'clay_orrery.glb', ratio: 0.45, error: 0.02 },
+  { file: 'weapon_rack.glb', ratio: 0.45, error: 0.02 },
+  { file: 'gear_floor_plate.glb', ratio: 0.45, error: 0.02 },
+  { file: 'clay_crucible.glb', ratio: 0.45, error: 0.02 },
+  { file: 'dice_table.glb', ratio: 0.45, error: 0.02 },
+  { file: 'reagent_moss.glb', ratio: 0.45, error: 0.02 },
+  { file: 'reagent_iron.glb', ratio: 0.45, error: 0.02 },
+  { file: 'potion_breach.glb', ratio: 0.45, error: 0.02 },
+  { file: 'potion_gas.glb', ratio: 0.45, error: 0.02 },
 ];
 
 function parseArgs(argv) {
-  const args = { dryRun: false, backupDir: null, restoreDir: null };
+  const args = { dryRun: false, backupDir: null, restoreDir: null, only: null };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--dry-run') args.dryRun = true;
     else if (argv[i] === '--backup-dir' && argv[i + 1]) args.backupDir = argv[++i];
     else if (argv[i] === '--restore' && argv[i + 1]) args.restoreDir = argv[++i];
+    else if (argv[i] === '--only' && argv[i + 1]) {
+      args.only = new Set(argv[++i].split(',').map((s) => s.trim()).filter(Boolean));
+    }
   }
   return args;
 }
@@ -130,7 +156,8 @@ async function main() {
   let totalOldBytes = 0;
   let totalNewBytes = 0;
 
-  for (const target of TARGETS) {
+  const selected = args.only ? TARGETS.filter((t) => args.only.has(t.file)) : TARGETS;
+  for (const target of selected) {
     const filePath = path.join(MODELS_DIR, target.file);
     if (!fs.existsSync(filePath)) {
       console.warn(`SKIP missing: ${target.file}`);
