@@ -45,6 +45,8 @@ def make_mats():
         "moss_bud": make_clay_material("mat_reagent_moss_bud", (0.14, 0.78, 0.44), roughness=0.26, coat=0.68, emission_color=(0.18, 0.86, 0.48), emission_strength=0.95),
         "reagent_aether": make_clay_material("mat_reagent_aether", (0.58, 0.06, 0.42), roughness=0.14, coat=0.95, emission_color=(0.74, 0.08, 0.54), emission_strength=1.10),
         "cloche_glass": make_clay_material("mat_goggle_lens", (0.52, 0.82, 0.80), roughness=0.08, coat=1.0),
+        "gold": make_clay_material("mat_gold", (0.94, 0.72, 0.16), roughness=0.28, metallic=0.82),
+        "ruby": make_clay_material("mat_gem_ruby", (0.88, 0.14, 0.26), roughness=0.18, coat=0.75, emission_color=(0.86, 0.14, 0.26), emission_strength=0.85),
     }
 
 
@@ -580,12 +582,115 @@ def build_pendulum_arch():
     export_asset("pendulum_arch", all_objs)
 
 
+def build_dice_table():
+    """Felt-topped oak dice table (~1.28 x 0.88 x 0.78m, <= 1600 tris) with named 'GiantDie' node."""
+    clear_scene()
+    m = make_mats()
+    root = make_empty("Root")
+    parts = [
+        # Chunky oak table apron + raised brass rim
+        sculpt_clay(add_prim("TableTop", 'box', loc=(0, 0, 0.62), size=(1.28, 0.88, 0.12), mat=m["wood"], parent=root), bevel_width=0.024, bevel_segments=1, subsurf=0, lump_amp=0.008, seed=1600),
+        # Inlaid dark emerald-moss felt playing surface
+        sculpt_clay(add_prim("FeltTop", 'box', loc=(0, 0, 0.682), size=(1.10, 0.70, 0.026), mat=m["moss"], parent=root), bevel_width=0.008, bevel_segments=1, subsurf=0, lump_amp=0.003, seed=1601),
+        # Raised brass edge rails around felt pit
+        sculpt_clay(add_prim("RailN", 'box', loc=(0, 0.39, 0.71), size=(1.26, 0.08, 0.07), mat=m["brass"], parent=root), bevel_width=0.012, bevel_segments=1, subsurf=0, lump_amp=0.003, seed=1602),
+        sculpt_clay(add_prim("RailS", 'box', loc=(0, -0.39, 0.71), size=(1.26, 0.08, 0.07), mat=m["brass"], parent=root), bevel_width=0.012, bevel_segments=1, subsurf=0, lump_amp=0.003, seed=1603),
+        sculpt_clay(add_prim("RailE", 'box', loc=(0.59, 0, 0.71), size=(0.08, 0.72, 0.07), mat=m["brass"], parent=root), bevel_width=0.012, bevel_segments=1, subsurf=0, lump_amp=0.003, seed=1604),
+        sculpt_clay(add_prim("RailW", 'box', loc=(-0.59, 0, 0.71), size=(0.08, 0.72, 0.07), mat=m["brass"], parent=root), bevel_width=0.012, bevel_segments=1, subsurf=0, lump_amp=0.003, seed=1605),
+    ]
+    # 4 sturdy timber legs + cross stretcher
+    for sx in (-0.50, 0.50):
+        for sy in (-0.31, 0.31):
+            parts.append(sculpt_clay(add_prim(f"Leg_{sx}_{sy}", 'box', loc=(sx, sy, 0.30), size=(0.12, 0.12, 0.60), mat=m["wood"], parent=root), bevel_width=0.016, bevel_segments=1, subsurf=0, lump_amp=0.006, seed=1608))
+    parts.append(sculpt_clay(add_prim("Stretcher", 'box', loc=(0, 0, 0.20), size=(1.00, 0.09, 0.08), mat=m["wood"], parent=root), bevel_width=0.010, bevel_segments=1, subsurf=0, lump_amp=0.004, seed=1610))
+    # Stacked clay gold coins beside the die
+    for stack_i, (cx, cy, count) in enumerate([(-0.36, -0.14, 4), (-0.28, 0.14, 3), (0.36, 0.10, 5)]):
+        for k in range(count):
+            parts.append(sculpt_clay(add_prim(f"Coin_{stack_i}_{k}", 'cylinder', loc=(cx + (k % 2) * 0.006, cy, 0.708 + k * 0.026), r1=0.056, r2=0.056, depth=0.022, segments=9, mat=m["gold"], parent=root), subsurf=0, lump_amp=0.001, seed=1615 + stack_i * 7 + k))
+    join_objects(parts, "DiceTableBodyMesh")
+
+    # Separate named GiantDie node (chunky cream/ochre clay d6 with dark recessed pips!)
+    die_pivot = make_empty("GiantDie", (0.04, -0.02, 0.805), parent=root)
+    die_parts = [
+        sculpt_clay(add_prim("DieCube", 'box', loc=(0, 0, 0), size=(0.22, 0.22, 0.22), mat=m["ochre"], parent=die_pivot), bevel_width=0.030, bevel_segments=1, subsurf=0, lump_amp=0.004, seed=1640),
+    ]
+    # Top face (6 pips), front face (1 pip), right face (2 pips)
+    for px in (-0.052, 0.052):
+        for py in (-0.056, 0.0, 0.056):
+            die_parts.append(sculpt_clay(add_prim(f"PipT_{px}_{py}", 'sphere', loc=(px, py, 0.112), scale=(0.022, 0.022, 0.010), u_seg=6, v_seg=4, mat=m["mortar"], parent=die_pivot), subsurf=0, lump_amp=0.0, seed=1645))
+    die_parts.append(sculpt_clay(add_prim("PipF_0", 'sphere', loc=(0, -0.112, 0), scale=(0.030, 0.010, 0.030), u_seg=7, v_seg=4, mat=m["keg_red"], parent=die_pivot), subsurf=0, lump_amp=0.0, seed=1646))
+    for pz in (-0.048, 0.048):
+        die_parts.append(sculpt_clay(add_prim(f"PipR_{pz}", 'sphere', loc=(0.112, pz, pz), scale=(0.010, 0.024, 0.024), u_seg=6, v_seg=4, mat=m["mortar"], parent=die_pivot), subsurf=0, lump_amp=0.0, seed=1647))
+    join_objects(die_parts, "GiantDieMesh")
+
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("dice_table", all_objs)
+
+
+def build_gold_pile():
+    """Glittering mound of oversized clay gold coins & glowing gems (~0.92 x 0.92 x 0.46m, <= 1400 tris)."""
+    clear_scene()
+    m = make_mats()
+    rng = random.Random(1650)
+    root = make_empty("Root")
+    parts = [
+        sculpt_clay(add_prim("Mound", 'sphere', loc=(0, 0, 0.08), scale=(0.43, 0.42, 0.21), u_seg=10, v_seg=7, mat=m["gold"], parent=root), subsurf=0, lump_amp=0.018, lump_freq=8.5, seed=1650),
+    ]
+    # 16 oversized tilted clay gold coins carpeting the outer surface of the mound (<= 1400 tris!)
+    for i in range(16):
+        ang = i * 2.399  # golden angle
+        rr = 0.08 + 0.34 * math.sqrt((i + 0.5) / 16.0)
+        cx, cy = math.cos(ang) * rr, math.sin(ang) * rr
+        cz = max(0.045, 0.30 * (1.0 - (rr / 0.48) ** 2) + 0.05)
+        parts.append(sculpt_clay(add_prim(f"PileCoin_{i}", 'cylinder', loc=(cx, cy, cz), rot=(rng.uniform(-0.32, 0.32), rng.uniform(-0.32, 0.32), ang), r1=0.102, r2=0.102, depth=0.030, segments=9, mat=m["gold"], parent=root), subsurf=0, lump_amp=0.002, seed=1655 + i))
+    # Glowing emerald & ruby gems crowned across the glittering pile
+    gems = [
+        ((0.0, 0.0, 0.39), (0.12, 0.2, 0.4), m["ruby"], 0.088),
+        ((-0.18, -0.10, 0.30), (-0.3, 0.25, 0.1), m["moss_bud"], 0.074),
+        ((0.17, 0.08, 0.29), (0.28, -0.3, 0.8), m["moss_bud"], 0.072),
+        ((0.08, -0.20, 0.24), (0.4, 0.15, 0.2), m["ruby"], 0.064),
+    ]
+    for gi, (loc, rot, gm, gr) in enumerate(gems):
+        parts.append(sculpt_clay(add_prim(f"Gem_{gi}", 'icosphere', loc=loc, rot=rot, sub=1, radius=gr, mat=gm, parent=root), subsurf=0, lump_amp=0.004, seed=1675 + gi))
+    join_objects(parts, "GoldPileMesh")
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("gold_pile", all_objs)
+
+
+def build_velvet_stool():
+    """Crooked miniature tavern stool (~0.48 x 0.48 x 0.56m, <= 800 tris) with crimson cushion."""
+    clear_scene()
+    m = make_mats()
+    root = make_empty("Root")
+    parts = [
+        # Timber seat disc + plush crimson velvet cushion + brass studs
+        sculpt_clay(add_prim("SeatWood", 'cylinder', loc=(0, 0, 0.45), r1=0.22, r2=0.23, depth=0.065, segments=12, mat=m["wood"], parent=root), bevel_width=0.012, bevel_segments=1, subsurf=0, lump_amp=0.005, seed=1680),
+        sculpt_clay(add_prim("Cushion", 'sphere', loc=(0, 0, 0.505), scale=(0.22, 0.22, 0.082), u_seg=12, v_seg=7, mat=m["keg_red"], parent=root), subsurf=0, lump_amp=0.006, seed=1681),
+    ]
+    for i in range(6):
+        ang = i * (math.pi / 3.0)
+        parts.append(sculpt_clay(add_prim(f"Stud_{i}", 'sphere', loc=(math.cos(ang) * 0.228, math.sin(ang) * 0.228, 0.455), radius=0.018, u_seg=6, v_seg=4, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.0, seed=1684 + i))
+    # 4 splayed crooked timber legs + circular foot ring
+    for i in range(4):
+        ang = i * (math.pi * 0.5) + math.pi * 0.25
+        lx, ly = math.cos(ang) * 0.16, math.sin(ang) * 0.16
+        parts.append(sculpt_clay(add_prim(f"Leg_{i}", 'cylinder', loc=(lx, ly, 0.22), rot=(math.sin(ang) * 0.14, -math.cos(ang) * 0.14, 0), r1=0.034, r2=0.028, depth=0.46, segments=7, mat=m["wood"], parent=root), subsurf=0, lump_amp=0.004, seed=1690 + i))
+    parts.append(sculpt_clay(add_prim("FootRing", 'torus', loc=(0, 0, 0.18), major=0.165, minor=0.018, major_seg=12, min_seg=5, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.002, seed=1695))
+    join_objects(parts, "VelvetStoolMesh")
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("velvet_stool", all_objs)
+
+
 ROOMS = {
     "master_kiln": [build_kiln_furnace, build_clay_crucible, build_drying_rack],
     "wishing_well": [build_wishing_well, build_moss_lantern],
     "goblin_armory": [build_weapon_rack, build_powder_crate_stack, build_banner_goblin],
     "apothecary_greenhouse": [build_planter_bed, build_glass_bell_jar, build_watering_can],
     "clockwork_chamber": [build_gear_floor_plate, build_pressure_obelisk, build_pendulum_arch],
+    "goblin_casino": [build_dice_table, build_gold_pile, build_velvet_stool],
 }
 
 

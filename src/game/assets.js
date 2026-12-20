@@ -19,6 +19,7 @@ export const MODEL_LIST = [
   'weapon_rack', 'powder_crate_stack', 'banner_goblin',
   'planter_bed', 'glass_bell_jar', 'watering_can',
   'gear_floor_plate', 'pressure_obelisk', 'pendulum_arch',
+  'dice_table', 'gold_pile', 'velvet_stool',
 ];
 
 const TEXTURE_KEYS = [

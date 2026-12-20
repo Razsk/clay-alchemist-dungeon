@@ -222,6 +222,18 @@ const BANTER_BANK = {
     'Max vitality AND spare flasks — marvelous craftsmanship!',
     'Shiny relic pocketed! The pendulum approves.',
   ],
+  special_casino_win: [
+    'JACKPOT! Somebody fetch a bigger clay satchel!',
+    'Golden sixes! House rules just lost to alchemy!',
+    'Coins raining like spring hail — oh, I love dice!',
+    'Cha-ching! Never doubt a lucky wizard’s wrist!',
+  ],
+  special_casino_lose: [
+    'Snake eyes?! Who loaded these clay cubes?!',
+    'Ah, the house sends its loudest green bouncers!',
+    'Gambled twenty gold and won two grumpy goblins!',
+    'Note to self: bring weighted flasks next time!',
+  ],
 };
 
 const EVENT_THEMES = {
@@ -261,6 +273,8 @@ const EVENT_THEMES = {
   special_greenhouse_scorch: 'alchemist',
   special_clockwork_jam: 'alchemist',
   special_clockwork_relic: 'alchemist',
+  special_casino_win: 'alchemist',
+  special_casino_lose: 'alchemist',
 };
 
 const VALID_THEMES = ['alchemist', 'goblin', 'bomber', 'brute', 'thief'];
@@ -274,7 +288,7 @@ const DEFAULT_HEIGHTS = {
 };
 
 const HIGH_PRIORITY_EVENTS = new Set([
-  'room_demo', 'thief_killed', 'wall_breach', 'floor_start', 'gas_ignite', 'pentagram_root', 'boss_spot', 'boss_defeated', 'special_kiln_temper', 'special_kiln_ignite', 'special_well_bless', 'special_well_curse', 'special_armory_clean', 'special_armory_blast', 'special_greenhouse_harvest', 'special_greenhouse_scorch', 'special_clockwork_jam', 'special_clockwork_relic',
+  'room_demo', 'thief_killed', 'wall_breach', 'floor_start', 'gas_ignite', 'pentagram_root', 'boss_spot', 'boss_defeated', 'special_kiln_temper', 'special_kiln_ignite', 'special_well_bless', 'special_well_curse', 'special_armory_clean', 'special_armory_blast', 'special_greenhouse_harvest', 'special_greenhouse_scorch', 'special_clockwork_jam', 'special_clockwork_relic', 'special_casino_win', 'special_casino_lose',
 ]);
 const MAX_ACTIVE_BUBBLES = 4;
 const GLOBAL_COOLDOWN = 1.4;

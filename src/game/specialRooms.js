@@ -108,6 +108,17 @@ export class SpecialRoomManager {
       depthWrite: false,
     });
 
+    // Goblin Casino state
+    this.diceTable = null;
+    this.goldPile = null;
+    this.stools = [];
+    this.casinoRollsUsed = 0;
+    this.maxCasinoRolls = 3;
+    this.lastDieRoll = null;
+    this.stoolsBroken = 0;
+    this._dieRollTimer = 0;
+    this._dieBaseY = 0;
+
     this._tmpVec = new THREE.Vector3();
   }
 
@@ -129,6 +140,77 @@ export class SpecialRoomManager {
       this._spawnApothecaryGreenhouse(this.room, toWorld);
     } else if (this.room.type === 'clockwork_chamber') {
       this._spawnClockworkChamber(this.room, toWorld);
+    } else if (this.room.type === 'goblin_casino') {
+      this._spawnGoblinCasino(this.room, toWorld);
+    }
+  }
+
+  _spawnGoblinCasino(room, toWorld) {
+    const rawProps = Array.isArray(room.props) ? room.props : [];
+    let tableDef = rawProps.find((p) => (p.type || p.slug) === 'dice_table');
+    const pileDef = rawProps.find((p) => (p.type || p.slug) === 'gold_pile');
+    const stoolDefs = rawProps.filter((p) => (p.type || p.slug) === 'velvet_stool');
+
+    if (!tableDef) {
+      tableDef = { type: 'dice_table', tx: room.centerTx, tz: room.centerTz, rotY: 0 };
+    }
+
+    const tp = toWorld(tableDef.tx, tableDef.tz);
+    const tMesh = this.assets.clone('dice_table');
+    tMesh.position.set(tp.x, 0, tp.z);
+    const rotY = tableDef.rotY || 0;
+    tMesh.rotation.y = rotY;
+    tMesh.add(this.effects.createContactShadow(0.84, 0.90));
+    const tGlow = this.effects.createGlowPool(0xffd24a, 0.92, 0.24);
+    tGlow.position.set(0, 0.04, 0);
+    tMesh.add(tGlow);
+    this.group.add(tMesh);
+
+    const dieNode = findNode(tMesh, 'GiantDie');
+    this._dieBaseY = dieNode ? dieNode.position.y : 0.85;
+    const rotated = Math.abs(Math.sin(rotY)) > 0.7;
+    this.diceTable = { mesh: tMesh, dieNode, glow: tGlow, x: tp.x, z: tp.z };
+    this.props.push(this.diceTable);
+    this.colliders.push({
+      x: tp.x,
+      z: tp.z,
+      hx: rotated ? 0.42 : 0.62,
+      hz: rotated ? 0.62 : 0.42,
+    });
+
+    if (pileDef) {
+      const pp = toWorld(pileDef.tx, pileDef.tz);
+      const pMesh = this.assets.clone('gold_pile');
+      pMesh.position.set(pp.x, 0, pp.z);
+      pMesh.rotation.y = pileDef.rotY || 0;
+      pMesh.add(this.effects.createContactShadow(0.62, 0.92));
+      const pGlow = this.effects.createGlowPool(0xffd84a, 0.76, 0.30);
+      pGlow.position.set(0, 0.04, 0);
+      pMesh.add(pGlow);
+      this.group.add(pMesh);
+      this.goldPile = { mesh: pMesh, glow: pGlow, x: pp.x, z: pp.z };
+      this.props.push(this.goldPile);
+      this.colliders.push({ x: pp.x, z: pp.z, hx: 0.38, hz: 0.38 });
+    }
+
+    for (const sd of stoolDefs) {
+      const sp = toWorld(sd.tx, sd.tz);
+      const sMesh = this.assets.clone('velvet_stool');
+      sMesh.position.set(sp.x, 0, sp.z);
+      sMesh.rotation.y = sd.rotY || 0;
+      sMesh.add(this.effects.createContactShadow(0.32, 0.86));
+      this.group.add(sMesh);
+      const collider = { x: sp.x, z: sp.z, hx: 0.24, hz: 0.24, active: true };
+      const rec = { mesh: sMesh, x: sp.x, z: sp.z, broken: false, collider };
+      this.stools.push(rec);
+      this.props.push(rec);
+      this.colliders.push(collider);
+    }
+
+    // Gentle nice-to-have: nudge thief patrol toward the casino!
+    if (this.entities.thief && !this.entities.thief.dead && Array.isArray(this.entities.thief.patrol)) {
+      this.entities.thief.patrol.unshift({ x: tp.x + 1.4, z: tp.z + 1.1 });
+      this.entities.thief.patrolIdx = 0;
     }
   }
 
@@ -621,6 +703,106 @@ export class SpecialRoomManager {
         this.pendulumArch.glow.material.opacity = 0.30 + Math.sin(stepT * 4.5) * 0.08;
       }
     }
+
+    if (this.diceTable) {
+      if (this.diceTable.glow) {
+        const base = this.casinoRollsUsed >= this.maxCasinoRolls ? 0.08 : 0.24;
+        this.diceTable.glow.material.opacity = base + Math.sin(stepT * 4.0) * 0.07;
+      }
+      if (this._dieRollTimer > 0) {
+        this._dieRollTimer -= dt;
+        const frac = Math.max(0, this._dieRollTimer / 0.55);
+        if (this.diceTable.dieNode) {
+          this.diceTable.dieNode.position.y = this._dieBaseY + Math.sin(frac * Math.PI) * 0.55;
+          this.diceTable.dieNode.rotation.x = stepT * 14.0;
+          this.diceTable.dieNode.rotation.z = stepT * 11.0;
+        }
+        if (this._dieRollTimer <= 0) {
+          if (this.diceTable.dieNode) {
+            this.diceTable.dieNode.position.y = this._dieBaseY;
+            this.diceTable.dieNode.rotation.set(0, (this.lastDieRoll || 1) * 0.5, 0);
+          }
+          this._resolveCasinoRoll();
+        }
+      }
+    }
+    if (this.goldPile?.glow) {
+      this.goldPile.glow.material.opacity = 0.26 + Math.sin(stepT * 3.6) * 0.08;
+    }
+  }
+
+  _resolveCasinoRoll() {
+    if (!this.diceTable) return;
+    const roll = this.lastDieRoll || 6;
+    const tx = this.diceTable.x;
+    const tz = this.diceTable.z;
+    const player = this.entities.player;
+
+    if (roll <= 2) {
+      this.audio?.playExplosion?.(0.9);
+      this.audio?.playGoblinSqueal?.();
+      this._tmpVec.set(tx, 0.75, tz);
+      this.effects.spawnExplosion(this._tmpVec, 2.2, 'ember');
+      for (let i = 0; i < 2; i++) {
+        const ang = i * Math.PI + 0.5;
+        const resolved = this.dungeon.resolveCircleCollision(tx + Math.cos(ang) * 1.9, tz + Math.sin(ang) * 1.9, 0.36);
+        const m = this.assets.clone('goblin_grunt');
+        m.position.set(resolved.x, 0, resolved.z);
+        m.add(this.effects.createContactShadow(0.48, 0.94));
+        this.entities.group.add(m);
+        this.entities.goblins.push({
+          mesh: m,
+          rig: {
+            torso: m.getObjectByName('Torso'),
+            head: m.getObjectByName('Head'),
+            lArm: m.getObjectByName('LeftArm'),
+            rArm: m.getObjectByName('RightArm'),
+            lLeg: m.getObjectByName('LeftLeg'),
+            rLeg: m.getObjectByName('RightLeg'),
+          },
+          rootRing: this.entities._createRootRing(m),
+          speakerId: this.entities._nextSpeakerId++,
+          x: resolved.x, z: resolved.z, homeX: resolved.x, homeZ: resolved.z,
+          type: 'goblin_grunt', hp: 40, maxHp: 40, radius: 0.36, height: 1.15, speed: 2.85,
+          facing: Math.PI * 0.5, phase: Math.random() * 10, attackCooldown: 1.5, hurtTimer: 0, rootedTimer: 0,
+          vx: 0, vz: 0, dead: false, aiState: 'chase', patrol: [{ x: resolved.x, z: resolved.z }],
+          patrolIdx: 0, waitTimer: 0, loseSightTimer: 0, alertTimer: 0, hopTimer: 0.3, panicCooldown: 0, patrolBanterTimer: 6.0,
+        });
+      }
+      this._tmpVec.set(tx, 1.9, tz);
+      this.effects.spawnPopup('SNAKE EYES! AMBUSH!', this._tmpVec, '#ff6e52');
+      this.entities.banter?.trigger('special_casino_lose', player);
+    } else if (roll <= 4) {
+      this.entities.stats.coins += 20;
+      if (player) {
+        const keys = ['sulfur', 'moss', 'iron', 'aether'];
+        let lowest = keys[0];
+        let minVal = player.reagents[lowest] ?? 0;
+        for (const k of keys) {
+          const v = player.reagents[k] ?? 0;
+          if (v < minVal) { minVal = v; lowest = k; }
+        }
+        player.reagents[lowest] = minVal + 1;
+        this.entities._reagents = { ...player.reagents };
+        this.entities.onReagentsChange?.(player.reagents, player.wardKits);
+      }
+      this.audio?.playReagentPickup?.();
+      this._tmpVec.set(tx, 1.9, tz);
+      this.effects.spawnPopup('PUSH! +1 REAGENT', this._tmpVec, '#75ffe8');
+      this.entities.banter?.trigger('special_well_bless', player);
+    } else {
+      this.audio?.playChestOpen?.();
+      this._tmpVec.set(tx, 0.9, tz);
+      this.effects.spawnHealSparkles(this._tmpVec, 10);
+      for (let i = 0; i < 10; i++) {
+        this.entities._spawnSingleLoot(tx, tz, 'coin', 5, 2.6);
+      }
+      this.entities._spawnSingleLoot(tx, tz, 'gem', 50, 2.3);
+      this._tmpVec.set(tx, 1.95, tz);
+      this.effects.spawnPopup('JACKPOT! 50 GOLD!', this._tmpVec, '#ffe066');
+      this.entities.banter?.trigger('special_casino_win', player);
+    }
+    this.entities.onPotionsChange?.(this.entities.getPotionsState());
   }
 
   _fireClockworkPulse() {
@@ -738,6 +920,18 @@ export class SpecialRoomManager {
           text: '[F] Jam Obelisk (1 Ward Kit)',
           worldPos: { x: this.obelisk.x, y: 2.15, z: this.obelisk.z },
           ref: this.obelisk,
+        };
+      }
+    }
+    if (this.room.type === 'goblin_casino' && this.diceTable && this.casinoRollsUsed < this.maxCasinoRolls && this._dieRollTimer <= 0) {
+      if (Math.hypot(px - this.diceTable.x, pz - this.diceTable.z) < 2.2) {
+        const left = this.maxCasinoRolls - this.casinoRollsUsed;
+        return {
+          kind: 'special',
+          roomType: 'goblin_casino',
+          text: `[F] Roll Dice (20g • ${left} left)`,
+          worldPos: { x: this.diceTable.x, y: 1.65, z: this.diceTable.z },
+          ref: this.diceTable,
         };
       }
     }
@@ -860,6 +1054,21 @@ export class SpecialRoomManager {
         return true;
       }
     }
+    if (this.room.type === 'goblin_casino' && this.diceTable && this.casinoRollsUsed < this.maxCasinoRolls && this._dieRollTimer <= 0) {
+      if (this.entities.stats.coins < 20) {
+        this._tmpVec.set(this.diceTable.x, 1.75, this.diceTable.z);
+        this.effects.spawnPopup('NEED 20 GOLD TO ROLL!', this._tmpVec, '#ffdf88');
+        return false;
+      }
+      this.entities.stats.coins -= 20;
+      const rollCycle = [6, 3, 2, 5, 4, 1];
+      this.lastDieRoll = rollCycle[(Math.abs(this.room.id || 0) + this.casinoRollsUsed) % rollCycle.length];
+      this.casinoRollsUsed++;
+      this._dieRollTimer = 0.55;
+      this.audio?.playTrapClick?.();
+      this.audio?.playCoin?.();
+      return true;
+    }
     return false;
   }
 
@@ -952,6 +1161,20 @@ export class SpecialRoomManager {
     if (this.room?.type === 'clockwork_chamber' && !this.clockworkJammed && this.obelisk && palette === 'breach') {
       if (Math.hypot(this.obelisk.x - x, this.obelisk.z - z) <= radius + 2.4) {
         this._jamClockwork();
+      }
+    }
+    if (this.room?.type === 'goblin_casino') {
+      for (const s of this.stools) {
+        if (s.broken) continue;
+        if (Math.hypot(s.x - x, s.z - z) <= radius + 0.55) {
+          s.broken = true;
+          s.collider.active = false;
+          this.stoolsBroken++;
+          this.group.remove(s.mesh);
+          this._tmpVec.set(s.x, 0.4, s.z);
+          this.effects.spawnDebris('chest_plank', this._tmpVec, 3, 5.2);
+          this.entities._spawnSingleLoot(s.x, s.z, 'coin', 5 + (this.stoolsBroken % 2) * 5, 1.9);
+        }
       }
     }
   }
@@ -1107,7 +1330,7 @@ export class SpecialRoomManager {
 
   getDebugState() {
     if (!this.room) return null;
-    const anchor = this.kiln || this.well || this.weaponRack || this.planters[0] || this.gearPlate || this.centerWorld;
+    const anchor = this.kiln || this.well || this.weaponRack || this.planters[0] || this.gearPlate || this.diceTable || this.centerWorld;
     return {
       type: this.room.type,
       name: this.room.name,
@@ -1131,6 +1354,10 @@ export class SpecialRoomManager {
       bellJarsBroken: this.bellJarsBroken,
       clockworkJammed: this.clockworkJammed,
       relicClaimed: this.relicClaimed,
+      casinoRollsUsed: this.casinoRollsUsed,
+      maxCasinoRolls: this.maxCasinoRolls,
+      lastDieRoll: this.lastDieRoll,
+      stoolsBroken: this.stoolsBroken,
       propsCount: this.props.length,
     };
   }
@@ -1171,5 +1398,12 @@ export class SpecialRoomManager {
     this.relicClaimed = false;
     this._clockTimer = 2.4;
     this._clockTelegraph = 0;
+    this.diceTable = null;
+    this.goldPile = null;
+    this.stools = [];
+    this.casinoRollsUsed = 0;
+    this.lastDieRoll = null;
+    this.stoolsBroken = 0;
+    this._dieRollTimer = 0;
   }
 }
