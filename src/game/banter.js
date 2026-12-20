@@ -186,6 +186,18 @@ const BANTER_BANK = {
     'Never trust a giggling bucket of glowing water!',
     'Two free goblins and a pocket of gold. Deal!',
   ],
+  special_armory_clean: [
+    'Untouched powder crates and a shiny ward kit! Immaculate!',
+    'Not a single spark near the stash — goblin logistics wept.',
+    'Intact armory bonus! Proper delicate alchemy.',
+    'Ward kit, iron, and gold — clean sweep!',
+  ],
+  special_armory_blast: [
+    'KA-BLAM! Well, there goes the goblin defense budget!',
+    'Scorched stash, free sulfur — I call that a fair trade!',
+    'Oops, chain reaction! Mind the flying helmet.',
+    'Who stacks blasting powder right beside the clubs?!',
+  ],
 };
 
 const EVENT_THEMES = {
@@ -219,6 +231,8 @@ const EVENT_THEMES = {
   special_kiln_ignite: 'alchemist',
   special_well_bless: 'alchemist',
   special_well_curse: 'alchemist',
+  special_armory_clean: 'alchemist',
+  special_armory_blast: 'alchemist',
 };
 
 const VALID_THEMES = ['alchemist', 'goblin', 'bomber', 'brute', 'thief'];
@@ -232,7 +246,7 @@ const DEFAULT_HEIGHTS = {
 };
 
 const HIGH_PRIORITY_EVENTS = new Set([
-  'room_demo', 'thief_killed', 'wall_breach', 'floor_start', 'gas_ignite', 'pentagram_root', 'boss_spot', 'boss_defeated', 'special_kiln_temper', 'special_kiln_ignite', 'special_well_bless', 'special_well_curse',
+  'room_demo', 'thief_killed', 'wall_breach', 'floor_start', 'gas_ignite', 'pentagram_root', 'boss_spot', 'boss_defeated', 'special_kiln_temper', 'special_kiln_ignite', 'special_well_bless', 'special_well_curse', 'special_armory_clean', 'special_armory_blast',
 ]);
 const MAX_ACTIVE_BUBBLES = 4;
 const GLOBAL_COOLDOWN = 1.4;

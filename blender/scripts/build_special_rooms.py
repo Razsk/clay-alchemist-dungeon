@@ -40,6 +40,8 @@ def make_mats():
         "portal_teal": make_clay_material("mat_portal_teal", (0.18, 0.88, 0.82), roughness=0.20, coat=0.85, emission_color=(0.18, 0.88, 0.80), emission_strength=1.9),
         "moss": make_clay_material("mat_moss", (0.14, 0.24, 0.08), roughness=0.96),
         "twine": make_clay_material("mat_twine", (0.70, 0.62, 0.44), roughness=0.92),
+        "keg_red": make_clay_material("mat_keg_red", (0.48, 0.13, 0.09), roughness=0.84),
+        "burlap": make_clay_material("mat_burlap", (0.62, 0.49, 0.31), roughness=0.94),
     }
 
 
@@ -285,9 +287,104 @@ def build_moss_lantern():
     export_asset("moss_lantern", all_objs)
 
 
+def build_weapon_rack():
+    """Timber goblin armory rack (~1.28 x 0.56 x 1.32m, <= 1800 tris) with clubs, helmets & shields."""
+    clear_scene()
+    m = make_mats()
+    root = make_empty("Root")
+    parts = []
+    # Sturdy A-frame timber rack posts & horizontal rail bars
+    for s in (-1, 1):
+        parts.append(sculpt_clay(add_prim(f"BaseFoot_{s}", 'box', loc=(s * 0.54, 0, 0.055), size=(0.14, 0.54, 0.11), mat=m["wood"], parent=root), bevel_width=0.015, bevel_segments=1, subsurf=0, lump_amp=0.006, seed=1310 + s))
+        parts.append(sculpt_clay(add_prim(f"PostF_{s}", 'box', loc=(s * 0.54, -0.10, 0.66), rot=(-0.10, 0, 0), size=(0.09, 0.09, 1.22), mat=m["wood"], parent=root), bevel_width=0.012, bevel_segments=1, subsurf=0, lump_amp=0.005, seed=1312 + s))
+        parts.append(sculpt_clay(add_prim(f"PostB_{s}", 'box', loc=(s * 0.54, 0.14, 0.60), rot=(0.12, 0, 0), size=(0.08, 0.08, 1.12), mat=m["wood"], parent=root), bevel_width=0.012, bevel_segments=1, subsurf=0, lump_amp=0.005, seed=1314 + s))
+    for rz, ry in ((0.38, -0.06), (0.98, 0.02)):
+        parts.append(sculpt_clay(add_prim(f"Rail_{rz}", 'box', loc=(0, ry, rz), size=(1.24, 0.09, 0.08), mat=m["wood"], parent=root), bevel_width=0.012, bevel_segments=1, subsurf=0, lump_amp=0.005, seed=1318 + int(rz * 10)))
+    # Top iron pot helmets perched on wooden pegs
+    for i, hx in enumerate((-0.34, 0.0, 0.34)):
+        parts.append(sculpt_clay(add_prim(f"Helm_{i}", 'sphere', loc=(hx, 0.02, 1.14), scale=(0.14, 0.14, 0.13), u_seg=8, v_seg=5, mat=m["iron"], parent=root), subsurf=0, lump_amp=0.008, seed=1322 + i))
+        parts.append(sculpt_clay(add_prim(f"HelmBrim_{i}", 'torus', loc=(hx, 0.02, 1.07), major=0.14, minor=0.022, major_seg=8, min_seg=5, mat=m["iron"], parent=root), subsurf=0, lump_amp=0.004, seed=1326 + i))
+        if i == 1:
+            parts.append(sculpt_clay(add_prim("HelmHorn", 'cylinder', loc=(hx, -0.08, 1.24), rot=(0.35, 0, 0), r1=0.036, r2=0.010, depth=0.14, segments=6, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.002, seed=1329))
+    # Two chunky iron-banded goblin clubs leaning slightly forward
+    for i, (cx, tilt) in enumerate([(-0.42, 0.06), (0.42, -0.06)]):
+        parts.append(sculpt_clay(add_prim(f"Club_{i}", 'lathe', loc=(cx, -0.17, 0.10), rot=(-0.18, tilt, 0), profile=[
+            (0.032, 0.0), (0.042, 0.30), (0.088, 0.62), (0.105, 0.78), (0.068, 0.88)
+        ], segments=8, cap_bottom=True, cap_top=True, mat=m["wood"], parent=root), subsurf=0, lump_amp=0.008, seed=1332 + i))
+        parts.append(sculpt_clay(add_prim(f"ClubBand_{i}", 'torus', loc=(cx + tilt * 0.66, -0.048, 0.72), rot=(-0.18, tilt, 0), major=0.095, minor=0.018, major_seg=8, min_seg=5, mat=m["iron"], parent=root), subsurf=0, lump_amp=0.003, seed=1335 + i))
+    # Two cracked painted crimson shields strapped across center front
+    for i, (sx, sy, rot_z) in enumerate([(-0.14, -0.16, 0.12), (0.16, -0.19, -0.15)]):
+        parts.append(sculpt_clay(add_prim(f"Shield_{i}", 'cylinder', loc=(sx, sy, 0.56), rot=(math.pi * 0.5 - 0.16, rot_z, 0), r1=0.22, r2=0.22, depth=0.055, segments=10, mat=m["keg_red"], parent=root), bevel_width=0.010, bevel_segments=1, subsurf=0, lump_amp=0.007, seed=1340 + i))
+        parts.append(sculpt_clay(add_prim(f"ShieldRim_{i}", 'torus', loc=(sx, sy - 0.01, 0.56), rot=(math.pi * 0.5 - 0.16, rot_z, 0), major=0.215, minor=0.022, major_seg=10, min_seg=5, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.004, seed=1344 + i))
+        parts.append(sculpt_clay(add_prim(f"ShieldBoss_{i}", 'sphere', loc=(sx, sy - 0.04, 0.56), scale=(0.068, 0.040, 0.068), u_seg=7, v_seg=5, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.002, seed=1348 + i))
+    join_objects(parts, "WeaponRackMesh")
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("weapon_rack", all_objs)
+
+
+def build_powder_crate_stack():
+    """Nailed wooden hazard crate stack (~0.88 x 0.88 x 1.06m, <= 1500 tris) with iron straps & powder pouch."""
+    clear_scene()
+    m = make_mats()
+    root = make_empty("Root")
+    parts = [
+        # Lower big crate
+        sculpt_clay(add_prim("CrateBot", 'box', loc=(0, 0, 0.28), size=(0.82, 0.80, 0.56), mat=m["wood"], parent=root), bevel_width=0.024, bevel_segments=1, subsurf=0, lump_amp=0.010, seed=1350),
+        sculpt_clay(add_prim("CrateBotBand", 'box', loc=(0, 0, 0.28), size=(0.85, 0.83, 0.14), mat=m["keg_red"], parent=root), bevel_width=0.014, bevel_segments=1, subsurf=0, lump_amp=0.005, seed=1351),
+        # Iron corner straps on lower crate
+        *[
+            sculpt_clay(add_prim(f"CBStrap_{sx}_{sy}", 'box', loc=(sx * 0.40, sy * 0.39, 0.28), size=(0.08, 0.08, 0.56), mat=m["iron"], parent=root), bevel_width=0.010, bevel_segments=1, subsurf=0, lump_amp=0.003, seed=1352 + idx)
+            for idx, (sx, sy) in enumerate([(-1, -1), (1, -1), (-1, 1), (1, 1)])
+        ],
+        # Skull warning medallion on front face (-Y)
+        sculpt_clay(add_prim("SkullBadge", 'sphere', loc=(0, -0.43, 0.28), scale=(0.095, 0.04, 0.105), u_seg=8, v_seg=6, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.004, seed=1358),
+        # Smaller tilted upper powder crate + hazard red rim
+        sculpt_clay(add_prim("CrateTop", 'box', loc=(-0.06, 0.02, 0.78), rot=(0, 0, 0.22), size=(0.56, 0.54, 0.46), mat=m["wood"], parent=root), bevel_width=0.022, bevel_segments=1, subsurf=0, lump_amp=0.009, seed=1360),
+        sculpt_clay(add_prim("CrateTopBand", 'box', loc=(-0.06, 0.02, 0.78), rot=(0, 0, 0.22), size=(0.59, 0.57, 0.11), mat=m["keg_red"], parent=root), bevel_width=0.012, bevel_segments=1, subsurf=0, lump_amp=0.005, seed=1361),
+        # Leaking dark black powder sack slumping over corner + spilled ash mound
+        sculpt_clay(add_prim("PowderBag", 'sphere', loc=(0.24, -0.18, 0.66), rot=(0.2, 0.35, 0), scale=(0.17, 0.15, 0.16), u_seg=10, v_seg=7, mat=m["charred"], parent=root), subsurf=0, lump_amp=0.014, lump_freq=8.5, seed=1364),
+        sculpt_clay(add_prim("PowderTie", 'torus', loc=(0.28, -0.22, 0.78), rot=(0.3, 0.3, 0), major=0.055, minor=0.013, major_seg=10, min_seg=5, mat=m["twine"], parent=root), subsurf=0, lump_amp=0.002, seed=1365),
+        sculpt_clay(add_prim("PowderSpill", 'sphere', loc=(0.28, -0.34, 0.58), scale=(0.14, 0.11, 0.045), u_seg=8, v_seg=5, mat=m["charred"], parent=root), subsurf=0, lump_amp=0.008, seed=1366),
+    ]
+    join_objects(parts, "PowderCrateStackMesh")
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("powder_crate_stack", all_objs)
+
+
+def build_banner_goblin():
+    """Bent iron spear pole (~0.52 x 0.42 x 2.10m, <= 1100 tris) with ragged burlap/crimson war-banner."""
+    clear_scene()
+    m = make_mats()
+    root = make_empty("Root")
+    parts = [
+        # Chunky stone anchor base
+        sculpt_clay(add_prim("Base", 'cylinder', loc=(0, 0, 0.08), r1=0.26, r2=0.22, depth=0.16, segments=9, mat=m["stone_alt"], parent=root), bevel_width=0.022, bevel_segments=1, subsurf=0, lump_amp=0.010, seed=1370),
+        # Bent forged iron spear pole + spear tip blade
+        sculpt_clay(add_prim("PoleLow", 'cylinder', loc=(0, 0, 0.62), rot=(0.03, 0.04, 0), r1=0.042, r2=0.036, depth=1.08, segments=8, mat=m["iron"], parent=root), subsurf=0, lump_amp=0.004, seed=1371),
+        sculpt_clay(add_prim("PoleHigh", 'cylinder', loc=(0.04, 0.03, 1.52), rot=(-0.05, 0.08, 0), r1=0.036, r2=0.030, depth=0.84, segments=8, mat=m["iron"], parent=root), subsurf=0, lump_amp=0.004, seed=1372),
+        sculpt_clay(add_prim("SpearTip", 'cylinder', loc=(0.09, 0.01, 2.00), rot=(-0.05, 0.08, 0), r1=0.068, r2=0.008, depth=0.26, segments=4, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.004, seed=1373),
+        # Crossbar rod holding the banner
+        sculpt_clay(add_prim("Crossbar", 'cylinder', loc=(0.05, -0.02, 1.72), rot=(0, math.pi * 0.5, 0.15), r1=0.028, r2=0.028, depth=0.72, segments=7, mat=m["wood"], parent=root), subsurf=0, lump_amp=0.004, seed=1374),
+        # Ragged stitched burlap & crimson war-banner cloth slabs
+        sculpt_clay(add_prim("BannerMain", 'box', loc=(0.05, -0.06, 1.28), rot=(0.08, 0.06, 0.15), size=(0.56, 0.036, 0.84), mat=m["burlap"], parent=root), bevel_width=0.010, bevel_segments=1, subsurf=0, lump_amp=0.014, lump_freq=8.0, seed=1376),
+        sculpt_clay(add_prim("BannerStripe", 'box', loc=(0.05, -0.082, 1.32), rot=(0.08, 0.06, 0.15), size=(0.44, 0.022, 0.56), mat=m["keg_red"], parent=root), bevel_width=0.006, bevel_segments=1, subsurf=0, lump_amp=0.008, seed=1377),
+        sculpt_clay(add_prim("BannerCrest", 'cylinder', loc=(0.05, -0.10, 1.36), rot=(math.pi * 0.5 + 0.08, 0.06, 0.15), r1=0.11, r2=0.11, depth=0.026, segments=6, mat=m["brass"], parent=root), subsurf=0, lump_amp=0.004, seed=1378),
+        # Torn ragged lower swallowtail cloth tabs tucked snugly into lower hem
+        sculpt_clay(add_prim("TailL", 'box', loc=(-0.11, -0.09, 0.85), rot=(0.08, -0.08, 0.15), size=(0.18, 0.032, 0.24), mat=m["burlap"], parent=root), bevel_width=0.008, bevel_segments=1, subsurf=0, lump_amp=0.010, seed=1379),
+        sculpt_clay(add_prim("TailR", 'box', loc=(0.18, -0.10, 0.87), rot=(0.08, 0.10, 0.15), size=(0.18, 0.032, 0.20), mat=m["keg_red"], parent=root), bevel_width=0.008, bevel_segments=1, subsurf=0, lump_amp=0.010, seed=1380),
+    ]
+    join_objects(parts, "BannerGoblinMesh")
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("banner_goblin", all_objs)
+
+
 ROOMS = {
     "master_kiln": [build_kiln_furnace, build_clay_crucible, build_drying_rack],
     "wishing_well": [build_wishing_well, build_moss_lantern],
+    "goblin_armory": [build_weapon_rack, build_powder_crate_stack, build_banner_goblin],
 }
 
 

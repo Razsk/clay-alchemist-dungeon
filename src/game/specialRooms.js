@@ -76,6 +76,13 @@ export class SpecialRoomManager {
     this.lastOutcome = null;
     this._wishOffset = 0;
 
+    // Goblin Armory state
+    this.weaponRack = null;
+    this.crates = [];
+    this.banners = [];
+    this.cratesDetonated = 0;
+    this.armoryClaimed = false;
+
     this._tmpVec = new THREE.Vector3();
   }
 
@@ -91,6 +98,69 @@ export class SpecialRoomManager {
       this._spawnMasterKiln(this.room, toWorld);
     } else if (this.room.type === 'wishing_well') {
       this._spawnWishingWell(this.room, toWorld);
+    } else if (this.room.type === 'goblin_armory') {
+      this._spawnGoblinArmory(this.room, toWorld);
+    }
+  }
+
+  _spawnGoblinArmory(room, toWorld) {
+    const rawProps = Array.isArray(room.props) ? room.props : [];
+    let rackDef = rawProps.find((p) => (p.type || p.slug) === 'weapon_rack');
+    const crateDefs = rawProps.filter((p) => (p.type || p.slug) === 'powder_crate_stack');
+    const bannerDefs = rawProps.filter((p) => (p.type || p.slug) === 'banner_goblin');
+
+    if (!rackDef) {
+      rackDef = { type: 'weapon_rack', tx: room.centerTx, tz: room.centerTz, rotY: 0 };
+    }
+
+    const rp = toWorld(rackDef.tx, rackDef.tz);
+    const rMesh = this.assets.clone('weapon_rack');
+    rMesh.position.set(rp.x, 0, rp.z);
+    const rotY = rackDef.rotY || 0;
+    rMesh.rotation.y = rotY;
+    rMesh.add(this.effects.createContactShadow(0.75, 0.90));
+    const rGlow = this.effects.createGlowPool(0xffcf58, 0.85, 0.24);
+    rGlow.position.set(0, 0.04, 0);
+    rMesh.add(rGlow);
+    this.group.add(rMesh);
+
+    const rotated = Math.abs(Math.sin(rotY)) > 0.7;
+    this.weaponRack = { mesh: rMesh, glow: rGlow, x: rp.x, z: rp.z };
+    this.props.push(this.weaponRack);
+    this.colliders.push({
+      x: rp.x,
+      z: rp.z,
+      hx: rotated ? 0.28 : 0.62,
+      hz: rotated ? 0.62 : 0.28,
+    });
+
+    for (const cd of crateDefs) {
+      const cp = toWorld(cd.tx, cd.tz);
+      const cMesh = this.assets.clone('powder_crate_stack');
+      cMesh.position.set(cp.x, 0, cp.z);
+      cMesh.rotation.y = cd.rotY || 0;
+      cMesh.add(this.effects.createContactShadow(0.62, 0.92));
+      const cGlow = this.effects.createGlowPool(0xff5224, 0.68, 0.22);
+      cGlow.position.set(0, 0.04, 0);
+      cMesh.add(cGlow);
+      this.group.add(cMesh);
+      const collider = { x: cp.x, z: cp.z, hx: 0.42, hz: 0.42, active: true };
+      const rec = { mesh: cMesh, x: cp.x, z: cp.z, blown: false, collider };
+      this.crates.push(rec);
+      this.props.push(rec);
+      this.colliders.push(collider);
+    }
+
+    for (const bd of bannerDefs) {
+      const bp = toWorld(bd.tx, bd.tz);
+      const bMesh = this.assets.clone('banner_goblin');
+      bMesh.position.set(bp.x, 0, bp.z);
+      bMesh.rotation.y = bd.rotY || 0;
+      bMesh.add(this.effects.createContactShadow(0.45, 0.88));
+      this.group.add(bMesh);
+      const rec = { mesh: bMesh, x: bp.x, z: bp.z, phase: Math.random() * 6 };
+      this.banners.push(rec);
+      this.props.push(rec);
     }
   }
 
@@ -222,6 +292,7 @@ export class SpecialRoomManager {
     let rx = x;
     let rz = z;
     for (const c of this.colliders) {
+      if (c.active === false) continue;
       const closestX = Math.max(c.x - c.hx, Math.min(rx, c.x + c.hx));
       const closestZ = Math.max(c.z - c.hz, Math.min(rz, c.z + c.hz));
       const dx = rx - closestX;
@@ -293,6 +364,14 @@ export class SpecialRoomManager {
         l.glow.material.opacity = 0.24 + Math.sin(stepT * 4.0 + i * 1.7) * 0.07;
       }
     }
+
+    if (this.weaponRack && this.weaponRack.glow) {
+      const base = this.armoryClaimed ? 0.08 : 0.26;
+      this.weaponRack.glow.material.opacity = base + Math.sin(stepT * 4.2) * 0.07;
+    }
+    for (const b of this.banners) {
+      b.mesh.rotation.z = Math.sin(stepT * 2.6 + b.phase) * 0.04;
+    }
   }
 
   getNearestInteract(px, pz) {
@@ -322,6 +401,18 @@ export class SpecialRoomManager {
         };
       }
     }
+    if (this.room.type === 'goblin_armory' && this.weaponRack && !this.armoryClaimed) {
+      const d = Math.hypot(px - this.weaponRack.x, pz - this.weaponRack.z);
+      if (d < 2.15) {
+        return {
+          kind: 'special',
+          roomType: 'goblin_armory',
+          text: '[F] Claim Armory Cache',
+          worldPos: { x: this.weaponRack.x, y: 1.95, z: this.weaponRack.z },
+          ref: this.weaponRack,
+        };
+      }
+    }
     return null;
   }
 
@@ -348,6 +439,39 @@ export class SpecialRoomManager {
       this.entities.stats.coins -= 15;
       this.audio?.playCoin?.();
       this._triggerWish('coin');
+      return true;
+    }
+    if (this.room.type === 'goblin_armory' && this.weaponRack && !this.armoryClaimed) {
+      this.armoryClaimed = true;
+      const player = this.entities.player;
+      const intact = this.cratesDetonated === 0;
+      this.audio?.playChestOpen?.();
+      if (intact) {
+        if (player) {
+          player.wardKits = (player.wardKits || 0) + 1;
+          this.entities._wardKits = player.wardKits;
+          player.reagents.iron = (player.reagents.iron || 0) + 1;
+          this.entities._reagents = { ...player.reagents };
+        }
+        this.entities.stats.coins += 25;
+        this._tmpVec.set(this.weaponRack.x, 1.9, this.weaponRack.z);
+        this.effects.spawnHealSparkles(this._tmpVec, 8);
+        this.effects.spawnPopup('ARMORY CACHE INTACT!', this._tmpVec, '#ffe066');
+        this.entities.banter?.trigger('special_armory_clean', player);
+      } else {
+        if (player) {
+          player.reagents.iron = (player.reagents.iron || 0) + 1;
+          this.entities._reagents = { ...player.reagents };
+        }
+        this.entities.stats.coins += 15;
+        this._tmpVec.set(this.weaponRack.x, 1.9, this.weaponRack.z);
+        this.effects.spawnPopup('SCORCHED STASH', this._tmpVec, '#ffb066');
+        this.entities.banter?.trigger('special_armory_blast', player);
+      }
+      if (player) {
+        this.entities.onReagentsChange?.(player.reagents, player.wardKits);
+        this.entities.onPotionsChange?.(this.entities.getPotionsState());
+      }
       return true;
     }
     return false;
@@ -380,6 +504,30 @@ export class SpecialRoomManager {
     if (this.room?.type === 'master_kiln' && !this.kilnIgnited && this.kiln && palette === 'gas') {
       if (Math.hypot(x - this.kiln.x, z - this.kiln.z) <= radius + 2.6) {
         this._igniteKiln();
+      }
+    }
+    if (this.room?.type === 'goblin_armory') {
+      const r = radius + 0.72;
+      for (const c of this.crates) {
+        if (c.blown) continue;
+        if (Math.hypot(c.x - x, c.z - z) <= r) {
+          c.blown = true;
+          c.collider.active = false;
+          this.group.remove(c.mesh);
+          this.cratesDetonated++;
+          this._tmpVec.set(c.x, 0.55, c.z);
+          this.effects.spawnDebris('chest_plank', this._tmpVec, 5, 6.8);
+          this.entities._spawnSingleLoot(c.x, c.z, 'iron', 1, 2.1);
+          this.entities._spawnSingleLoot(c.x, c.z, 'sulfur', 1, 2.3);
+          const cx = c.x;
+          const cz = c.z;
+          this.entities._schedule?.(() => {
+            this.entities.detonateAt(cx, cz, 3.2, 58, 'ember', false, false);
+          }, 75);
+          if (this.cratesDetonated === 1) {
+            this.entities.banter?.trigger('special_armory_blast', this.entities.player);
+          }
+        }
       }
     }
   }
@@ -535,7 +683,7 @@ export class SpecialRoomManager {
 
   getDebugState() {
     if (!this.room) return null;
-    const anchor = this.kiln || this.well || this.centerWorld;
+    const anchor = this.kiln || this.well || this.weaponRack || this.centerWorld;
     return {
       type: this.room.type,
       name: this.room.name,
@@ -550,6 +698,9 @@ export class SpecialRoomManager {
       wishesUsed: this.wishesUsed,
       maxWishes: this.maxWishes,
       lastOutcome: this.lastOutcome,
+      cratesTotal: this.crates.length,
+      cratesDetonated: this.cratesDetonated,
+      armoryClaimed: this.armoryClaimed,
       propsCount: this.props.length,
     };
   }
@@ -572,5 +723,10 @@ export class SpecialRoomManager {
     this.lanterns = [];
     this.wishesUsed = 0;
     this.lastOutcome = null;
+    this.weaponRack = null;
+    this.crates = [];
+    this.banners = [];
+    this.cratesDetonated = 0;
+    this.armoryClaimed = false;
   }
 }
