@@ -2,6 +2,21 @@
 
 All notable changes to **Clay Alchemist Dungeon** are documented in this file.
 
+## [1.1.0] — 2026-12-20
+
+Added **8 unique Special Rooms** (**1 per floor** via non-repeating WFC shuffled bag, marked with a golden `★` on the Fog-of-War minimap, previewable with `?special=<id>`), expanding the audited asset library from **54 → 77 GLBs** (`failures=0`, constant `11/11` `PointLight` pool).
+
+### Added
+- **Shared Special Room Framework:** `docs/SPECIAL_ROOMS_PLAN.md`, `blender/scripts/build_special_rooms.py` (`--room <id>`), `src/game/specialRooms.js` (`SpecialRoomManager`), auto-pausing `#special-modal` choice overlay, `?special=<id>` URL override, `cam=special` debug preset, and minimap golden star marker.
+- **Room 1 — The Master Kiln (`master_kiln`):** `kiln_furnace`, `clay_crucible`, `drying_rack`; `[F]` chooses 1 of 3 per-floor Tempering buffs; tossing `Gas [4]` near the hearth super-ignites the slag grate (`+1 Iron`, `+1 Aether`, `15 Gold`).
+- **Room 2 — The Wishing Well (`wishing_well`):** `wishing_well`, `moss_lantern`; `[F]` (`15 Gold`) or tossing any potion triggers up to 3 seeded outcomes (*Full Heal + Elixir*, *+2 Lowest Reagents*, *30 Gold Fountain*, or *Cheeky Curse*).
+- **Room 3 — The Goblin Armory (`goblin_armory`):** `weapon_rack`, `powder_crate_stack`, `banner_goblin`; chain-exploding crates or clean `[F]` cache reward (`+1 Ward Kit [6] + 25 Gold + 1 Iron`).
+- **Room 4 — The Apothecary Greenhouse (`apothecary_greenhouse`):** `planter_bed`, `glass_bell_jar` (translucent cloche dome), `watering_can`; `[F]` harvests `Moss` + `Sulfur` while `Ember` fire permanently scorches unharvested planters.
+- **Room 5 — Clockwork Pendulum Chamber (`clockwork_chamber`):** `gear_floor_plate`, `pressure_obelisk`, `pendulum_arch`; pulsing heat ring jammed via `Breach [3]` or `Ward Kit [6]`, plus Relic Dais (`+1 Max VIT` + full heal + `+2` charges).
+- **Room 6 — Goblin Casino (`goblin_casino`):** `dice_table`, `gold_pile`, `velvet_stool`; `20 Gold` tumbling clay d6 wager (ambush / push / `50 Gold + Gem` jackpot), smashable stools & Thief patrol bias.
+- **Room 7 — The Shattered Orrery (`shattered_orrery`):** `clay_orrery`, `star_mosaic_tile`, `scroll_pedestal`; orbiting brass gimbal planets, periodic root wave with safe pedestal zone, and 3 shatterable Resonance Crystals unlocking **Kiln Overcharge** + `+2 Aether`.
+- **Room 8 — The Sunken Floodgate (`sunken_floodgate`):** `sluice_gate`, `moss_basin`, `pipe_spout`; `[F]` or `Breach [3]` toggles **Flooded ↔ Drained** (snuffs Flame Vents vs exposes sunken treasure & `+2.8m` drained Gas ignition surge).
+
 ## [1.0.0] — 2026-12-19
 
 Initial public open-source release.

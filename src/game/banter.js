@@ -246,6 +246,18 @@ const BANTER_BANK = {
     'Time to shatter those humming purple crystals!',
     'Note to self: glowing cyan circle = safe boots!',
   ],
+  special_floodgate_drain: [
+    'GLUG-GLUG! Sunken treasure peeking through the moss!',
+    'Drain the basin, nab the iron, and watch the gas sparks!',
+    'Plumbing and alchemy — two proud pillars of wizardry!',
+    'One crank of brass and look at that dry treasure bed!',
+  ],
+  special_floodgate_flood: [
+    'WHOOSH! Take a cold bath, fiery kiln vents!',
+    'Back to canal mode — cool toes and fresh turquoise sheen.',
+    'Sluice wide open! Flame traps hate this one weird trick.',
+    'Splash! Nothing beats enchanted municipal plumbing.',
+  ],
 };
 
 const EVENT_THEMES = {
@@ -289,6 +301,8 @@ const EVENT_THEMES = {
   special_casino_lose: 'alchemist',
   special_orrery_harmonize: 'alchemist',
   special_orrery_pulse: 'alchemist',
+  special_floodgate_drain: 'alchemist',
+  special_floodgate_flood: 'alchemist',
 };
 
 const VALID_THEMES = ['alchemist', 'goblin', 'bomber', 'brute', 'thief'];
@@ -302,7 +316,7 @@ const DEFAULT_HEIGHTS = {
 };
 
 const HIGH_PRIORITY_EVENTS = new Set([
-  'room_demo', 'thief_killed', 'wall_breach', 'floor_start', 'gas_ignite', 'pentagram_root', 'boss_spot', 'boss_defeated', 'special_kiln_temper', 'special_kiln_ignite', 'special_well_bless', 'special_well_curse', 'special_armory_clean', 'special_armory_blast', 'special_greenhouse_harvest', 'special_greenhouse_scorch', 'special_clockwork_jam', 'special_clockwork_relic', 'special_casino_win', 'special_casino_lose', 'special_orrery_harmonize', 'special_orrery_pulse',
+  'room_demo', 'thief_killed', 'wall_breach', 'floor_start', 'gas_ignite', 'pentagram_root', 'boss_spot', 'boss_defeated', 'special_kiln_temper', 'special_kiln_ignite', 'special_well_bless', 'special_well_curse', 'special_armory_clean', 'special_armory_blast', 'special_greenhouse_harvest', 'special_greenhouse_scorch', 'special_clockwork_jam', 'special_clockwork_relic', 'special_casino_win', 'special_casino_lose', 'special_orrery_harmonize', 'special_orrery_pulse', 'special_floodgate_drain', 'special_floodgate_flood',
 ]);
 const MAX_ACTIVE_BUBBLES = 4;
 const GLOBAL_COOLDOWN = 1.4;

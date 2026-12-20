@@ -771,6 +771,110 @@ def build_scroll_pedestal():
     export_asset("scroll_pedestal", all_objs)
 
 
+def build_sluice_gate():
+    """Heavy stone-and-iron canal frame (~1.24 x 0.72 x 1.62m, <= 1800 tris) with 'ValveWheel' pivot."""
+    clear_scene()
+    m = make_mats()
+    root = make_empty("Root")
+    parts = [
+        # Heavy stone base sill & twin canal frame piers
+        sculpt_clay(add_prim("Sill", 'box', loc=(0, 0, 0.11), size=(1.22, 0.68, 0.22), mat=m["stone_alt"], parent=root), bevel_width=0.026, bevel_segments=1, subsurf=0, lump_amp=0.009, seed=1800),
+        sculpt_clay(add_prim("PierL", 'box', loc=(-0.44, 0, 0.86), size=(0.28, 0.50, 1.32), mat=m["stone"], parent=root), bevel_width=0.026, bevel_segments=1, subsurf=0, lump_amp=0.010, seed=1801),
+        sculpt_clay(add_prim("PierR", 'box', loc=(0.44, 0, 0.86), size=(0.28, 0.50, 1.32), mat=m["stone"], parent=root), bevel_width=0.026, bevel_segments=1, subsurf=0, lump_amp=0.010, seed=1802),
+        # Stone arch lintel & mossy crest
+        sculpt_clay(add_prim("Lintel", 'box', loc=(0, 0, 1.50), size=(1.24, 0.56, 0.24), mat=m["stone_alt"], parent=root), bevel_width=0.026, bevel_segments=1, subsurf=0, lump_amp=0.010, seed=1803),
+        sculpt_clay(add_prim("GateMoss", 'sphere', loc=(-0.38, -0.22, 1.62), scale=(0.18, 0.12, 0.06), u_seg=8, v_seg=5, mat=m["moss"], parent=root), subsurf=0, lump_amp=0.012, seed=1804),
+        # Iron sluice shutter door plate with teal damp sheen bar
+        sculpt_clay(add_prim("Shutter", 'box', loc=(0, 0.04, 0.72), size=(0.64, 0.12, 1.06), mat=m["iron"], parent=root), bevel_width=0.014, bevel_segments=1, subsurf=0, lump_amp=0.006, seed=1806),
+        sculpt_clay(add_prim("WaterLine", 'box', loc=(0, -0.03, 0.42), size=(0.58, 0.04, 0.12), mat=m["portal_teal"], parent=root), subsurf=0, lump_amp=0.004, seed=1807),
+        # Valve axle housing projecting cleanly forward (-Y)
+        sculpt_clay(add_prim("Axle", 'cylinder', loc=(0, -0.20, 0.98), rot=(math.pi * 0.5, 0, 0), r1=0.075, r2=0.068, depth=0.34, segments=10, mat=m["iron"], parent=root), subsurf=0, lump_amp=0.003, seed=1808),
+    ]
+    join_objects(parts, "SluiceGateBodyMesh")
+
+    # Separate named ValveWheel Empty pivot centered on the wheel axle (0, -0.36, 0.98)
+    wheel_pivot = make_empty("ValveWheel", (0, -0.36, 0.98), parent=root)
+    wp = [
+        sculpt_clay(add_prim("WheelRim", 'torus', loc=(0, 0, 0), rot=(math.pi * 0.5, 0, 0), major=0.32, minor=0.036, major_seg=18, min_seg=6, mat=m["brass"], parent=wheel_pivot), subsurf=0, lump_amp=0.003, seed=1812),
+        sculpt_clay(add_prim("WheelHub", 'cylinder', loc=(0, 0, 0), rot=(math.pi * 0.5, 0, 0), r1=0.088, r2=0.088, depth=0.095, segments=10, mat=m["iron"], parent=wheel_pivot), subsurf=0, lump_amp=0.002, seed=1813),
+    ]
+    for i in range(6):
+        ang = i * (math.pi / 3.0)
+        wp.append(sculpt_clay(add_prim(f"WSpoke_{i}", 'box', loc=(math.cos(ang) * 0.17, 0, math.sin(ang) * 0.17), rot=(0, -ang, 0), size=(0.28, 0.045, 0.045), mat=m["brass"] if i % 2 == 0 else m["iron"], parent=wheel_pivot), subsurf=0, lump_amp=0.002, seed=1815 + i))
+    join_objects(wp, "ValveWheelMesh")
+
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("sluice_gate", all_objs)
+
+
+def build_moss_basin():
+    """Low walkable stone trough basin (~1.88 x 1.88 x 0.14m, min_z==0, <= 1200 tris) with 'BasinWater'."""
+    clear_scene()
+    m = make_mats()
+    root = make_empty("Root")
+    parts = [
+        # Recessed dark wet basin bed sitting flush at z=0.0
+        sculpt_clay(add_prim("BasinBed", 'box', loc=(0, 0, 0.025), size=(1.76, 1.76, 0.05), mat=m["mortar"], parent=root), subsurf=0, lump_amp=0.004, seed=1830),
+    ]
+    # 4 low beveled mossy stone curb walls framing the trough
+    for name, loc, sz in [
+        ("CurbN", (0, 0.86, 0.07), (1.88, 0.18, 0.14)),
+        ("CurbS", (0, -0.86, 0.07), (1.88, 0.18, 0.14)),
+        ("CurbE", (0.86, 0, 0.07), (0.18, 1.56, 0.14)),
+        ("CurbW", (-0.86, 0, 0.07), (0.18, 1.56, 0.14)),
+    ]:
+        parts.append(sculpt_clay(add_prim(name, 'box', loc=loc, size=sz, mat=m["stone_alt"], parent=root), bevel_width=0.024, bevel_segments=1, subsurf=0, lump_amp=0.009, seed=1832 + hash(name) % 17))
+    # 4 flat walkable stepping stones rising gently inside the trough
+    for i, (sx, sy, sw, sd) in enumerate([(-0.36, -0.32, 0.42, 0.36), (0.34, -0.28, 0.40, 0.38), (-0.28, 0.34, 0.44, 0.36), (0.36, 0.34, 0.38, 0.36)]):
+        parts.append(sculpt_clay(add_prim(f"StepStone_{i}", 'box', loc=(sx, sy, 0.068), rot=(0, 0, 0.12 * (i - 1.5)), size=(sw, sd, 0.105), mat=m["stone"], parent=root), bevel_width=0.022, bevel_segments=1, subsurf=0, lump_amp=0.007, seed=1840 + i))
+    # Forest-olive moss tufts on curb corners
+    for mi, (mx, my) in enumerate([(-0.78, -0.78), (0.78, 0.78), (-0.78, 0.74), (0.76, -0.76)]):
+        parts.append(sculpt_clay(add_prim(f"BMoss_{mi}", 'sphere', loc=(mx, my, 0.135), scale=(0.15, 0.13, 0.05), u_seg=7, v_seg=4, mat=m["moss"], parent=root), subsurf=0, lump_amp=0.010, seed=1846 + mi))
+    join_objects(parts, "MossBasinBodyMesh")
+
+    # Named BasinWater glowing teal sheet raised/lowered in Three.js when flooded vs drained!
+    water_parts = [
+        sculpt_clay(add_prim("WaterSheet", 'box', loc=(0, 0, 0.095), size=(1.58, 1.58, 0.036), mat=m["portal_teal"], parent=root), subsurf=0, lump_amp=0.006, lump_freq=5.0, seed=1852),
+        sculpt_clay(add_prim("WaterRing", 'torus', loc=(0, 0, 0.115), major=0.40, minor=0.018, major_seg=16, min_seg=4, mat=m["portal_teal"], parent=root), subsurf=0, lump_amp=0.003, seed=1853),
+    ]
+    join_objects(water_parts, "BasinWater")
+
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("moss_basin", all_objs)
+
+
+def build_pipe_spout():
+    """Chunky carved stone gargoyle drain spout (~0.68 x 0.86 x 1.18m, <= 1200 tris) with 'WaterRibbon'."""
+    clear_scene()
+    m = make_mats()
+    root = make_empty("Root")
+    parts = [
+        sculpt_clay(add_prim("Pedestal", 'box', loc=(0, 0.10, 0.50), size=(0.64, 0.56, 1.00), mat=m["stone_alt"], parent=root), bevel_width=0.032, bevel_segments=1, subsurf=0, lump_amp=0.012, seed=1860),
+        sculpt_clay(add_prim("Cap", 'box', loc=(0, 0.10, 1.06), size=(0.72, 0.64, 0.16), mat=m["stone"], parent=root), bevel_width=0.026, bevel_segments=1, subsurf=0, lump_amp=0.010, seed=1861),
+        # Stylized carved stone gargoyle spout head & open iron pipe mouth facing forward (-Y)
+        sculpt_clay(add_prim("GargHead", 'box', loc=(0, -0.22, 0.86), size=(0.40, 0.36, 0.28), mat=m["stone"], parent=root), bevel_width=0.028, bevel_segments=1, subsurf=0, lump_amp=0.012, seed=1862),
+        sculpt_clay(add_prim("PipeMouth", 'torus', loc=(0, -0.40, 0.82), rot=(math.pi * 0.5, 0, 0), major=0.11, minor=0.032, major_seg=12, min_seg=5, mat=m["iron"], parent=root), subsurf=0, lump_amp=0.004, seed=1863),
+        sculpt_clay(add_prim("GargEarL", 'cylinder', loc=(-0.20, -0.18, 1.00), rot=(0.2, -0.5, 0), r1=0.055, r2=0.015, depth=0.18, segments=6, mat=m["stone_alt"], parent=root), subsurf=0, lump_amp=0.005, seed=1864),
+        sculpt_clay(add_prim("GargEarR", 'cylinder', loc=(0.20, -0.18, 1.00), rot=(0.2, 0.5, 0), r1=0.055, r2=0.015, depth=0.18, segments=6, mat=m["stone_alt"], parent=root), subsurf=0, lump_amp=0.005, seed=1865),
+        sculpt_clay(add_prim("SpoutMoss", 'sphere', loc=(0.16, 0.02, 1.15), scale=(0.16, 0.13, 0.055), u_seg=8, v_seg=5, mat=m["moss"], parent=root), subsurf=0, lump_amp=0.011, seed=1866),
+        sculpt_clay(add_prim("SplashBowl", 'cylinder', loc=(0, -0.36, 0.07), r1=0.34, r2=0.30, depth=0.14, segments=12, mat=m["stone_alt"], parent=root), bevel_width=0.020, bevel_segments=1, subsurf=0, lump_amp=0.008, seed=1867),
+    ]
+    join_objects(parts, "PipeSpoutBodyMesh")
+
+    # Separate named WaterRibbon sculpted teal stream (hidden cleanly when drained!)
+    ribbon_parts = [
+        sculpt_clay(add_prim("StreamArch", 'cylinder', loc=(0, -0.48, 0.48), rot=(0.26, 0, 0), r1=0.075, r2=0.095, depth=0.72, segments=10, mat=m["portal_teal"], parent=root), subsurf=0, lump_amp=0.009, lump_freq=7.0, seed=1872),
+        sculpt_clay(add_prim("StreamPool", 'cylinder', loc=(0, -0.42, 0.135), r1=0.26, r2=0.26, depth=0.04, segments=12, mat=m["portal_teal"], parent=root), subsurf=0, lump_amp=0.006, seed=1873),
+    ]
+    join_objects(ribbon_parts, "WaterRibbon")
+
+    all_objs = list(bpy.context.scene.objects)
+    ground_root(root, all_objs, mode='bottom', target_z=0.0, center_xy=True)
+    export_asset("pipe_spout", all_objs)
+
+
 ROOMS = {
     "master_kiln": [build_kiln_furnace, build_clay_crucible, build_drying_rack],
     "wishing_well": [build_wishing_well, build_moss_lantern],
@@ -779,6 +883,7 @@ ROOMS = {
     "clockwork_chamber": [build_gear_floor_plate, build_pressure_obelisk, build_pendulum_arch],
     "goblin_casino": [build_dice_table, build_gold_pile, build_velvet_stool],
     "shattered_orrery": [build_clay_orrery, build_star_mosaic_tile, build_scroll_pedestal],
+    "sunken_floodgate": [build_sluice_gate, build_moss_basin, build_pipe_spout],
 }
 
 

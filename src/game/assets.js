@@ -21,6 +21,7 @@ export const MODEL_LIST = [
   'gear_floor_plate', 'pressure_obelisk', 'pendulum_arch',
   'dice_table', 'gold_pile', 'velvet_stool',
   'clay_orrery', 'star_mosaic_tile', 'scroll_pedestal',
+  'sluice_gate', 'moss_basin', 'pipe_spout',
 ];
 
 const TEXTURE_KEYS = [

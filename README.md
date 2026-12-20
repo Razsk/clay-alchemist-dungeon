@@ -15,7 +15,8 @@ A 3D **stop-motion claymation twin-stick dungeon crawler** built with **Three.js
 
 ## Features
 
-- **54 Hand-Sculpted Stop-Motion Clay Assets (`.glb`)** — Procedurally generated in Blender with beveled thumbprint clay PBR textures, grounded at `y = 0`, audited via `scripts/audit_glbs.py`, including authentic 2-course foreground half-walls (`wall_half.glb`), sculpted subterranean void caps (`void_cap.glb`), jagged demolished-room ruin walls (`wall_broken_a/b/corner.glb`), hollow animated treasure chests, 4 crafting reagents, 4 trap archetypes, and the hulking **Kiln Overseer** boss (`boss_kiln_golem.glb`).
+- **77 Hand-Sculpted Stop-Motion Clay Assets (`.glb`)** — Procedurally generated in Blender with beveled thumbprint clay PBR textures, grounded at `y = 0`, audited via `scripts/audit_glbs.py`, including authentic 2-course foreground half-walls (`wall_half.glb`), sculpted subterranean void caps (`void_cap.glb`), jagged demolished-room ruin walls (`wall_broken_a/b/corner.glb`), hollow animated treasure chests, 4 crafting reagents, 4 trap archetypes, **23 unique special-room centerpiece props**, and the hulking **Kiln Overseer** boss (`boss_kiln_golem.glb`).
+- **8 Unique Special Rooms (1 Per Floor)** — Every WFC floor spawns **one unique special room** drawn from a non-repeating shuffled bag (marked with a golden star `★` on the minimap once discovered, or previewed with `?special=<id>`): **The Master Kiln**, **The Wishing Well**, **The Goblin Armory**, **The Apothecary Greenhouse**, **Clockwork Pendulum Chamber**, **Goblin Casino**, **The Shattered Orrery**, and **The Sunken Floodgate**.
 - **True Seeded Wave Function Collapse (WFC) Dungeons** — Every floor generates a connected 30×20 diorama with AC-3 constraint propagation, BFS reachability validation, secret breach vaults, volatile keystone chambers, and incrementing per-floor seeds (`kiln-2410 → kiln-2411`).
 - **3 Rotating Floor Biomes & Mini-Boss** — Progress through **Terracotta Cellars**, **Sulfur Kilns**, and **Obsidian Vault**; every 3rd floor spawns the **Kiln Overseer** with telegraphed ember-slam attacks and rich loot drops.
 - **4 Wall-Bouncing Alchemical Potions + Friendly Fire** — Reflected parabolic aim arcs bounce flasks off tall masonry while lobbing cleanly over low cover (`sarcophagus`, `brazier`, indestructible `alchemy_table`). Click the **middle mouse button** (without scrolling) for **Bouncing Mode**, where flasks hop and ricochet off walls indefinitely until striking a goblin, the alchemist, an urn, or a chest. Each potion has its own cooldown, pickup charge bypass, tactical pros/cons, and real friendly-fire risk:
@@ -35,6 +36,18 @@ A 3D **stop-motion claymation twin-stick dungeon crawler** built with **Three.js
 | Kiln Overseer Boss (Obsidian Vault, Floor 3) | Full Room Demolition & Broken-Wall Ruins |
 | :---: | :---: |
 | ![Kiln Overseer boss in Obsidian Vault](docs/screenshots/boss_kiln_overseer.png) | ![Demolished room with broken wall ruins](docs/screenshots/room_demolition_broken_walls.png) |
+
+### Special Rooms Gallery (1 Unique Room Per Floor)
+
+| The Master Kiln (`?special=master_kiln`) | The Wishing Well (`?special=wishing_well`) |
+| :---: | :---: |
+| ![The Master Kiln](docs/screenshots/special_master_kiln.png) | ![The Wishing Well](docs/screenshots/special_wishing_well.png) |
+| **The Goblin Armory** (`?special=goblin_armory`) | **The Apothecary Greenhouse** (`?special=apothecary_greenhouse`) |
+| ![The Goblin Armory](docs/screenshots/special_goblin_armory.png) | ![The Apothecary Greenhouse](docs/screenshots/special_apothecary_greenhouse.png) |
+| **Clockwork Pendulum Chamber** (`?special=clockwork_chamber`) | **Goblin Casino** (`?special=goblin_casino`) |
+| ![Clockwork Pendulum Chamber](docs/screenshots/special_clockwork_chamber.png) | ![Goblin Casino](docs/screenshots/special_goblin_casino.png) |
+| **The Shattered Orrery** (`?special=shattered_orrery`) | **The Sunken Floodgate** (`?special=sunken_floodgate`) |
+| ![The Shattered Orrery](docs/screenshots/special_shattered_orrery.png) | ![The Sunken Floodgate](docs/screenshots/special_sunken_floodgate.png) |
 
 ---
 

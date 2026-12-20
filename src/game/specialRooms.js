@@ -141,6 +141,15 @@ export class SpecialRoomManager {
       depthWrite: false,
     });
 
+    // Sunken Floodgate state
+    this.mossBasin = null;
+    this.sluiceGate = null;
+    this.pipeSpout = null;
+    this.flooded = true;
+    this.floodgateToggles = 0;
+    this.drainLootClaimed = false;
+    this._wheelSpin = 0;
+
     this._tmpVec = new THREE.Vector3();
   }
 
@@ -166,7 +175,140 @@ export class SpecialRoomManager {
       this._spawnGoblinCasino(this.room, toWorld);
     } else if (this.room.type === 'shattered_orrery') {
       this._spawnShatteredOrrery(this.room, toWorld);
+    } else if (this.room.type === 'sunken_floodgate') {
+      this._spawnSunkenFloodgate(this.room, toWorld);
     }
+  }
+
+  _spawnSunkenFloodgate(room, toWorld) {
+    const rawProps = Array.isArray(room.props) ? room.props : [];
+    let basinDef = rawProps.find((p) => (p.type || p.slug) === 'moss_basin');
+    const gateDef = rawProps.find((p) => (p.type || p.slug) === 'sluice_gate');
+    const spoutDef = rawProps.find((p) => (p.type || p.slug) === 'pipe_spout');
+
+    if (!basinDef) {
+      basinDef = { type: 'moss_basin', tx: room.centerTx, tz: room.centerTz, rotY: 0 };
+    }
+
+    // 1. Flat walkable Moss Basin (NO collider!)
+    const bp = toWorld(basinDef.tx, basinDef.tz);
+    const bMesh = this.assets.clone('moss_basin');
+    bMesh.position.set(bp.x, 0, bp.z);
+    bMesh.rotation.y = basinDef.rotY || 0;
+    const bGlow = this.effects.createGlowPool(0x32e0d4, 1.32, 0.34);
+    bGlow.position.set(0, 0.08, 0);
+    bMesh.add(bGlow);
+    this.group.add(bMesh);
+
+    const waterNode = findNode(bMesh, 'BasinWater');
+    this.mossBasin = {
+      mesh: bMesh,
+      waterNode,
+      waterBaseY: waterNode ? waterNode.position.y : 0.1,
+      glow: bGlow,
+      x: bp.x,
+      z: bp.z,
+    };
+    this.props.push(this.mossBasin);
+
+    // 2. Sluice Gate with spoked ValveWheel
+    if (gateDef) {
+      const gp = toWorld(gateDef.tx, gateDef.tz);
+      const gMesh = this.assets.clone('sluice_gate');
+      gMesh.position.set(gp.x, 0, gp.z);
+      const rotY = gateDef.rotY || 0;
+      gMesh.rotation.y = rotY;
+      gMesh.add(this.effects.createContactShadow(0.72, 0.90));
+      this.group.add(gMesh);
+
+      const rotated = Math.abs(Math.sin(rotY)) > 0.7;
+      this.sluiceGate = {
+        mesh: gMesh,
+        wheelNode: findNode(gMesh, 'ValveWheel'),
+        x: gp.x,
+        z: gp.z,
+      };
+      this.props.push(this.sluiceGate);
+      this.colliders.push({
+        x: gp.x,
+        z: gp.z,
+        hx: rotated ? 0.32 : 0.50,
+        hz: rotated ? 0.50 : 0.32,
+      });
+    }
+
+    // 3. Gargoyle Pipe Spout pouring WaterRibbon
+    if (spoutDef) {
+      const sp = toWorld(spoutDef.tx, spoutDef.tz);
+      const sMesh = this.assets.clone('pipe_spout');
+      sMesh.position.set(sp.x, 0, sp.z);
+      sMesh.rotation.y = spoutDef.rotY || 0;
+      sMesh.add(this.effects.createContactShadow(0.50, 0.88));
+      this.group.add(sMesh);
+
+      this.pipeSpout = {
+        mesh: sMesh,
+        ribbonNode: findNode(sMesh, 'WaterRibbon'),
+        x: sp.x,
+        z: sp.z,
+      };
+      this.props.push(this.pipeSpout);
+      this.colliders.push({ x: sp.x, z: sp.z, hx: 0.36, hz: 0.36 });
+    }
+
+    this.flooded = true;
+    this._syncFloodgateVisuals();
+    this.entities.traps?.snuffFlameAt?.(bp.x, bp.z, 4.5);
+  }
+
+  _syncFloodgateVisuals() {
+    if (this.mossBasin) {
+      if (this.mossBasin.waterNode) {
+        this.mossBasin.waterNode.visible = this.flooded;
+        this.mossBasin.waterNode.position.y = this.flooded ? this.mossBasin.waterBaseY : this.mossBasin.waterBaseY - 0.12;
+      }
+      if (this.mossBasin.glow) {
+        this.mossBasin.glow.material.opacity = this.flooded ? 0.32 : 0.04;
+      }
+    }
+    if (this.pipeSpout?.ribbonNode) {
+      this.pipeSpout.ribbonNode.visible = this.flooded;
+    }
+  }
+
+  _toggleFloodgate() {
+    if (!this.mossBasin) return false;
+    this.flooded = !this.flooded;
+    this.floodgateToggles++;
+    this._wheelSpin = 0.65;
+    this._syncFloodgateVisuals();
+    this.audio?.playTrapClick?.();
+    this.audio?.playGooSquelch?.();
+
+    const bx = this.mossBasin.x;
+    const bz = this.mossBasin.z;
+    const player = this.entities.player;
+
+    if (this.flooded) {
+      this.entities.traps?.snuffFlameAt?.(bx, bz, 4.5);
+      this._tmpVec.set(bx, 1.45, bz);
+      this.effects.spawnPopup('BASIN FLOODED!', this._tmpVec, '#66f5ff');
+      this.entities.banter?.trigger('special_floodgate_flood', player);
+    } else {
+      this._tmpVec.set(bx, 1.45, bz);
+      this.effects.spawnPopup('BASIN DRAINED!', this._tmpVec, '#ffdf88');
+      if (!this.drainLootClaimed) {
+        this.drainLootClaimed = true;
+        this.audio?.playChestOpen?.();
+        this.entities._spawnSingleLoot(bx, bz, 'iron', 1, 2.0);
+        this.entities._spawnSingleLoot(bx, bz, 'aether', 1, 2.2);
+        for (let i = 0; i < 3; i++) {
+          this.entities._spawnSingleLoot(bx, bz, 'coin', 5, 1.9);
+        }
+      }
+      this.entities.banter?.trigger('special_floodgate_drain', player);
+    }
+    return true;
   }
 
   _spawnShatteredOrrery(room, toWorld) {
@@ -893,6 +1035,14 @@ export class SpecialRoomManager {
       c.mesh.rotation.y = stepT * 1.8 + c.phase;
       if (c.glow) c.glow.material.opacity = 0.32 + Math.sin(stepT * 4.8 + c.phase) * 0.12;
     }
+
+    if (this.mossBasin && this.flooded && this.mossBasin.glow) {
+      this.mossBasin.glow.material.opacity = 0.28 + Math.sin(stepT * 3.8) * 0.08;
+    }
+    if (this._wheelSpin > 0 && this.sluiceGate?.wheelNode) {
+      this._wheelSpin = Math.max(0, this._wheelSpin - dt);
+      this.sluiceGate.wheelNode.rotation.z += dt * 7.5;
+    }
   }
 
   _inScrollSafeZone(x, z) {
@@ -1140,6 +1290,17 @@ export class SpecialRoomManager {
         };
       }
     }
+    if (this.room.type === 'sunken_floodgate' && this.sluiceGate) {
+      if (Math.hypot(px - this.sluiceGate.x, pz - this.sluiceGate.z) < 2.2) {
+        return {
+          kind: 'special',
+          roomType: 'sunken_floodgate',
+          text: this.flooded ? '[F] Drain Floodgate' : '[F] Flood Basin',
+          worldPos: { x: this.sluiceGate.x, y: 1.95, z: this.sluiceGate.z },
+          ref: this.sluiceGate,
+        };
+      }
+    }
     return null;
   }
 
@@ -1283,6 +1444,9 @@ export class SpecialRoomManager {
       this.effects.spawnPopup(msg, this._tmpVec, '#d6a6ff');
       return true;
     }
+    if (this.room.type === 'sunken_floodgate' && this.sluiceGate) {
+      return this._toggleFloodgate();
+    }
     return false;
   }
 
@@ -1424,6 +1588,21 @@ export class SpecialRoomManager {
             this.entities.banter?.trigger('special_orrery_harmonize', player);
           }
         }
+      }
+    }
+    if (this.room?.type === 'sunken_floodgate') {
+      if (palette === 'breach' && this.sluiceGate && Math.hypot(this.sluiceGate.x - x, this.sluiceGate.z - z) <= radius + 1.8) {
+        this._toggleFloodgate();
+      } else if (!this.flooded && palette === 'gas' && this.mossBasin && Math.hypot(this.mossBasin.x - x, this.mossBasin.z - z) <= radius + 4.0) {
+        this._tmpVec.set(this.mossBasin.x, 1.85, this.mossBasin.z);
+        this.effects.spawnPopup('DRAINED GAS SURGE!', this._tmpVec, '#ffae42');
+        this.audio?.playGasIgnite?.();
+        this.effects.spawnFlameJetPuff(this._tmpVec, 6);
+        const bx = this.mossBasin.x;
+        const bz = this.mossBasin.z;
+        this.entities._schedule?.(() => {
+          this.entities.detonateAt(bx, bz, 2.8, 34, 'ember', false, false);
+        }, 90);
       }
     }
   }
@@ -1579,7 +1758,7 @@ export class SpecialRoomManager {
 
   getDebugState() {
     if (!this.room) return null;
-    const anchor = this.kiln || this.well || this.weaponRack || this.planters[0] || this.gearPlate || this.diceTable || this.orrery || this.centerWorld;
+    const anchor = this.kiln || this.well || this.weaponRack || this.planters[0] || this.gearPlate || this.diceTable || this.orrery || this.mossBasin || this.centerWorld;
     return {
       type: this.room.type,
       name: this.room.name,
@@ -1610,6 +1789,9 @@ export class SpecialRoomManager {
       crystalsTotal: this.resCrystals.length,
       crystalsBroken: this.crystalsBroken,
       orreryHarmonized: this.orreryHarmonized,
+      flooded: this.flooded,
+      floodgateToggles: this.floodgateToggles,
+      drainLootClaimed: this.drainLootClaimed,
       propsCount: this.props.length,
     };
   }
@@ -1665,5 +1847,12 @@ export class SpecialRoomManager {
     this.orreryHarmonized = false;
     this._orreryTimer = 3.0;
     this._orreryTelegraph = 0;
+    this.mossBasin = null;
+    this.sluiceGate = null;
+    this.pipeSpout = null;
+    this.flooded = true;
+    this.floodgateToggles = 0;
+    this.drainLootClaimed = false;
+    this._wheelSpin = 0;
   }
 }

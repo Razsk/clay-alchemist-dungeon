@@ -72,6 +72,7 @@ export const SPECIAL_ROOM_TYPES = [
   'clockwork_chamber',
   'goblin_casino',
   'shattered_orrery',
+  'sunken_floodgate',
 ];
 export const SPECIAL_ROOM_NAMES = {
   master_kiln: 'The Master Kiln',
@@ -81,6 +82,7 @@ export const SPECIAL_ROOM_NAMES = {
   clockwork_chamber: 'Clockwork Pendulum Chamber',
   goblin_casino: 'Goblin Casino',
   shattered_orrery: 'The Shattered Orrery',
+  sunken_floodgate: 'The Sunken Floodgate',
 };
 
 /** Seeded mulberry32 PRNG */
@@ -1091,6 +1093,20 @@ export function generateWfcFloor(floorNum = 1, seed = null, options = {}) {
           const p = propSpots[0];
           reserve(p.tx, p.tz);
           specialProps.push({ slug: 'scroll_pedestal', tx: p.tx, tz: p.tz, rotY: 0, role: 'pedestal' });
+        }
+      } else if (specialType === 'sunken_floodgate') {
+        specialProps.push({ slug: 'moss_basin', tx: cx, tz: cz, rotY: 0, role: 'basin' });
+        if (propSpots[0]) {
+          const p = propSpots[0];
+          reserve(p.tx, p.tz);
+          const rotY = p.tz === specialTargetRoom.z0 ? 0 : (p.tz === specialTargetRoom.z1 ? Math.PI : Math.PI * 0.5);
+          specialProps.push({ slug: 'sluice_gate', tx: p.tx, tz: p.tz, rotY, role: 'sluice' });
+        }
+        if (propSpots[1]) {
+          const p = propSpots[1];
+          reserve(p.tx, p.tz);
+          const rotY = p.tz === specialTargetRoom.z0 ? 0 : (p.tz === specialTargetRoom.z1 ? Math.PI : Math.PI * 0.5);
+          specialProps.push({ slug: 'pipe_spout', tx: p.tx, tz: p.tz, rotY, role: 'spout' });
         }
       }
     }
