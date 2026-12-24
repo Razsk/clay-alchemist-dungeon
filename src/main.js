@@ -20,6 +20,11 @@ import { EntityManager, CRAFT_RECIPES } from './game/entities.js';
 import { attachDebugApi } from './game/debugApi.js';
 import { setSmoothAnimation } from './game/animTiming.js';
 import { PerfMonitor } from './game/perfMonitor.js';
+import {
+  detectCraftGridColumns,
+  pickInitialAlchemyFocus,
+  computeAlchemyNavNext,
+} from './game/craftingNav.js';
 
 const BASE_AUTO_TURN_SPEED = 0.65;
 
@@ -39,6 +44,36 @@ const INTRO_BEATS = [
   {
     chapter: 'CHAPTER IV • MIND THE TRAPS',
     text: 'Dodge spike plates, bake goo with Ember, snuff flame vents with Gas [4], break Pentagrams with Ward Kits [6], and catch the Lone Goblin Thief!',
+  },
+];
+
+const EPILOGUE_BEATS_CLEAN = [
+  {
+    chapter: 'EPILOGUE I • THE SOVEREIGN FALLS',
+    text: 'With a thunderous clatter of porcelain and brass, Kiln-King Krag’s gilded throne toppled into a sparkling mound of royal shards.',
+  },
+  {
+    chapter: 'EPILOGUE II • CAREFUL HANDS',
+    text: 'Barnaby lifted his Golden Crucible Relic without a single scorch mark—a triumph of precision alchemy over goblin chaos.',
+  },
+  {
+    chapter: 'EPILOGUE III • THE POTTERY QUARTER CHEERS',
+    text: 'Back above ground, the great kilns burned bright again. Yet far below Floor 10, an even hotter Overfired cavern still hums…',
+  },
+];
+
+const EPILOGUE_BEATS_BLASTED = [
+  {
+    chapter: 'EPILOGUE I • THE SOVEREIGN FALLS',
+    text: 'Kiln-King Krag’s porcelain mech shattered in a glorious multi-wave detonation that rattled every shelf in the Pottery Quarter.',
+  },
+  {
+    chapter: 'EPILOGUE II • SLIGHTLY VAPORIZED',
+    text: 'In the heat of celebration, Barnaby accidentally blasted his own Golden Crucible into forty-seven glittering souvenirs. Mostly intact!',
+  },
+  {
+    chapter: 'EPILOGUE III • LEGEND OF THE BOOM-WIZARD',
+    text: 'The guild voted unanimously to name him Grand Demolitionist—and strictly forbid him from brewing indoors ever again.',
   },
 ];
 
@@ -113,7 +148,13 @@ const specialModalSubtitle = document.getElementById('special-modal-subtitle');
 const specialModalChoices = document.getElementById('special-modal-choices');
 const hudEl = document.getElementById('hud');
 const endOverlay = document.getElementById('end-overlay');
+const endBadge = document.getElementById('end-badge');
 const endTitle = document.getElementById('end-title');
+const endRankWrap = document.getElementById('end-rank-wrap');
+const endRankGrade = document.getElementById('end-rank-grade');
+const endRankTitle = document.getElementById('end-rank-title');
+const endRelicRibbon = document.getElementById('end-relic-ribbon');
+const btnEndEndless = document.getElementById('btn-end-endless');
 const endStats = document.getElementById('end-stats');
 const bannerToast = document.getElementById('banner-toast');
 const rootedBanner = document.getElementById('rooted-banner');
@@ -147,6 +188,14 @@ const titleRecordsEl = document.getElementById('title-records');
 const recTitleFloor = document.getElementById('rec-title-floor');
 const recTitleGold = document.getElementById('rec-title-gold');
 const recTitleRooms = document.getElementById('rec-title-rooms');
+const recTitleWinsWrap = document.getElementById('rec-title-wins-wrap');
+const recTitleWins = document.getElementById('rec-title-wins');
+const recTitleRank = document.getElementById('rec-title-rank');
+const titleMutatorsEl = document.getElementById('title-mutators');
+const mutatorChipEls = Array.from(document.querySelectorAll('.mutator-chip[data-mutator]'));
+const hudOverfired = document.getElementById('hud-overfired');
+const hudOverfiredLabel = document.getElementById('hud-overfired-label');
+const btnCraftSovereign = document.getElementById('btn-craft-sovereign');
 const recEndFloor = document.getElementById('rec-end-floor');
 const recEndGold = document.getElementById('rec-end-gold');
 const recEndRooms = document.getElementById('rec-end-rooms');
@@ -194,6 +243,8 @@ const sliderCooldownScale = document.getElementById('slider-cooldown-scale');
 const valCooldownScale = document.getElementById('val-cooldown-scale');
 const sliderGoblinSpawn = document.getElementById('slider-goblin-spawn');
 const valGoblinSpawn = document.getElementById('val-goblin-spawn');
+const roomSizeBtnEls = Array.from(document.querySelectorAll('#room-size-group .seg-btn[data-room-size]'));
+const roomSizeHint = document.getElementById('room-size-hint');
 const chkAutoTurnCamera = document.getElementById('chk-auto-turn-camera');
 const rowAutoTurnSpeed = document.getElementById('row-auto-turn-speed');
 const sliderAutoTurnSpeed = document.getElementById('slider-auto-turn-speed');
@@ -349,6 +400,25 @@ let activeFpsCap = 60;
 let activeGraphicsQuality = 'high';
 let lastActiveRenderNow = -Infinity;
 
+const ROOM_SIZE_HINTS = {
+  classic: 'Classic: Uniform 3×3 rooms. Applies on next floor or restart.',
+  varied: 'Varied: Compact alcoves (2×2 / 2×3) and grand halls (4×4 up to 7×6+) on a larger floor. Applies on next floor or restart.',
+};
+
+function normalizeRoomSizeMode(mode) {
+  return mode === 'varied' ? 'varied' : 'classic';
+}
+
+function syncRoomSizeUi(mode) {
+  const norm = normalizeRoomSizeMode(mode);
+  for (const btn of roomSizeBtnEls) {
+    const active = btn.dataset.roomSize === norm;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-checked', String(active));
+  }
+  if (roomSizeHint) roomSizeHint.textContent = ROOM_SIZE_HINTS[norm];
+}
+
 // Persistent settings & personal best records
 const savedSettings = loadJsonStorage(SETTINGS_KEY, {
   sfxVol: 85,
@@ -359,6 +429,7 @@ const savedSettings = loadJsonStorage(SETTINGS_KEY, {
   skipIntro: false,
   cooldownScale: 100,
   goblinsPerLevel: 8,
+  roomSizeMode: 'classic',
   autoTurnCamera: false,
   autoTurnSpeed: 100,
   smoothAnimation: false,
@@ -372,7 +443,66 @@ const records = loadJsonStorage(RECORDS_KEY, {
   bestFloor: 1,
   bestGold: 0,
   bestRooms: 0,
+  victories: 0,
+  bestRank: '',
 });
+
+const activeMutators = {
+  ricochet_only: false,
+  glass_alchemist: false,
+  volatile_dungeon: false,
+  boss_practice: false,
+};
+
+const RANK_ORDER = { S: 4, A: 3, B: 2, C: 1 };
+
+function romanNumeral(n) {
+  const vals = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  let rem = Math.max(1, Math.floor(n));
+  let out = '';
+  for (const [v, s] of vals) {
+    while (rem >= v) { out += s; rem -= v; }
+  }
+  return out;
+}
+
+function computeMasteryRank(stats, relicOutcome = 'clean') {
+  const cleanBonus = relicOutcome === 'clean' ? 350 : 120;
+  const score =
+    (stats.coins || 0) +
+    (stats.roomsDestroyed || 0) * 90 +
+    (stats.chestsClean || 0) * 60 +
+    (stats.thiefCaught || 0) * 120 +
+    (stats.trapsDisarmed || 0) * 45 +
+    (stats.bossesDefeated || 0) * 140 +
+    cleanBonus -
+    (stats.friendlyFireHits || 0) * 55;
+  const grade = score >= 1450 ? 'S' : (score >= 950 ? 'A' : (score >= 550 ? 'B' : 'C'));
+  let epithet = 'Royal Kiln Alchemist';
+  if (relicOutcome === 'blasted') {
+    epithet = 'Grand Demolitionist';
+  } else if ((stats.friendlyFireHits || 0) === 0 && (stats.chestsClean || 0) >= 4) {
+    epithet = 'Gentleman Master Alchemist';
+  } else if ((stats.roomsDestroyed || 0) >= 6) {
+    epithet = 'Grand Demolition Architect';
+  } else if ((stats.thiefCaught || 0) >= 3) {
+    epithet = 'Scourge of the Goblin Guild';
+  } else if (grade === 'S') {
+    epithet = 'Sovereign Philosopher of Clay';
+  }
+  return { grade, epithet, score };
+}
+
+function syncMutatorsUi() {
+  const unlocked = (records.victories || 0) > 0 || urlParams.get('unlockMutators') === '1';
+  if (titleMutatorsEl) titleMutatorsEl.classList.toggle('hidden', !unlocked);
+  for (const chip of mutatorChipEls) {
+    const key = chip.dataset.mutator;
+    const on = Boolean(activeMutators[key]);
+    chip.classList.toggle('active', on);
+    chip.setAttribute('aria-pressed', String(on));
+  }
+}
 
 function persistSettings() {
   saveJsonStorage(SETTINGS_KEY, savedSettings);
@@ -382,11 +512,18 @@ function renderRecords() {
   if (recTitleFloor) recTitleFloor.textContent = String(records.bestFloor || 1);
   if (recTitleGold) recTitleGold.textContent = String(records.bestGold || 0);
   if (recTitleRooms) recTitleRooms.textContent = String(records.bestRooms || 0);
+  if (recTitleWinsWrap && recTitleWins && recTitleRank) {
+    const wins = records.victories || 0;
+    recTitleWinsWrap.classList.toggle('hidden', wins <= 0);
+    recTitleWins.textContent = String(wins);
+    recTitleRank.textContent = records.bestRank || '—';
+  }
   if (recEndFloor) recEndFloor.textContent = String(records.bestFloor || 1);
   if (recEndGold) recEndGold.textContent = String(records.bestGold || 0);
   if (recEndRooms) recEndRooms.textContent = String(records.bestRooms || 0);
-  const hasAny = records.bestFloor > 1 || records.bestGold > 0 || records.bestRooms > 0;
+  const hasAny = records.bestFloor > 1 || records.bestGold > 0 || records.bestRooms > 0 || (records.victories || 0) > 0;
   if (titleRecordsEl) titleRecordsEl.classList.toggle('hidden', !hasAny);
+  syncMutatorsUi();
 }
 
 function checkAndSaveRecords() {
@@ -489,6 +626,7 @@ function applySavedSettings() {
   entities.setCooldownMultiplier(cdPct / 100);
   if (sliderGoblinSpawn) sliderGoblinSpawn.value = String(gob);
   if (valGoblinSpawn) valGoblinSpawn.textContent = String(gob);
+  syncRoomSizeUi(savedSettings.roomSizeMode);
   if (chkAutoTurnCamera) chkAutoTurnCamera.checked = autoTurn;
   controls.setAutoTurnCamera(autoTurn);
   const turnSpeedPct = Math.max(25, Math.min(250, Number(savedSettings.autoTurnSpeed ?? 100)));
@@ -526,6 +664,9 @@ let started = false;
 let gameOver = false;
 let paused = false;
 let introActive = false;
+let epilogueActive = false;
+let activeStoryBeats = INTRO_BEATS;
+let pendingVictoryOutcome = 'clean';
 let introIndex = 0;
 let introAutoTimer = null;
 let introOrbitAngle = 0;
@@ -533,10 +674,12 @@ let currentFloor = 1;
 let runBaseSeed = '';
 let currentSeed = '';
 let forcedSpecialRoom = null;
+let forcedRoomSizeMode = null;
 let toastTimer = 0;
 let activePrompt = null;
 let portalBanterPlayed = false;
 let activeAlchemyStation = null;
+let alchemyNavCol = 0;
 let prevGamepadConnected = false;
 
 function shortenControllerName(name) {
@@ -591,6 +734,23 @@ function autoFocusOverlayPrimary(overlay) {
   const targetOverlay = overlay || getActiveOverlayElement();
   if (!targetOverlay) return;
   if (targetOverlay.contains(document.activeElement) && isElementVisibleInOverlay(document.activeElement, targetOverlay)) {
+    return;
+  }
+  if (targetOverlay === alchemyModal) {
+    const pick = pickInitialAlchemyFocus({
+      refreshEl: btnCraftRefresh,
+      recipeEls: recipeBtnEls,
+      hasActiveCooldown: hasAnyPotionCooldown(),
+    });
+    alchemyNavCol = pick.col;
+    if (pick.element) {
+      pick.element.focus?.({ preventScroll: true });
+      if (pick.element === btnCraftRefresh) {
+        showAlchemyRefreshPreview();
+      } else {
+        showAlchemyPreview(pick.element.dataset?.recipe, pick.element.dataset?.previewSlug);
+      }
+    }
     return;
   }
   const focusables = getFocusableInOverlay(targetOverlay);
@@ -732,6 +892,27 @@ function handleControllerUiNav(action) {
     return;
   }
 
+  if (overlay === alchemyModal && ['up', 'down', 'left', 'right', 'tabPrev', 'tabNext'].includes(action.type)) {
+    const active = overlay.contains(document.activeElement) && isElementVisibleInOverlay(document.activeElement, overlay)
+      ? document.activeElement
+      : null;
+    const res = computeAlchemyNavNext({
+      actionType: action.type,
+      activeEl: active,
+      refreshEl: btnCraftRefresh,
+      recipeEls: recipeBtnEls,
+      cols: detectCraftGridColumns(recipeBtnEls),
+      rememberedCol: alchemyNavCol,
+    });
+    alchemyNavCol = res.col;
+    if (res.moved && res.element) {
+      res.element.focus({ preventScroll: true });
+      res.element.scrollIntoView?.({ block: 'nearest' });
+      audio.playUiClick?.();
+    }
+    return;
+  }
+
   const focusables = getFocusableInOverlay(overlay);
   if (!focusables.length) return;
   let active = overlay.contains(document.activeElement) && isElementVisibleInOverlay(document.activeElement, overlay)
@@ -830,6 +1011,7 @@ function getPerfContextSnapshot() {
     floor: currentFloor,
     seed: currentSeed,
     floorTheme,
+    roomSizeMode: dungeon.layout?.wfcMeta?.roomSizeMode || normalizeRoomSizeMode(savedSettings.roomSizeMode),
     smoothAnimation: Boolean(savedSettings.smoothAnimation),
     fpsCap: activeFpsCap,
     graphicsQuality: activeGraphicsQuality,
@@ -1009,6 +1191,37 @@ function unmountPreviewIfIdle() {
   }
 }
 
+function hasAnyPotionCooldown() {
+  return Object.values(entities.player?.potions || {}).some((s) => (s?.cooldown || 0) > 0.05);
+}
+
+function showAlchemyRefreshPreview() {
+  const rp = ensureRecipePreview();
+  if (!rp || !alchemy3dStage) return;
+  rp.mountTo(alchemy3dStage);
+  rp.showSlug('potion_ember');
+  const st = activeAlchemyStation || entities.nearestInteractStation;
+  const r = entities.player?.reagents || { sulfur: 0, iron: 0 };
+  const freeAvail = Boolean(st && !st.freeRefreshUsed);
+  const canPay = freeAvail || (r.sulfur || 0) >= 1 || (r.iron || 0) >= 1;
+  const onCooldown = hasAnyPotionCooldown();
+  if (alchemyPreviewTitle) alchemyPreviewTitle.textContent = 'Refresh All Potion Cooldowns';
+  if (alchemyPreviewDesc) {
+    if (!canPay) {
+      alchemyPreviewDesc.textContent = 'Instantly clears all active flask cooldowns. Needs 1 Sulfur or 1 Iron (free refresh already used at this station).';
+    } else if (freeAvail) {
+      alchemyPreviewDesc.textContent = onCooldown
+        ? 'Free once per Alchemy Station — clears all active flask cooldowns right now!'
+        : 'Free once per Alchemy Station — clears all active flask cooldowns (all flasks are currently ready).';
+    } else {
+      const costText = (r.sulfur || 0) >= 1 ? '1 Sulfur' : '1 Iron';
+      alchemyPreviewDesc.textContent = onCooldown
+        ? `Spend ${costText} to instantly clear all active flask cooldowns.`
+        : `Spend ${costText} to clear active flask cooldowns (all flasks are currently ready).`;
+    }
+  }
+}
+
 function showAlchemyPreview(recipeId, fallbackSlug = 'potion_ember') {
   const rp = ensureRecipePreview();
   if (!rp || !alchemy3dStage) return;
@@ -1079,7 +1292,7 @@ function clearIntroTimer() {
 
 function renderIntroDots() {
   introDots.innerHTML = '';
-  for (let i = 0; i < INTRO_BEATS.length; i++) {
+  for (let i = 0; i < activeStoryBeats.length; i++) {
     const dot = document.createElement('span');
     dot.className = 'intro-dot' + (i === introIndex ? ' active' : i < introIndex ? ' done' : '');
     introDots.appendChild(dot);
@@ -1089,11 +1302,11 @@ function renderIntroDots() {
 function playIntroBeat(idx) {
   clearIntroTimer();
   introIndex = idx;
-  if (introIndex >= INTRO_BEATS.length) {
+  if (introIndex >= activeStoryBeats.length) {
     finishIntro();
     return;
   }
-  const beat = INTRO_BEATS[introIndex];
+  const beat = activeStoryBeats[introIndex];
   const beatStart = performance.now();
   introChapter.textContent = beat.chapter;
   introText.textContent = beat.text;
@@ -1119,6 +1332,8 @@ function playIntroBeat(idx) {
 function startIntro() {
   clearIntroTimer();
   voice.stop();
+  epilogueActive = false;
+  activeStoryBeats = INTRO_BEATS;
   introActive = true;
   paused = false;
   introOrbitAngle = 0;
@@ -1142,12 +1357,88 @@ function startIntro() {
   playIntroBeat(0);
 }
 
+function startEpilogue(relicOutcome = 'clean') {
+  clearIntroTimer();
+  voice.stop();
+  epilogueActive = true;
+  pendingVictoryOutcome = relicOutcome === 'blasted' ? 'blasted' : 'clean';
+  activeStoryBeats = pendingVictoryOutcome === 'blasted' ? EPILOGUE_BEATS_BLASTED : EPILOGUE_BEATS_CLEAN;
+  introActive = true;
+  paused = false;
+  introOrbitAngle = 0;
+  hudEl.classList.add('hidden');
+  interactPrompt.classList.add('hidden');
+  rootedBanner?.classList.add('hidden');
+  alchemyModal?.classList.add('hidden');
+  specialModal?.classList.add('hidden');
+  unmountPreviewIfIdle();
+  music.playVictoryFanfare?.();
+  if (!document.body.classList.contains('clean-capture')) {
+    introOverlay.classList.remove('hidden');
+  }
+  markRenderDirty(true);
+  syncUiBlocked();
+  playIntroBeat(0);
+}
+
+function showVictoryScreen(relicOutcome = 'clean') {
+  gameOver = true;
+  paused = false;
+  epilogueActive = false;
+  introActive = false;
+  introOverlay.classList.add('hidden');
+  hudEl.classList.add('hidden');
+  interactPrompt.classList.add('hidden');
+  rootedBanner?.classList.add('hidden');
+  alchemyModal?.classList.add('hidden');
+  specialModal?.classList.add('hidden');
+  unmountPreviewIfIdle();
+
+  const { grade, epithet } = computeMasteryRank(entities.stats, relicOutcome);
+  records.victories = (records.victories || 0) + 1;
+  if (!records.bestRank || (RANK_ORDER[grade] || 0) > (RANK_ORDER[records.bestRank] || 0)) {
+    records.bestRank = grade;
+  }
+  checkAndSaveRecords();
+  saveJsonStorage(RECORDS_KEY, records);
+  renderRecords();
+
+  if (endBadge) endBadge.textContent = 'FLOOR 10 • SOVEREIGN VICTORY';
+  endTitle.textContent = relicOutcome === 'blasted' ? 'Kiln-King Toppled (Oops!)' : 'Sovereign Kiln Conquered!';
+  if (endRankWrap) endRankWrap.classList.remove('hidden');
+  if (endRankGrade) endRankGrade.textContent = grade;
+  if (endRankTitle) endRankTitle.textContent = epithet;
+  if (endRelicRibbon) {
+    endRelicRibbon.textContent = relicOutcome === 'blasted'
+      ? '💥 Golden Crucible Vaporized into 47 Souvenirs'
+      : '👑 Golden Crucible Reclaimed Intact (+250G)';
+  }
+  if (btnEndEndless) btnEndEndless.classList.remove('hidden');
+
+  endStats.innerHTML = [
+    ['Coins', entities.stats.coins],
+    ['Goblins', entities.stats.goblinsKilled],
+    ['Clean Chests', entities.stats.chestsClean || 0],
+    ['Rooms Blown Up', entities.stats.roomsDestroyed],
+    ['Thief Caught', entities.stats.thiefCaught || 0],
+    ['Friendly Fire', entities.stats.friendlyFireHits || 0],
+  ].map(([l, v]) => `<div class="end-stat"><div class="val">${v}</div><div class="lbl">${l}</div></div>`).join('');
+
+  endOverlay.classList.remove('hidden');
+  syncUiBlocked();
+  autoFocusOverlayPrimary(endOverlay);
+}
+
 function finishIntro() {
   clearIntroTimer();
   voice.stop();
   introVoIndicator.classList.remove('speaking');
   introActive = false;
   introOverlay.classList.add('hidden');
+  if (epilogueActive) {
+    showVictoryScreen(pendingVictoryOutcome);
+    return;
+  }
   enterActiveGameplay();
 }
 
@@ -1173,8 +1464,13 @@ function enterActiveGameplay() {
   markRenderDirty(true);
   syncUiBlocked();
   updateHud(true);
-  showToast(`FLOOR ${currentFloor}: THE ALCHEMIST’S TRIAL`);
-  banter.trigger('floor_start', entities.player, { floor: currentFloor });
+  if (currentFloor === 10) {
+    showToast('FLOOR 10: THE GRAND SOVEREIGN KILN!');
+    banter.trigger('floor10_start', entities.player, { floor: 10 });
+  } else {
+    showToast(`FLOOR ${currentFloor}: THE ALCHEMIST’S TRIAL`);
+    banter.trigger('floor_start', entities.player, { floor: currentFloor });
+  }
 }
 
 function quitToTitle() {
@@ -1359,6 +1655,9 @@ function syncAlchemyInventory() {
     btnCraftRefresh.classList.toggle('cant-afford', !canPayRefresh);
   }
 
+  if (btnCraftSovereign) {
+    btnCraftSovereign.classList.toggle('hidden', currentFloor < 10);
+  }
   for (const btn of recipeBtnEls) {
     const id = btn.dataset.recipe;
     const rec = recipeMap.get(id);
@@ -1382,7 +1681,20 @@ function openAlchemyModal(station = null) {
   perfModal?.classList.add('hidden');
   specialModal?.classList.add('hidden');
   perfMonitor.setSuspended(false);
-  showAlchemyPreview('ember_pack', 'potion_ember');
+  const initialPick = pickInitialAlchemyFocus({
+    refreshEl: btnCraftRefresh,
+    recipeEls: recipeBtnEls,
+    hasActiveCooldown: hasAnyPotionCooldown(),
+  });
+  alchemyNavCol = initialPick.col;
+  if (initialPick.element === btnCraftRefresh) {
+    showAlchemyRefreshPreview();
+  } else {
+    showAlchemyPreview(
+      initialPick.element?.dataset?.recipe || 'ember_pack',
+      initialPick.element?.dataset?.previewSlug || 'potion_ember',
+    );
+  }
   markRenderDirty(true);
   syncUiBlocked();
   autoFocusOverlayPrimary(alchemyModal);
@@ -1391,6 +1703,9 @@ function openAlchemyModal(station = null) {
 function closeAlchemyModal() {
   if (!alchemyModal) return;
   audio.playUiClick?.();
+  if (alchemyModal.contains(document.activeElement)) {
+    document.activeElement.blur?.();
+  }
   alchemyModal.classList.add('hidden');
   unmountPreviewIfIdle();
   markRenderDirty(true);
@@ -1479,8 +1794,17 @@ function descendFloor() {
   if (gameOver) return null;
   currentFloor++;
   loadFloor(currentFloor, runBaseSeed);
-  showToast(`DESCENDED TO FLOOR ${currentFloor}! (${currentSeed})`);
-  banter.trigger('floor_start', entities.player, { floor: currentFloor });
+  if (currentFloor === 10) {
+    showToast('FLOOR 10: THE GRAND SOVEREIGN KILN!');
+    banter.trigger('floor10_start', entities.player, { floor: 10 });
+  } else if (currentFloor > 10) {
+    const heat = romanNumeral(currentFloor - 10);
+    showToast(`OVERFIRED ${heat} • FLOOR ${currentFloor}! (${currentSeed})`);
+    banter.trigger('endless_start', entities.player, { floor: currentFloor });
+  } else {
+    showToast(`DESCENDED TO FLOOR ${currentFloor}! (${currentSeed})`);
+    banter.trigger('floor_start', entities.player, { floor: currentFloor });
+  }
   return { floor: currentFloor, seed: currentSeed, runBaseSeed };
 }
 
@@ -1513,7 +1837,10 @@ entities.onPlayerHit = (hp) => {
     specialModal?.classList.add('hidden');
     unmountPreviewIfIdle();
     renderRecords();
+    if (endBadge) endBadge.textContent = 'RUN COMPLETE';
     endTitle.textContent = 'Alchemist Toppled!';
+    if (endRankWrap) endRankWrap.classList.add('hidden');
+    if (btnEndEndless) btnEndEndless.classList.add('hidden');
     endStats.innerHTML = [
       ['Coins', entities.stats.coins],
       ['Goblins', entities.stats.goblinsKilled],
@@ -1528,7 +1855,20 @@ entities.onPlayerHit = (hp) => {
   }
 };
 
+entities.onRelicResolved = (outcome) => {
+  music.playVictoryFanfare?.();
+  showToast(
+    outcome === 'blasted'
+      ? 'Relic Vaporized! Step into the East Portal to claim Victory!'
+      : 'Golden Relic Reclaimed! Step into the East Portal to Ascend!',
+  );
+};
+
 entities.onFloorExit = () => {
+  if (currentFloor === 10 && dungeon.layout?.isFinalFloor) {
+    startEpilogue(entities.relicOutcome || 'clean');
+    return;
+  }
   descendFloor();
 };
 
@@ -1662,8 +2002,35 @@ wardSlot?.addEventListener('click', () => {
 
 throwModePill?.addEventListener('click', () => {
   if (controls.uiBlocked) return;
+  if (activeMutators.ricochet_only) {
+    showToast('Ricochet Only Mutator Active — Bounce Mode Locked!');
+    return;
+  }
   audio.unlock();
   controls.toggleThrowMode?.();
+});
+
+for (const chip of mutatorChipEls) {
+  chip.addEventListener('click', () => {
+    audio.playUiClick?.();
+    const key = chip.dataset.mutator;
+    if (key in activeMutators) {
+      activeMutators[key] = !activeMutators[key];
+      syncMutatorsUi();
+    }
+  });
+}
+
+btnEndEndless?.addEventListener('click', () => {
+  audio.playUiClick?.();
+  endOverlay.classList.add('hidden');
+  gameOver = false;
+  paused = false;
+  if (!document.body.classList.contains('clean-capture')) {
+    hudEl.classList.remove('hidden');
+  }
+  syncUiBlocked();
+  descendFloor();
 });
 
 // Alchemy Station modal wiring (8 recipes + hover/focus 3D preview via pointerover delegation + free/paid refresh)
@@ -1672,7 +2039,10 @@ document.getElementById('btn-close-special')?.addEventListener('click', () => {
   audio.playUiClick?.();
   closeSpecialModal();
 });
+btnCraftRefresh?.addEventListener('focus', showAlchemyRefreshPreview);
+btnCraftRefresh?.addEventListener('pointerenter', showAlchemyRefreshPreview);
 btnCraftRefresh?.addEventListener('click', () => {
+  showAlchemyRefreshPreview();
   if (btnCraftRefresh.getAttribute('aria-disabled') === 'true') {
     audio.playPotionCooldownDenied?.();
     return;
@@ -1691,7 +2061,11 @@ craftGridEl?.addEventListener('pointerover', (e) => {
 for (const btn of recipeBtnEls) {
   const rId = btn.dataset.recipe;
   const slug = btn.dataset.previewSlug;
-  btn.addEventListener('focus', () => showAlchemyPreview(rId, slug));
+  btn.addEventListener('focus', () => {
+    const idx = recipeBtnEls.indexOf(btn);
+    if (idx !== -1) alchemyNavCol = idx % detectCraftGridColumns(recipeBtnEls);
+    showAlchemyPreview(rId, slug);
+  });
   btn.addEventListener('click', () => {
     showAlchemyPreview(rId, slug);
     if (btn.getAttribute('aria-disabled') === 'true') {
@@ -1816,6 +2190,19 @@ sliderGoblinSpawn?.addEventListener('input', (e) => {
   savedSettings.goblinsPerLevel = v;
   persistSettings();
 });
+for (const btn of roomSizeBtnEls) {
+  btn.addEventListener('click', () => {
+    audio.playUiClick?.();
+    const mode = normalizeRoomSizeMode(btn.dataset.roomSize);
+    forcedRoomSizeMode = null;
+    savedSettings.roomSizeMode = mode;
+    syncRoomSizeUi(mode);
+    persistSettings();
+    if (!started && !introActive && runBaseSeed) {
+      loadFloor(1, runBaseSeed);
+    }
+  });
+}
 chkAutoTurnCamera?.addEventListener('change', (e) => {
   const enabled = Boolean(e.target.checked);
   controls.setAutoTurnCamera(enabled);
@@ -1986,18 +2373,30 @@ function resolveRequestedSeed() {
   return raw || makeRandomSeed();
 }
 
+function applyActiveMutatorsForRunStart() {
+  entities.setMutators(activeMutators);
+  if (activeMutators.ricochet_only) {
+    controls.throwMode = 'bounce';
+    syncThrowModeUi();
+  }
+}
+
 function startFromTitle() {
   audio.unlock();
   audio.playUiClick?.();
   const reqSeed = resolveRequestedSeed();
   if (seedInput && !seedInput.value.trim()) seedInput.value = reqSeed;
   runBaseSeed = reqSeed;
-  currentFloor = 1;
+  currentFloor = activeMutators.boss_practice ? 10 : 1;
   maxFrameDtMs = 0;
   lastBreachFrameMs = 0;
   entities.resetStats();
-  loadFloor(1, runBaseSeed);
-  if (chkSkipIntro && chkSkipIntro.checked) {
+  applyActiveMutatorsForRunStart();
+  if (activeMutators.boss_practice) {
+    entities.grantFinalePracticeKit();
+  }
+  loadFloor(currentFloor, runBaseSeed);
+  if (activeMutators.boss_practice || (chkSkipIntro && chkSkipIntro.checked)) {
     enterActiveGameplay();
   } else {
     startIntro();
@@ -2019,11 +2418,15 @@ function restartRun() {
   const reqSeed = resolveRequestedSeed();
   if (seedInput && !seedInput.value.trim()) seedInput.value = reqSeed;
   runBaseSeed = reqSeed;
-  currentFloor = 1;
+  currentFloor = activeMutators.boss_practice ? 10 : 1;
   maxFrameDtMs = 0;
   lastBreachFrameMs = 0;
   entities.resetStats();
-  loadFloor(1, runBaseSeed);
+  applyActiveMutatorsForRunStart();
+  if (activeMutators.boss_practice) {
+    entities.grantFinalePracticeKit();
+  }
+  loadFloor(currentFloor, runBaseSeed);
   enterActiveGameplay();
 }
 
@@ -2041,6 +2444,8 @@ function loadFloor(floorNum, seed = null, opts = null) {
   const loadT0 = performance.now();
   const layoutOpts = {
     goblinsPerLevel: savedSettings.goblinsPerLevel,
+    roomSizeMode: normalizeRoomSizeMode(opts?.roomSizeMode ?? forcedRoomSizeMode ?? savedSettings.roomSizeMode),
+    mutators: activeMutators,
   };
   const activeSpecial = opts?.forcedSpecialRoom ?? (floorNum === 1 ? forcedSpecialRoom : null);
   if (activeSpecial) layoutOpts.forcedSpecialRoom = activeSpecial;
@@ -2082,6 +2487,13 @@ function updateHud(force = false) {
   if (force || currentFloor !== hudCache.floor) {
     hudCache.floor = currentFloor;
     hudFloor.textContent = String(currentFloor);
+    if (hudOverfired && hudOverfiredLabel) {
+      const isOverfired = currentFloor > 10;
+      hudOverfired.classList.toggle('hidden', !isOverfired);
+      if (isOverfired) {
+        hudOverfiredLabel.textContent = `OVERFIRED ${romanNumeral(currentFloor - 10)}`;
+      }
+    }
   }
 
   const rooms = entities.stats.roomsDestroyed;
@@ -2270,6 +2682,10 @@ const debugCtrl = attachDebugApi({
   skipIntro: () => { if (introActive) finishIntro(); },
   setPause,
   openHelpTab,
+  triggerVictory: (outcome = 'clean') => {
+    showVictoryScreen(outcome);
+    return true;
+  },
   setFloor: (n) => {
     const fl = Math.max(1, parseInt(n, 10) || 1);
     currentFloor = fl;
@@ -2315,6 +2731,18 @@ const debugCtrl = attachDebugApi({
   getExitActive: () => Boolean(exitOverlay && !exitOverlay.classList.contains('hidden')),
   getRunBaseSeed: () => runBaseSeed,
   getSeed: () => currentSeed,
+  getRoomSizeMode: () => normalizeRoomSizeMode(forcedRoomSizeMode ?? savedSettings.roomSizeMode),
+  setRoomSizeMode: (mode, reload = false) => {
+    const norm = normalizeRoomSizeMode(mode);
+    forcedRoomSizeMode = null;
+    savedSettings.roomSizeMode = norm;
+    syncRoomSizeUi(norm);
+    persistSettings();
+    if (reload) {
+      loadFloor(currentFloor || 1, runBaseSeed || currentSeed || makeRandomSeed());
+    }
+    return norm;
+  },
   getPerfMetrics: () => ({ maxFrameMs: maxFrameDtMs, lastBreachFrameMs }),
   recordBreachFrameMs: (ms) => { lastBreachFrameMs = ms; },
   errorCount: () => errCount,
@@ -2490,8 +2918,11 @@ function animate(now) {
   const nearestTrap = (entities.player && entities.traps?.getNearestActiveTrap)
     ? entities.traps.getNearestActiveTrap(entities.player.x, entities.player.z)
     : null;
+  const activeBossPhase = (entities.boss && !entities.boss.dead && entities.boss.spotted)
+    ? (entities.boss.isFinalBoss ? (entities.boss.bossPhase || 1) : 1)
+    : 0;
   music.setPaused(introActive || gameOver || !started);
-  music.update(rawDt, distToPortal, nearestTrap);
+  music.update(rawDt, distToPortal, nearestTrap, activeBossPhase);
   if (!portalBanterPlayed && started && !gameOver && !introActive && distToPortal < 12.5) {
     portalBanterPlayed = true;
     banter.trigger('portal_near', entities.player);
@@ -2554,6 +2985,11 @@ function animate(now) {
     const paramFloor = Math.max(1, parseInt(urlParams.get('floor') || '1', 10) || 1);
     const paramSpecial = (urlParams.get('special') || '').trim();
     forcedSpecialRoom = paramSpecial || null;
+    const paramRooms = (urlParams.get('rooms') || urlParams.get('roomsize') || '').trim().toLowerCase();
+    if (paramRooms === 'classic' || paramRooms === 'varied') {
+      forcedRoomSizeMode = paramRooms;
+      syncRoomSizeUi(forcedRoomSizeMode);
+    }
     runBaseSeed = initialSeed;
     currentFloor = paramFloor;
     if (seedInput) seedInput.value = initialSeed;

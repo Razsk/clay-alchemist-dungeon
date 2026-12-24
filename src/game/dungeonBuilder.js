@@ -27,6 +27,8 @@ export class DungeonBuilder {
     this.colliders = []; // { x, z, hx, hz, active, ref }
     this.exitMesh = null;
     this.exitPos = new THREE.Vector3();
+    this.exitLocked = false;
+    this.exitSealRing = null;
     this.layout = null;
     this.halfWallsCount = 0;
     this.fullWallsCount = 0;
@@ -468,7 +470,9 @@ export class DungeonBuilder {
         mesh: m,
         x: p.x, z: p.z,
         roomId: ks.roomId,
-        hp: 55, maxHp: 55,
+        isArenaKeystone: Boolean(ks.isArenaKeystone),
+        hp: ks.isArenaKeystone ? 65 : 55,
+        maxHp: ks.isArenaKeystone ? 65 : 55,
         radius: 0.62,
         destroyed: false,
         wobble: 0,
@@ -478,13 +482,29 @@ export class DungeonBuilder {
       this.keystones.push(rec);
     }
 
-    // 7. Place Exit Stairs Portal
+    // 7. Place Exit Stairs Portal (locked on Floor 10 until Kiln-King Krag + Relic resolved!)
     const exP = toWorld(layout.exitTile.tx, layout.exitTile.tz);
     this.exitMesh = this.assets.clone('exit_stairs');
     this.exitMesh.position.set(exP.x, 0, exP.z);
     this.exitMesh.rotation.y = -Math.PI * 0.5;
     this.group.add(this.exitMesh);
     this.exitPos.set(exP.x, 0, exP.z);
+    this.exitLocked = Boolean(layout.isFinalFloor);
+    if (this.exitLocked) {
+      const sealGeo = new THREE.RingGeometry(0.95, 1.32, 32);
+      sealGeo.rotateX(-Math.PI * 0.5);
+      const sealMat = new THREE.MeshBasicMaterial({
+        color: 0xffb830,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false,
+      });
+      this.exitSealRing = new THREE.Mesh(sealGeo, sealMat);
+      this.exitSealRing.position.set(exP.x, 0.08, exP.z);
+      this.group.add(this.exitSealRing);
+    } else {
+      this.exitSealRing = null;
+    }
 
     // 8. Snug diorama base table sized dynamically to layout dimensions (fades smoothly into twilight fog!)
     const plinthW = W * TILE_SIZE + 2;
@@ -529,7 +549,20 @@ export class DungeonBuilder {
     return false;
   }
 
-  damageKeystone(ks, dmg, isBreachBonus = false, onRoomDetonate = null) {
+  unlockExitPortal() {
+    if (!this.exitLocked) return;
+    this.exitLocked = false;
+    if (this.exitSealRing) {
+      this.group.remove(this.exitSealRing);
+      this.exitSealRing.geometry?.dispose?.();
+      this.exitSealRing.material?.dispose?.();
+      this.exitSealRing = null;
+    }
+    this.effects.spawnExplosion(new THREE.Vector3(this.exitPos.x, 1.0, this.exitPos.z), 2.4, 'heal');
+    this.effects.spawnPopup('ASCENSION PORTAL UNSEALED!', new THREE.Vector3(this.exitPos.x, 2.5, this.exitPos.z), '#ffe066');
+  }
+
+  damageKeystone(ks, dmg, isBreachBonus = false, onRoomDetonate = null, onArenaKeystone = null) {
     if (ks.destroyed) return false;
     ks.hp -= dmg * (isBreachBonus ? 2.0 : 1.0);
     ks.wobble = 0.25;
@@ -542,7 +575,11 @@ export class DungeonBuilder {
       this.effects.spawnDebris('rubble_chunk_a', pos, 8, 8.5);
       this.effects.spawnDebris('timber_beam', pos, 3, 6.2);
       this.audio.playExplosion(1.45);
-      if (onRoomDetonate) {
+      if (ks.isArenaKeystone) {
+        this.effects.addScorch?.(ks.x, ks.z, 2.1);
+        this.effects.addTrauma?.(0.55);
+        if (onArenaKeystone) onArenaKeystone(ks);
+      } else if (onRoomDetonate) {
         this.detonateRoom(ks.roomId, onRoomDetonate);
       }
       return true;
@@ -682,9 +719,11 @@ export class DungeonBuilder {
     const cx = (room.x0 + room.x1) * 0.5;
     const cz = (room.z0 + room.z1) * 0.5;
     const center = this.layout.toWorld(cx, cz);
+    const spreadX = Math.max(2.0, (room.x1 - room.x0 + 1) * 0.45);
+    const spreadZ = Math.max(1.4, (room.z1 - room.z0 + 1) * 0.35);
     this.effects.spawnExplosion(new THREE.Vector3(center.x, 0.8, center.z), 5.6, 'breach');
-    this.effects.spawnExplosion(new THREE.Vector3(center.x - 2.2, 0.6, center.z + 1.4), 4.0, 'ember');
-    this.effects.spawnExplosion(new THREE.Vector3(center.x + 2.0, 0.6, center.z - 1.6), 4.0, 'ember');
+    this.effects.spawnExplosion(new THREE.Vector3(center.x - spreadX, 0.6, center.z + spreadZ), 4.0, 'ember');
+    this.effects.spawnExplosion(new THREE.Vector3(center.x + spreadX, 0.6, center.z - spreadZ), 4.0, 'ember');
     this.effects.spawnPopup('ROOM DEMOLISHED!', new THREE.Vector3(center.x, 3.2, center.z), '#ffe088');
     this.effects.hitstopTimer = 0.08;
     this.audio.playRoomCollapse();
@@ -938,6 +977,12 @@ export class DungeonBuilder {
       tr.flame.rotation.z = Math.sin(stepT * 9 + i) * 0.12;
     }
 
+    if (this.exitSealRing) {
+      this.exitSealRing.rotation.z = stepT * 1.4;
+      const pulse = 1.0 + Math.sin(stepT * 6.0) * 0.08;
+      this.exitSealRing.scale.set(pulse, pulse, 1);
+    }
+
     // Wobble damaged keystones
     for (const ks of this.keystones) {
       if (ks.destroyed) continue;
@@ -1082,6 +1127,12 @@ export class DungeonBuilder {
     this.torches = [];
     this.colliders = [];
     this.exitMesh = null;
+    this.exitLocked = false;
+    if (this.exitSealRing) {
+      this.exitSealRing.geometry?.dispose?.();
+      this.exitSealRing.material?.dispose?.();
+      this.exitSealRing = null;
+    }
     this.halfWallsCount = 0;
     this.fullWallsCount = 0;
     this.voidCapsCount = 0;

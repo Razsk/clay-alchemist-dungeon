@@ -1657,6 +1657,55 @@ body.gamepad-mode input[type="checkbox"]:focus {
   box-shadow: 0 0 0 4px rgba(255, 211, 107, 0.25);
 }
 
+.alchemy-gp-hints {
+  display: none;
+  margin-top: 12px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(20, 16, 22, 0.65);
+  border: 1px solid rgba(255, 211, 107, 0.22);
+  color: rgba(245, 230, 207, 0.85);
+  font-size: 11.5px;
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+
+body.gamepad-mode .alchemy-gp-hints {
+  display: block;
+}
+
+.alchemy-gp-hints kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  margin: 0 2px;
+  border-radius: 5px;
+  background: rgba(58, 46, 44, 0.95);
+  border: 1px solid rgba(255, 211, 107, 0.45);
+  color: #ffe39a;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+body.gamepad-mode .craft-btn:focus,
+body.gamepad-mode .refresh-btn:focus {
+  border-color: #ffd36b;
+  box-shadow: 0 0 0 4px rgba(255, 211, 107, 0.30), 0 0 14px rgba(255, 190, 74, 0.28);
+  filter: brightness(1.08);
+}
+
+body.gamepad-mode .craft-btn.cant-afford:focus,
+body.gamepad-mode .craft-btn[aria-disabled="true"]:focus,
+body.gamepad-mode .refresh-btn.cant-afford:focus,
+body.gamepad-mode .refresh-btn[aria-disabled="true"]:focus {
+  opacity: 0.94;
+  filter: saturate(0.75) brightness(1.06);
+  border-color: rgba(232, 138, 128, 0.85);
+  outline: 2.5px solid #e88a80;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(232, 138, 128, 0.22);
+}
+
 .dash-pill.ready {
   color: #ffe8c8;
   border-color: rgba(255, 202, 128, 0.56);
@@ -1989,4 +2038,126 @@ body.gamepad-mode input[type="checkbox"]:focus {
   .intro-text { font-size: 14px; }
   .banner-toast { font-size: 14px; padding: 8px 16px; }
   .rooted-banner { font-size: 11.5px; padding: 6px 14px; bottom: 78px; }
+}
+
+
+/* ==========================================================================
+   Floor 10 Sovereign Kiln Endgame, Victory Rank Seal & Unlockable Mutators
+   ========================================================================== */
+.speech-bubble.bubble-king {
+  background: linear-gradient(180deg, #5d1828 0%, #3a0d18 100%);
+  border-color: #f3c64f;
+  color: #fff2c6;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 14px rgba(243, 198, 79, 0.35);
+}
+.speech-bubble.bubble-king .bubble-tail {
+  border-top-color: #3a0d18;
+}
+
+.overfired-pill {
+  background: linear-gradient(180deg, rgba(168, 44, 24, 0.92), rgba(108, 22, 16, 0.94));
+  border-color: rgba(255, 164, 68, 0.85);
+  color: #ffe8b0;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.craft-btn.capstone-gold {
+  grid-column: 1 / -1;
+  background: linear-gradient(180deg, rgba(112, 66, 22, 0.95), rgba(68, 36, 14, 0.98));
+  border: 2px solid #f0c24b;
+  box-shadow: 0 0 14px rgba(240, 194, 75, 0.28);
+}
+
+.end-rank-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 10px 0 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(72, 46, 20, 0.72), rgba(40, 24, 46, 0.78));
+  border: 1.5px solid rgba(244, 196, 78, 0.65);
+}
+
+.rank-seal {
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  font-weight: 900;
+  color: #2c1604;
+  background: radial-gradient(circle at 32% 28%, #fff0a6, #f0b232 62%, #b57314 100%);
+  border: 2.5px solid #ffe796;
+  box-shadow: 0 4px 14px rgba(240, 178, 50, 0.45);
+}
+
+.end-rank-meta {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.end-rank-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffe69a;
+  letter-spacing: 0.02em;
+}
+
+.end-relic-ribbon {
+  font-size: 12px;
+  color: #e4d4f8;
+  opacity: 0.94;
+}
+
+.mutators-box {
+  margin: 6px 0 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(24, 18, 34, 0.65);
+  border: 1px solid rgba(240, 194, 75, 0.36);
+}
+
+.mutators-head {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #f3c862;
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+.mutators-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.mutator-chip {
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1px solid rgba(180, 160, 210, 0.35);
+  background: rgba(42, 34, 56, 0.78);
+  color: #ddd4ee;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.mutator-chip:hover {
+  border-color: rgba(243, 200, 98, 0.7);
+}
+
+.mutator-chip.active {
+  background: linear-gradient(180deg, rgba(168, 102, 24, 0.92), rgba(114, 60, 16, 0.95));
+  border-color: #ffd866;
+  color: #fff6d2;
+  box-shadow: 0 0 10px rgba(255, 200, 72, 0.3);
 }

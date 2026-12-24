@@ -72,6 +72,7 @@ export const CRAFT_RECIPES = [
   { id: 'heal_elixir', name: 'Healing Elixir [5]', cost: { moss: 2, aether: 1 }, desc: '+1 Healing Elixir (or immediate +3 VIT if injured).', previewSlug: 'potion_heal', category: 'utility' },
   { id: 'overcharge', name: 'Kiln Overcharge', cost: { sulfur: 1, moss: 1, iron: 1, aether: 1 }, desc: '+25% Blast Radius & -25% All Cooldowns for the current floor!', previewSlug: 'brazier', category: 'buff' },
   { id: 'transmute_gold', name: 'Transmute Gold', cost: { gold: 25 }, desc: 'Spend 25 Gold to conjure +1 of your lowest-count reagent.', previewSlug: 'coin_clay', category: 'transmute' },
+  { id: 'sovereign_draft', name: 'Sovereign Elixir', cost: { sulfur: 2, moss: 2, iron: 2, aether: 2 }, desc: 'Floor 10 Capstone: Full Heal + Kiln Overcharge +2 charges to ALL 4 flasks +1 Ward Kit!', previewSlug: 'golden_relic', category: 'capstone', floor10Only: true },
 ];
 
 function findAnimRig(model) {
@@ -113,6 +114,7 @@ function computeBallisticLaunch(sx, sy, sz, tx, tz, spec) {
 
 function speakerMeta(entity) {
   if (!entity) return { theme: 'alchemist', speakerId: 0 };
+  if (entity.isFinalBoss) return { theme: 'king', speakerId: entity.speakerId || 777 };
   if (entity.isBoss) return { theme: 'brute', speakerId: entity.speakerId || 888 };
   if (entity.isThief) return { theme: 'thief', speakerId: entity.speakerId || 999 };
   if (entity.type === 'goblin_bomber') return { theme: 'bomber', speakerId: entity.speakerId || 200 };
@@ -169,6 +171,13 @@ export class EntityManager {
     this.goblins = [];
     this.boss = null;
     this.thief = null;
+    this.sovereignAnvil = null;
+    this.throneBanners = [];
+    this.goldenRelic = null;
+    this.relicOutcome = null;
+    this.finalBossDefeated = false;
+    this.activeMutators = {};
+    this._lockedPortalToastCd = 0;
     this.healingPotion = null;
     this.potionPickups = [];
     this.reagentPickups = [];
@@ -275,6 +284,8 @@ export class EntityManager {
     this.onReagentsChange = null;
     this.onOpenAlchemyStation = null;
     this.onOpenSpecialModal = null;
+    this.onFinalBossDefeated = null;
+    this.onRelicResolved = null;
     this.cleanMode = false;
   }
 
@@ -293,8 +304,32 @@ export class EntityManager {
       healsUsed: 0,
       trapsDisarmed: 0,
       itemsCrafted: 0,
+      friendlyFireHits: 0,
+      bossesDefeated: 0,
       floor: 1,
     };
+  }
+
+  setMutators(mutators = {}) {
+    this.activeMutators = mutators && typeof mutators === 'object' ? { ...mutators } : {};
+  }
+
+  grantFinalePracticeKit() {
+    this._reagents = { sulfur: 4, moss: 4, iron: 4, aether: 4 };
+    this._wardKits = 2;
+    this._carriedHeal = true;
+    this._potionCharges = { ember: 2, cluster: 2, breach: 3, gas: 2 };
+    if (this.player) {
+      this.player.reagents = { ...this._reagents };
+      this.player.wardKits = this._wardKits;
+      this.player.carriedHeal = true;
+      for (const id of POTION_IDS) {
+        this.player.potions[id].charges = this._potionCharges[id];
+      }
+      this.onReagentsChange?.(this.player.reagents, this.player.wardKits);
+      this.onHealChange?.(true);
+      this.onPotionsChange?.(this.getPotionsState());
+    }
   }
 
   _createRootRing(parentMesh) {
@@ -534,6 +569,12 @@ export class EntityManager {
       }
       return true;
     }
+    if (target.kind === 'relic') {
+      return this.claimGoldenRelic(false);
+    }
+    if (target.kind === 'anvil') {
+      return this._openSovereignAnvilModal();
+    }
     if (target.kind === 'special') {
       return this.specialRooms.interact(target);
     }
@@ -573,6 +614,16 @@ export class EntityManager {
       }
     };
 
+    if (this.goldenRelic && !this.goldenRelic.resolved) {
+      if (Math.hypot(px - this.goldenRelic.x, pz - this.goldenRelic.z) < 2.2) {
+        consider('relic', this.goldenRelic, 0.55, 0.92, 0.92, -1);
+      }
+    }
+    if (this.sovereignAnvil && !this.sovereignAnvil.used) {
+      if (Math.hypot(px - this.sovereignAnvil.x, pz - this.sovereignAnvil.z) < 2.15) {
+        consider('anvil', this.sovereignAnvil, 0.55, 0.95, 0.95, 0);
+      }
+    }
     for (const c of this.chests) {
       if (c.opened) continue;
       if (Math.hypot(px - c.x, pz - c.z) < CHEST_INTERACT_DIST) {
@@ -1008,25 +1059,92 @@ export class EntityManager {
       this._updateThiefBagScale();
     }
 
-    // 12. Kiln Overseer Mini-Boss (every 3rd floor!)
+    // 11b. Floor 10 Sovereign Tempering Anvil & Imperial Throne Banners
+    if (layout.sovereignAnvil && this.assets.models.get('sovereign_anvil')) {
+      const ap = toWorld(layout.sovereignAnvil.tx, layout.sovereignAnvil.tz);
+      const aMesh = this.assets.clone('sovereign_anvil');
+      aMesh.position.set(ap.x, 0, ap.z);
+      aMesh.rotation.y = layout.sovereignAnvil.rotY || 0;
+      aMesh.add(this.effects.createContactShadow(0.76, 0.84));
+      const aGlow = this.effects.createGlowPool(0xffae38, 0.72, 0.42);
+      aGlow.position.set(0, 0.03, 0);
+      aMesh.add(aGlow);
+      this.group.add(aMesh);
+      this.sovereignAnvil = {
+        mesh: aMesh,
+        x: ap.x,
+        z: ap.z,
+        glow: aGlow,
+        glowNode: findNode(aMesh, 'AnvilGlow'),
+        used: false,
+      };
+      this.dungeon.colliders.push({ x: ap.x, z: ap.z, hx: 0.55, hz: 0.42, active: true, kind: 'anvil' });
+    }
+
+    if (Array.isArray(layout.throneBanners) && this.assets.models.get('throne_banner')) {
+      for (const tb of layout.throneBanners) {
+        const bp = toWorld(tb.tx, tb.tz);
+        const bm = this.assets.clone('throne_banner');
+        bm.position.set(bp.x, 0, bp.z);
+        bm.rotation.y = tb.rotY || 0;
+        bm.add(this.effects.createContactShadow(0.45, 0.75));
+        this.group.add(bm);
+        this.throneBanners.push({
+          mesh: bm,
+          clothNode: findNode(bm, 'BannerCloth'),
+          phase: (tb.tx * 1.7 + tb.tz * 2.3) % 6.28,
+        });
+      }
+    }
+
+    // Apply Glass Alchemist mutator (3 Max VIT)
+    if (this.activeMutators?.glass_alchemist && this.player) {
+      this.player.maxHp = 3;
+      this.player.hp = Math.min(this.player.hp, 3);
+    }
+
+    // Pre-stock Master Thief on Floor 10 with gleaming stolen gold
+    if (layout.thief?.isMasterThief && this.thief) {
+      this.thief.isMasterThief = true;
+      this.thief.hp = 120;
+      this.thief.maxHp = 120;
+      for (let k = 0; k < 6; k++) {
+        this.thief.stolenLoot.push({ kind: k === 0 ? 'gem' : 'coin', value: k === 0 ? 50 : 15 });
+      }
+      this._updateThiefBagScale();
+    }
+
+    // 12. Kiln Overseer Mini-Boss (every 3rd floor!) OR Final Boss Kiln-King Krag (Floor 10!)
     if (layout.boss) {
       const bp = toWorld(layout.boss.tx, layout.boss.tz);
+      const isFinalBoss = Boolean(layout.boss.isFinalBoss || layout.boss.type === 'boss_kiln_king');
       const bMesh = this.assets.clone(layout.boss.type || 'boss_kiln_golem');
       bMesh.position.set(bp.x, 0, bp.z);
-      bMesh.add(this.effects.createContactShadow(0.95, 0.94));
+      bMesh.add(this.effects.createContactShadow(isFinalBoss ? 1.25 : 0.95, 0.94));
       const slamRing = new THREE.Mesh(this._bossSlamGeo, this._bossSlamMat);
       slamRing.position.set(0, 0.05, 0);
       slamRing.visible = false;
       bMesh.add(slamRing);
+      let bossGlow = null;
+      if (isFinalBoss) {
+        bossGlow = this.effects.createGlowPool(0xff8c24, 1.35, 0.42);
+        bossGlow.position.set(0, 0.03, 0);
+        bMesh.add(bossGlow);
+      }
       this.group.add(bMesh);
 
       const patrolWorld = Array.isArray(layout.boss.patrol) && layout.boss.patrol.length > 0
         ? layout.boss.patrol.map((pt) => toWorld(pt.tx, pt.tz))
         : [{ x: bp.x, z: bp.z }];
-      const bHp = 260 + (layout.floorNum || 3) * 30;
+      const overfiredHeat = Math.max(0, (layout.floorNum || 1) - 10);
+      const bHp = isFinalBoss ? 720 : (260 + (layout.floorNum || 3) * 30 + overfiredHeat * 45);
       this.boss = {
         mesh: bMesh,
         rig: findAnimRig(bMesh),
+        glazeShield: isFinalBoss ? findNode(bMesh, 'GlazeShield') : null,
+        furnaceCore: isFinalBoss ? findNode(bMesh, 'FurnaceCore') : null,
+        crownNode: isFinalBoss ? findNode(bMesh, 'CrownNode') : null,
+        bossGlow,
         rootRing: this._createRootRing(bMesh),
         slamRing,
         speakerId: this._nextSpeakerId++,
@@ -1035,11 +1153,20 @@ export class EntityManager {
         type: layout.boss.type || 'boss_kiln_golem',
         name: layout.boss.name || 'Kiln Overseer',
         isBoss: true,
+        isFinalBoss,
+        bossPhase: 1,
+        stunTimer: 0,
+        cannonRecoil: 0,
+        volleyTimer: 3.4,
+        tantrumTimer: 5.5,
+        magmaOrbTimer: 2.8,
+        summonCooldown: 0,
+        glazeHintShown: false,
         hp: bHp,
         maxHp: bHp,
-        radius: 0.85,
-        height: 2.05,
-        speed: 2.3,
+        radius: isFinalBoss ? 1.05 : 0.85,
+        height: isFinalBoss ? 2.55 : 2.05,
+        speed: isFinalBoss ? 2.45 : (2.3 + overfiredHeat * 0.12),
         facing: -Math.PI * 0.5,
         phase: 0,
         hurtTimer: 0,
@@ -1050,7 +1177,7 @@ export class EntityManager {
         aiState: 'patrol',
         patrol: patrolWorld,
         patrolIdx: 0,
-        slamTimer: 4.5,
+        slamTimer: isFinalBoss ? 4.2 : 4.5,
         slamWindup: 0,
       };
       initGoblinAIState(this.boss);
@@ -1301,6 +1428,20 @@ export class EntityManager {
       this._reagents = { ...this.player.reagents };
       popupMsg = `+1 ${REAGENT_META[lowest].label}!`;
       popupCol = REAGENT_META[lowest].popupColor;
+    } else if (recipeId === 'sovereign_draft') {
+      this.player.hp = this.player.maxHp;
+      this.player.overcharged = true;
+      for (const id of POTION_IDS) {
+        this.player.potions[id].charges += 2;
+        this._potionCharges[id] = this.player.potions[id].charges;
+      }
+      this.player.wardKits += 1;
+      this._wardKits = this.player.wardKits;
+      this._tmpVec.set(this.player.x, 0.55, this.player.z);
+      this.effects.spawnHealSparkles(this._tmpVec, 18);
+      this.onPlayerHit?.(this.player.hp);
+      popupMsg = 'SOVEREIGN ELIXIR BREWED!';
+      popupCol = '#ffe066';
     }
 
     this._tmpVec.set(this.player.x, 1.6, this.player.z);
@@ -1660,6 +1801,17 @@ export class EntityManager {
       this.effects.spawnPopup('GAS IGNITED!', this._tmpVec, '#ffaa38');
       this._triggerBanter('gas_ignite', this.player, { cause });
       this.detonateAt(c.x, c.z, 3.8, 48, 'ember', false, false);
+      // Kiln-King Krag Backdraft Vulnerability (Gas + Ember combo bonus!)
+      if (this.boss && this.boss.isFinalBoss && !this.boss.dead) {
+        const bd = Math.hypot(this.boss.x - c.x, this.boss.z - c.z);
+        if (bd <= 4.6) {
+          this.boss.stunTimer = Math.max(this.boss.stunTimer || 0, 1.5);
+          this._tmpVec.set(this.boss.x, this.boss.height + 0.5, this.boss.z);
+          this.effects.spawnPopup('KILN BACKDRAFT! +65', this._tmpVec, '#ffe066');
+          this._triggerBanter('king_backdraft', this.boss);
+          this.damageGoblin(this.boss, 65, this.boss.x - c.x, this.boss.z - c.z, true);
+        }
+      }
     }
   }
 
@@ -1786,7 +1938,14 @@ export class EntityManager {
       }
     }
 
-    // 6. Blast Volatile Load-Bearing Keystone Pillars -> BLOW UP THE ENTIRE ROOM!
+    // 5b. Check Golden Relic Blast Twist! (Blasting Barnaby's recovered relic before pressing [F])
+    if (this.goldenRelic && !this.goldenRelic.resolved) {
+      if ((this.goldenRelic.x - x) ** 2 + (this.goldenRelic.z - z) ** 2 <= (radius + 0.85) ** 2) {
+        this.claimGoldenRelic(true);
+      }
+    }
+
+    // 6. Blast Volatile Load-Bearing Keystone Pillars -> BLOW UP THE ENTIRE ROOM (or crack Boss Glaze Shield!)
     for (const ks of this.dungeon.keystones) {
       if (ks.destroyed) continue;
       if ((ks.x - x) ** 2 + (ks.z - z) ** 2 <= (radius + ks.radius) ** 2) {
@@ -1820,6 +1979,8 @@ export class EntityManager {
           this.spawnLoot(center.x, center.z, 8, 1);
           this._spawnSingleLoot(center.x, center.z, 'aether', 1, 2.0);
           this._spawnSingleLoot(center.x, center.z, 'sulfur', 1, 1.9);
+        }, (arenaKs) => {
+          this._onArenaKeystoneShattered(arenaKs);
         });
       }
     }
@@ -1886,19 +2047,181 @@ export class EntityManager {
     }
   }
 
-  damageGoblin(g, dmg, kx, kz) {
+  _countActiveArenaKeystones() {
+    let n = 0;
+    for (const ks of (this.dungeon.keystones || [])) {
+      if (ks.isArenaKeystone && !ks.destroyed) n++;
+    }
+    return n;
+  }
+
+  _onArenaKeystoneShattered(ks) {
+    this.stats.roomsDestroyed++;
+    this._spawnSingleLoot(ks.x, ks.z, 'sulfur', 1, 1.8);
+    this._spawnSingleLoot(ks.x, ks.z, 'aether', 1, 1.8);
+    this._spawnSingleLoot(ks.x, ks.z, 'iron', 1, 1.7);
+    const remaining = this._countActiveArenaKeystones();
+    const b = this.boss;
+    if (b && b.isFinalBoss && !b.dead) {
+      b.stunTimer = Math.max(b.stunTimer || 0, 2.4);
+      if (b.glazeShield) {
+        if (remaining <= 0) {
+          b.glazeShield.visible = false;
+        } else {
+          const s = 0.65 + (remaining / 4) * 0.35;
+          b.glazeShield.scale.set(s, s, s);
+        }
+      }
+      this._tmpVec.set(b.x, b.height + 0.55, b.z);
+      this.effects.spawnPopup(
+        remaining <= 0 ? 'GLAZE ARMOR SHATTERED!' : `GLAZE CRACKED! (${remaining} LEFT)`,
+        this._tmpVec,
+        '#e59eff',
+      );
+      this._triggerBanter('king_keystone_crack', b);
+      this.damageGoblin(b, 75, b.x - ks.x, b.z - ks.z, true);
+    }
+  }
+
+  _openSovereignAnvilModal() {
+    if (!this.sovereignAnvil || this.sovereignAnvil.used || !this.player) return false;
+    const choices = [
+      { id: 'sovereign_glaze', icon: '👑', label: 'Sovereign Glaze (+2 Max VIT)', desc: 'Permanently adds +2 Max Vitality & restores full health before the throne.' },
+      { id: 'ember_dmg', icon: '🔥', label: 'Refined Ember (+25% Dmg)', desc: 'Ember Flasks hit +25% harder for the final showdown.' },
+      { id: 'cluster_extra', icon: '💚', label: 'Royal Cluster (+1 Bomblet)', desc: 'Cluster Flasks burst into 4 bouncing bomblets instead of 3.' },
+      { id: 'breach_cd', icon: '💜', label: 'Siege Breach (-25% CD)', desc: 'Breach Mortars recharge 25% faster — ideal for Arena Keystones!' },
+    ];
+    this.onOpenSpecialModal?.({
+      badge: 'FLOOR 10 • SOVEREIGN ANVIL',
+      title: 'The Last Tempering',
+      subtitle: 'Forge one royal blessing on Barnaby’s anvil before facing Kiln-King Krag.',
+      choices,
+      onChoose: (choiceId) => {
+        if (!this.sovereignAnvil || this.sovereignAnvil.used || !this.player) return;
+        this.sovereignAnvil.used = true;
+        if (this.sovereignAnvil.glow) this.sovereignAnvil.glow.material.opacity = 0.12;
+        this.audio.playCraft?.();
+        if (choiceId === 'sovereign_glaze') {
+          this.player.maxHp += 2;
+          this.player.hp = this.player.maxHp;
+          this.onPlayerHit?.(this.player.hp);
+        } else {
+          this.player.temperBuff = choiceId;
+        }
+        this._tmpVec.set(this.player.x, 1.55, this.player.z);
+        this.effects.spawnHealSparkles(this._tmpVec, 16);
+        this.effects.spawnPopup('ROYAL TEMPER FORGED!', this._tmpVec, '#ffe066');
+        this._triggerBanter('special_kiln_temper', this.player);
+        this.onPotionsChange?.(this.getPotionsState());
+      },
+    });
+    return true;
+  }
+
+  _spawnGoldenRelic(wx, wz) {
+    if (this.goldenRelic || !this.assets.models.get('golden_relic')) return;
+    const safePos = this.dungeon.resolveCircleCollision(wx, wz, 0.7);
+    const m = this.assets.clone('golden_relic');
+    m.position.set(safePos.x, 0, safePos.z);
+    m.add(this.effects.createContactShadow(0.68, 0.82));
+    const glow = this.effects.createGlowPool(0xffd84a, 1.15, 0.65);
+    glow.position.set(0, 0.03, 0);
+    m.add(glow);
+    this.group.add(m);
+    this.goldenRelic = {
+      mesh: m,
+      x: safePos.x,
+      z: safePos.z,
+      glow,
+      coreNode: findNode(m, 'RelicCore'),
+      haloNode: findNode(m, 'RelicHalo'),
+      resolved: false,
+      age: 0,
+    };
+    this._tmpVec.set(safePos.x, 1.85, safePos.z);
+    this.effects.spawnPopup('BARNABY’S GOLDEN RELIC DROPPED! [F]', this._tmpVec, '#ffe066');
+  }
+
+  claimGoldenRelic(wasBlasted = false) {
+    if (!this.goldenRelic || this.goldenRelic.resolved) return false;
+    this.goldenRelic.resolved = true;
+    this.relicOutcome = wasBlasted ? 'blasted' : 'clean';
+    const rx = this.goldenRelic.x;
+    const rz = this.goldenRelic.z;
+    this.group.remove(this.goldenRelic.mesh);
+    this.goldenRelic.glow?.material?.dispose?.();
+
+    if (wasBlasted) {
+      this._tmpVec.set(rx, 0.75, rz);
+      this.effects.spawnExplosion(this._tmpVec, 2.8, 'ember');
+      this.effects.spawnDebris('urn_shard_a', this._tmpVec, 6, 7.2);
+      this.spawnLoot(rx, rz, 6, 2, 2.5);
+      this._tmpVec.set(rx, 2.1, rz);
+      this.effects.spawnPopup('RELIC VAPORIZED!!', this._tmpVec, '#ff9842');
+      this._triggerBanter('relic_blasted', this.player);
+    } else {
+      this.audio.playHeal?.();
+      this._tmpVec.set(rx, 0.65, rz);
+      this.effects.spawnHealSparkles(this._tmpVec, 24);
+      this.stats.coins += 250;
+      this._tmpVec.set(rx, 2.1, rz);
+      this.effects.spawnPopup('GOLDEN RELIC RECLAIMED! +250G', this._tmpVec, '#ffe066');
+      this._triggerBanter('relic_clean', this.player);
+    }
+
+    this.dungeon.unlockExitPortal();
+    this.onInteractPrompt?.(null);
+    this.onRelicResolved?.(this.relicOutcome);
+    return true;
+  }
+
+  damageGoblin(g, dmg, kx, kz, ignoreShield = false) {
     if (!g || g.dead) return false;
-    g.hp -= dmg;
+    let effDmg = dmg;
+    if (g.isFinalBoss && !ignoreShield && g.bossPhase === 1) {
+      const activeKs = this._countActiveArenaKeystones();
+      if (activeKs > 0) {
+        const mult = 1.0 - activeKs * 0.14;
+        effDmg = Math.max(4, Math.round(dmg * mult));
+        if (!g.glazeHintShown) {
+          g.glazeHintShown = true;
+          this._tmpVec.set(g.x, g.height + 0.55, g.z);
+          this.effects.spawnPopup('GLAZE SHIELD! BREAK KEYSTONES [3]', this._tmpVec, '#e59eff');
+          this._triggerBanter('king_glaze_hint', this.player);
+        }
+      }
+    }
+    g.hp -= effDmg;
     g.hurtTimer = 0.22;
     const len = Math.max(0.1, Math.hypot(kx, kz));
-    g.vx += (kx / len) * 6.5;
-    g.vz += (kz / len) * 6.5;
+    const kbScale = g.isFinalBoss ? 2.2 : 6.5;
+    g.vx += (kx / len) * kbScale;
+    g.vz += (kz / len) * kbScale;
 
     if (g.isBoss) {
       if (!g.spotted) {
         g.spotted = true;
         g.aiState = 'chase';
-        this._triggerBanter('boss_spot', this.player);
+        this._triggerBanter(g.isFinalBoss ? 'king_spot' : 'boss_spot', g.isFinalBoss ? g : this.player);
+      }
+      if (g.isFinalBoss && g.hp > 0) {
+        const frac = g.hp / g.maxHp;
+        if (g.bossPhase === 1 && frac <= 0.65) {
+          g.bossPhase = 2;
+          g.tantrumTimer = 1.4;
+          this.effects.shakeTrauma = Math.min(1, this.effects.shakeTrauma + 0.55);
+          this._tmpVec.set(g.x, g.height + 0.6, g.z);
+          this.effects.spawnPopup('PHASE II: ALCHEMICAL TANTRUM!', this._tmpVec, '#ff9842');
+          this._triggerBanter('king_phase2', g);
+        } else if (g.bossPhase < 3 && frac <= 0.30) {
+          g.bossPhase = 3;
+          if (g.glazeShield) g.glazeShield.visible = false;
+          g.magmaOrbTimer = 1.2;
+          this.effects.shakeTrauma = Math.min(1, this.effects.shakeTrauma + 0.72);
+          this._tmpVec.set(g.x, g.height + 0.6, g.z);
+          this.effects.spawnPopup('PHASE III: KILN MELTDOWN!', this._tmpVec, '#ff4a6e');
+          this._triggerBanter('king_phase3', g);
+        }
       }
     } else if (!g.isThief && this.player) {
       this._alertGoblin(g, this.player.x, this.player.z, true);
@@ -1911,6 +2234,36 @@ export class EntityManager {
       this.audio.playGoblinSqueal();
 
       if (g.isBoss) {
+        this.stats.bossesDefeated++;
+        if (g.isFinalBoss) {
+          this.finalBossDefeated = true;
+          const bx = g.x;
+          const bz = g.z;
+          this.effects.hitstopTimer = Math.max(this.effects.hitstopTimer || 0, 0.14);
+          this.effects.shakeTrauma = 1.0;
+          this._tmpVec.set(bx, 1.1, bz);
+          this.effects.spawnExplosion(this._tmpVec, 5.2, 'breach', this.lighting.flashLight);
+          this.effects.spawnDebris('rubble_chunk_a', this._tmpVec, 10, 9.2);
+          this.effects.spawnDebris('urn_shard_a', this._tmpVec, 10, 8.8);
+          this._schedule(() => {
+            this.effects.spawnExplosion(new THREE.Vector3(bx + 1.1, 0.9, bz - 0.8), 3.6, 'ember');
+            this.audio.playExplosion(1.3);
+          }, 180);
+          this._schedule(() => {
+            this.effects.spawnExplosion(new THREE.Vector3(bx - 1.0, 0.9, bz + 0.9), 3.8, 'heal');
+            this.audio.playExplosion(1.4);
+          }, 360);
+          this.spawnLoot(bx, bz, 10, 4, 3.2);
+          for (const rk of REAGENT_KEYS) {
+            this._spawnSingleLoot(bx, bz, rk, 2, 2.8);
+          }
+          this._tmpVec.set(bx, 2.7, bz);
+          this.effects.spawnPopup('KILN-KING KRAG VANQUISHED!', this._tmpVec, '#ffe066');
+          this._triggerBanter('king_defeated', this.player);
+          this._schedule(() => this._spawnGoldenRelic(bx, bz), 420);
+          this.onFinalBossDefeated?.();
+          return true;
+        }
         this._tmpVec.set(g.x, 0.85, g.z);
         this.effects.spawnExplosion(this._tmpVec, 4.2, 'breach', this.lighting.flashLight);
         this.spawnLoot(g.x, g.z, 4, 2, 2.8);
@@ -1974,6 +2327,7 @@ export class EntityManager {
     this.effects.shakeTrauma = Math.min(1, this.effects.shakeTrauma + 0.45);
     this.onDamageFlash?.(Boolean(isFriendlyFire));
     if (isFriendlyFire) {
+      this.stats.friendlyFireHits++;
       this._tmpVec.set(this.player.x, 1.65, this.player.z);
       this.effects.spawnPopup('FRIENDLY FIRE!', this._tmpVec, '#ff5959');
       this._triggerBanter('friendly_fire', this.player);
@@ -2127,11 +2481,22 @@ export class EntityManager {
 
     for (let s = 1; s <= steps; s++) {
       const prevX = px;
+      const prevY = py;
       const prevZ = pz;
-      const nx = px + vx * stepDt;
-      const nz = pz + vz * stepDt;
-      vy -= g * stepDt;
-      const ny = py + vy * stepDt;
+      const vyBefore = vy;
+      const nyRaw = prevY + vyBefore * stepDt - 0.5 * g * stepDt * stepDt;
+      const landingThisStep = nyRaw <= 0;
+      let dtSub = stepDt;
+      if (landingThisStep && prevY > 0) {
+        const disc = Math.max(0, vyBefore * vyBefore + 2 * g * prevY);
+        dtSub = Math.max(0, Math.min(stepDt, (vyBefore + Math.sqrt(disc)) / g));
+      } else if (landingThisStep) {
+        dtSub = 0;
+      }
+      const nx = prevX + vx * dtSub;
+      const nz = prevZ + vz * dtSub;
+      vy = vyBefore - g * dtSub;
+      const ny = landingThisStep ? 0 : nyRaw;
 
       const hit = this.dungeon.testProjectileWallHit?.(prevX, prevZ, nx, nz, 0.16);
       if (hit && hit.hit) {
@@ -2155,7 +2520,7 @@ export class EntityManager {
         pz = nz;
       }
 
-      if (ny <= 0.10) {
+      if (landingThisStep) {
         py = 0.10;
         path.push({ x: px, y: py, z: pz });
         landedX = px;
@@ -2425,9 +2790,14 @@ export class EntityManager {
         const dx = this._hitVec.x - this.player.x;
         const dz = this._hitVec.z - this.player.z;
         const d = Math.hypot(dx, dz);
-        const clamped = Math.min(activeSpec.maxRange, d);
-        if (d > 0.05) {
-          this.aimPos.set(this.player.x + (dx / d) * clamped, 0, this.player.z + (dz / d) * clamped);
+        if (d > activeSpec.maxRange) {
+          this.aimPos.set(
+            this.player.x + (dx / d) * activeSpec.maxRange,
+            0,
+            this.player.z + (dz / d) * activeSpec.maxRange,
+          );
+        } else {
+          this.aimPos.set(this._hitVec.x, 0, this._hitVec.z);
         }
         this.hoveredInteractTarget = this._findHoveredInteractable(this._hitVec);
       } else {
@@ -2573,7 +2943,35 @@ export class EntityManager {
       }
     }
 
-    // 4. Chests Lid Swing & [F] / Click Proximity Priority (Chest -> Alchemy Station -> Armed Trap)
+    // 3b. Animate Floor 10 Throne Banners, Sovereign Anvil & Golden Relic (12-fps stop-motion!)
+    for (const tb of this.throneBanners) {
+      if (tb.clothNode) {
+        tb.clothNode.rotation.x = Math.sin(stepTime * 3.8 + tb.phase) * 0.08;
+        tb.clothNode.rotation.z = Math.cos(stepTime * 2.9 + tb.phase) * 0.04;
+      }
+    }
+    if (this.sovereignAnvil) {
+      if (this.sovereignAnvil.glowNode) {
+        const s = this.sovereignAnvil.used ? 0.65 : (0.94 + Math.sin(stepTime * 9.0) * 0.14);
+        this.sovereignAnvil.glowNode.scale.setScalar(s);
+      }
+    }
+    if (this.goldenRelic && !this.goldenRelic.resolved) {
+      this.goldenRelic.age += dt;
+      if (this.goldenRelic.coreNode) {
+        this.goldenRelic.coreNode.position.y = 0.58 + Math.sin(stepTime * 4.2) * 0.06;
+        this.goldenRelic.coreNode.rotation.y = stepTime * 1.4;
+      }
+      if (this.goldenRelic.haloNode) {
+        this.goldenRelic.haloNode.rotation.y = -stepTime * 2.4;
+        this.goldenRelic.haloNode.rotation.z = Math.sin(stepTime * 3.1) * 0.18;
+      }
+      if (this.goldenRelic.glow) {
+        this.goldenRelic.glow.material.opacity = 0.52 + Math.sin(stepTime * 6.0) * 0.16;
+      }
+    }
+
+    // 4. Chests Lid Swing & [F] / Click Proximity Priority (Relic -> Anvil -> Chest -> Special -> Station -> Trap)
     let nearestChest = null;
     let nearestChestD = CHEST_INTERACT_DIST;
     for (const c of this.chests) {
@@ -2621,7 +3019,18 @@ export class EntityManager {
       : null;
     this.nearestInteractTrap = nearestTrap;
 
-    if (nearestChest) {
+    const nearRelic = (this.goldenRelic && !this.goldenRelic.resolved && Math.hypot(this.player.x - this.goldenRelic.x, this.player.z - this.goldenRelic.z) < 2.2)
+      ? this.goldenRelic
+      : null;
+    const nearAnvil = (this.sovereignAnvil && !this.sovereignAnvil.used && Math.hypot(this.player.x - this.sovereignAnvil.x, this.player.z - this.sovereignAnvil.z) < 2.15)
+      ? this.sovereignAnvil
+      : null;
+
+    if (nearRelic) {
+      this.nearestInteractTarget = { kind: 'relic', ref: nearRelic };
+    } else if (nearAnvil) {
+      this.nearestInteractTarget = { kind: 'anvil', ref: nearAnvil };
+    } else if (nearestChest) {
       this.nearestInteractTarget = { kind: 'chest', ref: nearestChest };
     } else if (nearestSpecial) {
       this.nearestInteractTarget = nearestSpecial;
@@ -2636,7 +3045,21 @@ export class EntityManager {
     const promptTarget = this.hoveredInteractTarget || this.nearestInteractTarget;
     if (promptTarget) {
       const clickHint = this.hoveredInteractTarget ? ' / Click • ' : ' ';
-      if (promptTarget.kind === 'chest') {
+      if (promptTarget.kind === 'relic') {
+        this.onInteractPrompt?.({
+          visible: true,
+          kind: 'relic',
+          text: `[F]${clickHint}Claim Golden Relic`,
+          worldPos: { x: promptTarget.ref.x, y: 1.55, z: promptTarget.ref.z },
+        });
+      } else if (promptTarget.kind === 'anvil') {
+        this.onInteractPrompt?.({
+          visible: true,
+          kind: 'anvil',
+          text: `[F]${clickHint}Sovereign Tempering Anvil`,
+          worldPos: { x: promptTarget.ref.x, y: 1.5, z: promptTarget.ref.z },
+        });
+      } else if (promptTarget.kind === 'chest') {
         this.onInteractPrompt?.({
           visible: true,
           kind: 'chest',
@@ -2817,11 +3240,23 @@ export class EntityManager {
       } else {
         pr.age += dt;
         const prevX = pr.x;
+        const prevY = pr.y;
         const prevZ = pr.z;
-        const nx = pr.x + pr.vx * dt;
-        const nz = pr.z + pr.vz * dt;
-        pr.vy -= pr.gravity * dt;
-        const ny = pr.y + pr.vy * dt;
+        const vyBefore = pr.vy;
+        const g = pr.gravity;
+        const nyRaw = prevY + vyBefore * dt - 0.5 * g * dt * dt;
+        const landingThisStep = nyRaw <= 0.02;
+        let dtSub = dt;
+        if (landingThisStep && prevY > 0.02) {
+          const disc = Math.max(0, vyBefore * vyBefore + 2 * g * (prevY - 0.02));
+          dtSub = Math.max(0, Math.min(dt, (vyBefore + Math.sqrt(disc)) / g));
+        } else if (landingThisStep) {
+          dtSub = 0;
+        }
+        const nx = prevX + pr.vx * dtSub;
+        const nz = prevZ + pr.vz * dtSub;
+        pr.vy = vyBefore - g * dtSub;
+        const ny = landingThisStep ? 0.02 : nyRaw;
 
         const hit = this.dungeon.testProjectileWallHit?.(prevX, prevZ, nx, nz, 0.16);
         if (hit && hit.hit) {
@@ -2847,7 +3282,7 @@ export class EntityManager {
         }
 
         pr.y = ny;
-        if (!detonated && (pr.y <= 0.12 || pr.age >= pr.maxAge)) {
+        if (!detonated && (landingThisStep || pr.age >= pr.maxAge)) {
           detonated = true;
         }
       }
@@ -3019,21 +3454,33 @@ export class EntityManager {
           this.onReagentsChange?.(this.player.reagents, this.player.wardKits);
           this.onPotionsChange?.(this.getPotionsState());
         } else {
-          this.stats.coins += l.value;
+          const goldMult = this.activeMutators?.glass_alchemist ? 2 : 1;
+          this.stats.coins += l.value * goldMult;
           this.audio.playCoin();
         }
       }
     }
 
     // 13. Check Exit Descent Stairs Portal & portal_near banter
+    this._lockedPortalToastCd = Math.max(0, (this._lockedPortalToastCd || 0) - dt);
     if (this.dungeon.exitPos) {
       const ed = Math.hypot(this.player.x - this.dungeon.exitPos.x, this.player.z - this.dungeon.exitPos.z);
-      if (!this._portalBanterDone && ed < 9.0) {
+      if (!this._portalBanterDone && ed < 9.0 && !this.dungeon.exitLocked) {
         this._portalBanterDone = true;
         this._triggerBanter('portal_near', this.player);
       }
-      if (this.onFloorExit && ed < 1.15) {
-        this.onFloorExit();
+      if (ed < 1.15) {
+        if (this.dungeon.exitLocked) {
+          if (this._lockedPortalToastCd <= 0) {
+            this._lockedPortalToastCd = 2.6;
+            const msg = this.finalBossDefeated
+              ? 'Portal Sealed — Claim Barnaby’s Golden Relic [F] first!'
+              : 'Portal Sealed — Defeat Kiln-King Krag in the Throne Arena!';
+            this.onToast?.(msg);
+          }
+        } else if (this.onFloorExit) {
+          this.onFloorExit();
+        }
       }
     }
 
@@ -3047,7 +3494,10 @@ export class EntityManager {
     if (!b || b.dead) return;
     b.hurtTimer = Math.max(0, b.hurtTimer - dt);
     b.rootedTimer = Math.max(0, (b.rootedTimer || 0) - dt);
+    b.stunTimer = Math.max(0, (b.stunTimer || 0) - dt);
+    b.cannonRecoil = Math.max(0, (b.cannonRecoil || 0) - dt);
     const bRooted = b.rootedTimer > 0;
+    const bStunned = b.stunTimer > 0;
     if (b.rootRing) {
       b.rootRing.visible = bRooted;
       if (bRooted) b.rootRing.scale.setScalar(1.35 + Math.sin(time * 16) * 0.10);
@@ -3058,37 +3508,95 @@ export class EntityManager {
     const dist = Math.hypot(dx, dz);
     const slow = this.traps.getSpeedMultiplier(b.x, b.z) * this._gasSlowAt(b.x, b.z);
 
-    if (!b.spotted && dist < 12.0) {
+    if (!b.spotted && dist < (b.isFinalBoss ? 15.0 : 12.0)) {
       b.spotted = true;
       b.aiState = 'chase';
-      this._triggerBanter('boss_spot', this.player);
+      this._triggerBanter(b.isFinalBoss ? 'king_spot' : 'boss_spot', b.isFinalBoss ? b : this.player);
     }
 
     let moveX = 0;
     let moveZ = 0;
 
-    if (b.slamWindup > 0) {
+    if (bStunned) {
+      if (b.slamRing) b.slamRing.visible = false;
+      b.slamWindup = 0;
+    } else if (b.slamWindup > 0) {
       b.slamWindup -= dt;
       if (b.slamRing) {
         b.slamRing.visible = true;
-        const frac = Math.min(1, 1 - b.slamWindup / 0.65);
-        b.slamRing.scale.setScalar(1.0 + frac * 2.8);
+        const maxW = b.isFinalBoss && b.bossPhase === 3 ? 0.52 : 0.65;
+        const frac = Math.min(1, 1 - b.slamWindup / maxW);
+        b.slamRing.scale.setScalar(1.0 + frac * (b.isFinalBoss ? 3.4 : 2.8));
       }
       b.facing = Math.atan2(dx, dz);
       if (b.slamWindup <= 0) {
         if (b.slamRing) b.slamRing.visible = false;
-        this._tmpVec.set(b.x, 2.35, b.z);
-        this.effects.spawnPopup('KILN SLAM!', this._tmpVec, '#ff8e3c');
-        this.detonateAt(b.x, b.z, 3.8, 36, 'ember', false, true);
-        b.slamTimer = 4.5;
+        this._tmpVec.set(b.x, b.height + 0.35, b.z);
+        this.effects.spawnPopup(b.isFinalBoss ? 'SOVEREIGN SLAM!' : 'KILN SLAM!', this._tmpVec, '#ff8e3c');
+        this.detonateAt(b.x, b.z, b.isFinalBoss ? 4.4 : 3.8, b.isFinalBoss ? 40 : 36, 'ember', false, true);
+        b.slamTimer = b.isFinalBoss ? (b.bossPhase === 3 ? 3.2 : 4.2) : 4.5;
       }
     } else if (b.aiState === 'chase') {
       b.slamTimer = Math.max(0, b.slamTimer - dt);
-      if (b.slamTimer <= 0 && dist < 7.0) {
-        b.slamWindup = 0.65;
+
+      if (b.isFinalBoss) {
+        b.volleyTimer = Math.max(0, (b.volleyTimer ?? 3.4) - dt);
+        b.tantrumTimer = Math.max(0, (b.tantrumTimer ?? 5.5) - dt);
+        b.magmaOrbTimer = Math.max(0, (b.magmaOrbTimer ?? 2.8) - dt);
+        b.summonCooldown = Math.max(0, (b.summonCooldown ?? 0) - dt);
+
+        if (b.bossPhase <= 2 && b.volleyTimer <= 0 && dist > 4.2 && dist < 17.0) {
+          b.volleyTimer = b.bossPhase === 2 ? 4.4 : 5.2;
+          b.cannonRecoil = 0.45;
+          b.facing = Math.atan2(dx, dz);
+          for (let k = -1; k <= 1; k++) {
+            const ang = Math.atan2(dz, dx) + k * 0.28;
+            const r = Math.min(11.0, Math.max(4.5, dist + k * 0.9));
+            const tx = b.x + Math.cos(ang) * r;
+            const tz = b.z + Math.sin(ang) * r;
+            this.spawnProjectile(b.x, b.z, 1.55, tx, tz, 'ember', true, 0.85, 2.4, false);
+          }
+          this._tmpVec.set(b.x, b.height + 0.4, b.z);
+          this.effects.spawnPopup('MORTAR VOLLEY!', this._tmpVec, '#ffae42');
+          this.audio.playThrow?.();
+        }
+
+        if (b.bossPhase === 2 && b.tantrumTimer <= 0) {
+          b.tantrumTimer = 7.5;
+          const aliveNonBoss = this.goblins.filter((g) => !g.dead).length;
+          if (aliveNonBoss < 3 && b.summonCooldown <= 0) {
+            b.summonCooldown = 14.0;
+            const p1 = this.dungeon.resolveCircleCollision(b.x - 2.4, b.z - 1.8, 0.45);
+            const p2 = this.dungeon.resolveCircleCollision(b.x - 2.4, b.z + 1.8, 0.45);
+            const g1 = this.spawnExtraGoblin(p1.x, p1.z, 'goblin_bomber');
+            const g2 = this.spawnExtraGoblin(p2.x, p2.z, 'goblin_grunt');
+            if (g1) this._alertGoblin(g1, this.player.x, this.player.z, false);
+            if (g2) this._alertGoblin(g2, this.player.x, this.player.z, false);
+            this._tmpVec.set(b.x, b.height + 0.5, b.z);
+            this.effects.spawnPopup('ROYAL GUARDS, ATTACK!', this._tmpVec, '#c6ff7a');
+          }
+        }
+
+        if (b.bossPhase === 3 && b.magmaOrbTimer <= 0 && dist < 18.0) {
+          b.magmaOrbTimer = 3.1;
+          b.cannonRecoil = 0.5;
+          b.facing = Math.atan2(dx, dz);
+          for (const spread of [-0.22, 0.22]) {
+            const ang = Math.atan2(dz, dx) + spread;
+            this.spawnProjectile(b.x, b.z, 1.4, b.x + Math.cos(ang) * 8.0, b.z + Math.sin(ang) * 8.0, 'ember', true, 1.0, 2.2, true);
+          }
+          this._tmpVec.set(b.x, b.height + 0.45, b.z);
+          this.effects.spawnPopup('RICOCHET MAGMA ORBS!', this._tmpVec, '#ff5959');
+          this.audio.playThrow?.();
+        }
+      }
+
+      if (b.slamTimer <= 0 && dist < (b.isFinalBoss ? 6.2 : 7.0)) {
+        b.slamWindup = b.isFinalBoss && b.bossPhase === 3 ? 0.52 : 0.65;
         this.audio.playTrapClick?.();
       } else if (!bRooted && dist > b.radius + this.player.radius + 0.25) {
-        const spd = b.speed * slow;
+        const phaseMult = b.isFinalBoss ? (b.bossPhase === 3 ? 1.28 : (b.bossPhase === 2 ? 1.12 : 1.0)) : 1.0;
+        const spd = b.speed * phaseMult * slow;
         const bp = updateBossPathing(b, this.player.x, this.player.z, spd, this._aiCtx, dt);
         moveX = bp.moveX;
         moveZ = bp.moveZ;
@@ -3113,7 +3621,7 @@ export class EntityManager {
       }
     }
 
-    if (bRooted) {
+    if (bRooted || bStunned) {
       moveX = 0;
       moveZ = 0;
       b.vx = 0;
@@ -3132,7 +3640,40 @@ export class EntityManager {
 
     const movingB = Math.hypot(moveX, moveZ) > 0.2;
     if (movingB) b.phase += dt * 6.5;
-    this._animateCharacter(b.rig, b.mesh, movingB ? quantizeSteps(b.phase, 2) : 0, b.hurtTimer > 0 || b.slamWindup > 0, false, movingB);
+    const stepT = quantizeTime(time);
+
+    if (b.isFinalBoss) {
+      this._animateCharacter(b.rig, b.mesh, movingB ? quantizeSteps(b.phase, 2) : 0, b.hurtTimer > 0 || b.slamWindup > 0, false, movingB);
+      if (b.slamWindup > 0 && b.rig) {
+        if (b.rig.rArm) b.rig.rArm.rotation.x = -1.65;
+        if (b.rig.lArm) b.rig.lArm.rotation.x = -1.25;
+      } else if (b.cannonRecoil > 0 && b.rig?.lArm) {
+        b.rig.lArm.rotation.x = -0.95;
+      }
+      if (bStunned && b.rig?.torso) {
+        b.rig.torso.rotation.z = Math.sin(stepT * 18) * 0.14;
+      } else if (b.rig?.torso) {
+        b.rig.torso.rotation.z = 0;
+      }
+      if (b.crownNode) {
+        b.crownNode.rotation.z = Math.sin(stepT * (bStunned ? 16 : 6.5)) * (bStunned ? 0.22 : 0.08);
+        b.crownNode.position.y = 0.48 + Math.abs(Math.sin(stepT * 6.5)) * 0.03;
+      }
+      if (b.furnaceCore) {
+        const coreRate = b.bossPhase === 3 ? 14.0 : (b.bossPhase === 2 ? 9.5 : 5.5);
+        const coreScale = (b.bossPhase === 3 ? 1.16 : 1.0) + Math.sin(stepT * coreRate) * 0.10;
+        b.furnaceCore.scale.setScalar(coreScale);
+      }
+      if (b.glazeShield && b.glazeShield.visible) {
+        b.glazeShield.rotation.y = stepT * 0.45;
+      }
+      if (b.bossGlow) {
+        b.bossGlow.material.color.setHex(b.bossPhase === 3 ? 0xd64eff : (b.bossPhase === 2 ? 0xff6224 : 0xffaa30));
+        b.bossGlow.material.opacity = 0.36 + Math.sin(stepT * 8.0) * 0.12;
+      }
+    } else {
+      this._animateCharacter(b.rig, b.mesh, movingB ? quantizeSteps(b.phase, 2) : 0, b.hurtTimer > 0 || b.slamWindup > 0, false, movingB);
+    }
   }
 
   _updateHpBars(camera) {
@@ -3185,7 +3726,10 @@ export class EntityManager {
       syncBar(this.thief, this.thief.x, this.thief.height + 0.32, this.thief.z, this.thief.hp, this.thief.maxHp, null, 'bar-thief');
     }
     if (this.boss && !this.boss.dead && (this.boss.spotted || this.boss.hp < this.boss.maxHp)) {
-      syncBar(this.boss, this.boss.x, this.boss.height + 0.55, this.boss.z, this.boss.hp, this.boss.maxHp, 'KILN OVERSEER', 'bar-boss');
+      const bLabel = this.boss.isFinalBoss
+        ? `KILN-KING KRAG • PHASE ${this.boss.bossPhase === 3 ? 'III' : (this.boss.bossPhase === 2 ? 'II' : 'I')}`
+        : 'KILN OVERSEER';
+      syncBar(this.boss, this.boss.x, this.boss.height + 0.55, this.boss.z, this.boss.hp, this.boss.maxHp, bLabel, 'bar-boss');
     }
     for (const ks of (this.dungeon.keystones || [])) {
       if (!ks.destroyed && ks.hp < ks.maxHp) {
@@ -3326,9 +3870,17 @@ export class EntityManager {
       this.thief.animator.dispose();
       this.thief.animator = null;
     }
+    this.sovereignAnvil?.glow?.material?.dispose?.();
+    this.goldenRelic?.glow?.material?.dispose?.();
+    this.boss?.bossGlow?.material?.dispose?.();
     this.goblins = [];
     this.boss = null;
     this.thief = null;
+    this.sovereignAnvil = null;
+    this.throneBanners = [];
+    this.goldenRelic = null;
+    this.relicOutcome = null;
+    this.finalBossDefeated = false;
     this.healingPotion = null;
     this.potionPickups = [];
     this.reagentPickups = [];

@@ -32,6 +32,7 @@ export class TwinStickControls {
     this._middleStartY = 0;
     this._lastMouseX = null;
     this._lastMouseY = null;
+    this._lastMouseMoveEvent = null;
     this.bounceFirePressed = false;
     this.lastDragX = 0;
     this.lastDragY = 0;
@@ -100,6 +101,8 @@ export class TwinStickControls {
       this.mouseDownL = false;
       this._leftClickPending = false;
       this._gpLobHeld = false;
+    } else if (this._lastMouseX !== null && this._lastMouseY !== null) {
+      this._updateMouseNDC({ clientX: this._lastMouseX, clientY: this._lastMouseY });
     }
     this.onInputModeChange?.(this.inputMode, this.gamepadConnected, this.gamepadName);
   }
@@ -268,7 +271,10 @@ export class TwinStickControls {
       this.keys.delete(e.code);
     });
 
-    this.dom.addEventListener('mousemove', (e) => {
+    const handleMouseMove = (e) => {
+      if (!e || e === this._lastMouseMoveEvent) return;
+      this._lastMouseMoveEvent = e;
+
       const hasLast = this._lastMouseX !== null && this._lastMouseY !== null;
       const moveDist = hasLast ? Math.hypot(e.clientX - this._lastMouseX, e.clientY - this._lastMouseY) : Infinity;
 
@@ -304,6 +310,24 @@ export class TwinStickControls {
         this.lastDragX = e.clientX;
         this.lastDragY = e.clientY;
         this._manualCamCooldown = 0.45;
+      }
+    };
+
+    this.dom.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mousemove', handleMouseMove);
+
+    window.addEventListener('mousedown', (e) => {
+      if (Number.isFinite(e?.clientX) && Number.isFinite(e?.clientY)) {
+        this.setInputMode('kbm');
+        this._lastMouseX = e.clientX;
+        this._lastMouseY = e.clientY;
+        this._updateMouseNDC(e);
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (this.mouseNDC.active && this._lastMouseX !== null && this._lastMouseY !== null) {
+        this._updateMouseNDC({ clientX: this._lastMouseX, clientY: this._lastMouseY });
       }
     });
 
@@ -525,11 +549,28 @@ export class TwinStickControls {
       this._gpLobOnce = false;
 
       let navDir = null;
-      if (curr[12]) navDir = 'up';
-      else if (curr[13]) navDir = 'down';
-      else if (curr[14]) navDir = 'left';
-      else if (curr[15]) navDir = 'right';
-      else if (Math.abs(lx) > 0.52 || Math.abs(ly) > 0.52) {
+      const dpadDirs = [[12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']];
+      for (const [btnIdx, dir] of dpadDirs) {
+        if (just(btnIdx)) {
+          navDir = dir;
+          break;
+        }
+      }
+      if (!navDir && this._uiNavDir) {
+        const heldMatch = dpadDirs.find(([, dir]) => dir === this._uiNavDir);
+        if (heldMatch && curr[heldMatch[0]]) {
+          navDir = this._uiNavDir;
+        }
+      }
+      if (!navDir) {
+        for (const [btnIdx, dir] of dpadDirs) {
+          if (curr[btnIdx]) {
+            navDir = dir;
+            break;
+          }
+        }
+      }
+      if (!navDir && (Math.abs(lx) > 0.52 || Math.abs(ly) > 0.52)) {
         if (Math.abs(lx) >= Math.abs(ly)) {
           navDir = lx > 0 ? 'right' : 'left';
         } else {
@@ -735,10 +776,11 @@ export class TwinStickControls {
     const gy = Number.isFinite(gp.axes?.[3]) ? gp.axes[3] : 0;
     const rawMag = Math.hypot(gx, gy);
     const deadzone = 0.18;
+    const activateDeadzone = 0.20;
     const rtPressed = this._isBtnPressed(gp, 7);
     const ltPressed = this._isBtnPressed(gp, 6);
 
-    if (this.inputMode === 'gamepad' || rawMag > deadzone || rtPressed || ltPressed) {
+    if (this.inputMode === 'gamepad' || rawMag > activateDeadzone || rtPressed || ltPressed) {
       if (rawMag > deadzone) {
         const normMag = Math.min(1, (rawMag - deadzone) / (1 - deadzone));
         const ux = gx / rawMag;

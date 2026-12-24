@@ -44,9 +44,15 @@ const VOICE_PROFILES = {
     preferRe: /en/i, nameRe: /liam|brian|andrew|ravi|prabhat/i,
     sampleLine: 'Dropped a coin? Shame if someone pocketed it!',
   },
+  king: {
+    pitch: 0.74, rate: 0.92, baseFreq: 102, jitter: 22, stepMs: 118,
+    f1: 285, f2: 920, f3: 2220, vibRate: 4.8, vibDepth: 5.0, breath: 0.09, lpFreq: 2400,
+    preferRe: /en[-_]GB/i, nameRe: /george|arthur|richard|james|christopher/i,
+    sampleLine: 'Bow before Kiln-King Krag! Your golden teapot is MY throne now!',
+  },
 };
 
-const PROFILE_ORDER = ['alchemist', 'goblin', 'bomber', 'brute', 'thief', 'narrator'];
+const PROFILE_ORDER = ['alchemist', 'goblin', 'bomber', 'brute', 'thief', 'king', 'narrator'];
 
 function scoreVoiceQuality(v) {
   let score = 0;

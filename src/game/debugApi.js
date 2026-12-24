@@ -178,6 +178,24 @@ export function attachDebugApi(ctx) {
         pos: new THREE.Vector3(bs.x + 3.8, 5.4, bs.z + 5.8),
         target: new THREE.Vector3(bs.x, 0.9, bs.z),
       };
+    } else if ((preset === 'king' || preset === 'throne') && ctx.entities.boss) {
+      const bs = ctx.entities.boss;
+      overrideCam = {
+        pos: new THREE.Vector3(bs.x - 5.2, 5.4, bs.z + 6.4),
+        target: new THREE.Vector3(bs.x, 1.25, bs.z),
+      };
+    } else if (preset === 'relic' && ctx.entities.goldenRelic) {
+      const gr = ctx.entities.goldenRelic;
+      overrideCam = {
+        pos: new THREE.Vector3(gr.x - 2.6, 2.8, gr.z + 3.4),
+        target: new THREE.Vector3(gr.x, 0.55, gr.z),
+      };
+    } else if (preset === 'anvil' && ctx.entities.sovereignAnvil) {
+      const an = ctx.entities.sovereignAnvil;
+      overrideCam = {
+        pos: new THREE.Vector3(an.x - 2.6, 3.6, an.z + 3.8),
+        target: new THREE.Vector3(an.x, 0.65, an.z),
+      };
     } else if (preset === 'heal' && ctx.entities.healingPotion) {
       const hp = ctx.entities.healingPotion;
       overrideCam = {
@@ -195,8 +213,9 @@ export function attachDebugApi(ctx) {
         target: new THREE.Vector3(tr.x, 0.25, tr.z),
       };
     } else if (preset === 'wide_diorama' && layout) {
+      const scale = Math.max(1, (layout.W || 30) / 30, (layout.H || 20) / 20);
       overrideCam = {
-        pos: new THREE.Vector3(-4.0, 22.0, 28.0),
+        pos: new THREE.Vector3(-4.0 * scale, 22.0 * scale, 28.0 * scale),
         target: new THREE.Vector3(0, 0.4, 0),
       };
     }
@@ -547,6 +566,7 @@ export function attachDebugApi(ctx) {
       settings: {
         cooldownMultiplier: ctx.entities.cooldownMultiplier ?? 1,
         goblinsPerLevel: ctx.dungeon.layout?.wfcMeta?.goblinsPerLevel ?? null,
+        roomSizeMode: ctx.getRoomSizeMode?.() || ctx.dungeon.layout?.wfcMeta?.roomSizeMode || 'classic',
         autoTurnCamera: Boolean(ctx.controls.autoTurnCamera),
         autoTurnSpeed: ctx.controls.autoTurnSpeed ?? 0.65,
         smoothAnimation: isSmoothAnimation(),
@@ -565,11 +585,35 @@ export function attachDebugApi(ctx) {
       activePuffs: ctx.effects.puffs.length,
       activeDebris: ctx.effects.debris.length,
       loadedModels: ctx.assets.loadedNames.length,
+      isFinalFloor: Boolean(ctx.dungeon.layout?.isFinalFloor),
+      exitLocked: Boolean(ctx.dungeon.exitLocked),
+      finalBoss: ctx.entities.boss?.isFinalBoss
+        ? {
+            name: ctx.entities.boss.name,
+            hp: ctx.entities.boss.hp,
+            maxHp: ctx.entities.boss.maxHp,
+            phase: ctx.entities.boss.bossPhase,
+            dead: Boolean(ctx.entities.boss.dead),
+            activeArenaKeystones: ctx.entities._countActiveArenaKeystones?.() ?? 0,
+          }
+        : null,
+      goldenRelic: ctx.entities.goldenRelic
+        ? {
+            x: ctx.entities.goldenRelic.x,
+            z: ctx.entities.goldenRelic.z,
+            resolved: Boolean(ctx.entities.goldenRelic.resolved),
+          }
+        : null,
+      relicOutcome: ctx.entities.relicOutcome || null,
       consoleErrors: ctx.errorCount(),
       roomsStatus: ctx.dungeon.layout
         ? ctx.dungeon.layout.rooms.map((r) => ({
             id: r.id,
             name: r.name,
+            width: r.x1 - r.x0 + 1,
+            height: r.z1 - r.z0 + 1,
+            area: (r.x1 - r.x0 + 1) * (r.z1 - r.z0 + 1),
+            sizeClass: r.sizeClass || 'standard',
             destructible: r.destructible,
             destroyed: !!r.destroyed,
             secret: !!r.secret,
@@ -599,6 +643,7 @@ export function attachDebugApi(ctx) {
     spawnTestCoinsNearThief,
     interactChest,
     loadSeed: (seed) => ctx.loadSeed?.(seed),
+    setRoomSizeMode: (mode, reload = false) => ctx.setRoomSizeMode?.(mode, reload),
     skipIntro: () => ctx.skipIntro?.(),
     setPause: (flag) => ctx.setPause?.(flag),
     openHelpTab: (tab) => ctx.openHelpTab?.(tab),
@@ -613,6 +658,15 @@ export function attachDebugApi(ctx) {
     getOverrideCam: () => overrideCam,
     triggerThrowAnim,
     throwAt: (x, z, id = 'breach', bouncing = false) => ctx.entities.throwPotion(x, z, id, false, bouncing),
+    defeatFinalBoss: () => {
+      const b = ctx.entities.boss;
+      if (!b || b.dead) return false;
+      ctx.entities.damageGoblin(b, b.hp + 999, 1, 0, true);
+      ctx.markRenderDirty?.(true);
+      return true;
+    },
+    claimRelic: (wasBlasted = false) => ctx.entities.claimGoldenRelic?.(Boolean(wasBlasted)) ?? false,
+    triggerVictory: (relicOutcome = 'clean') => ctx.triggerVictory?.(relicOutcome) ?? false,
   };
 
   return {

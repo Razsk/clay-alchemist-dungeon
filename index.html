@@ -32,6 +32,17 @@
         <span>Best Floor <b id="rec-title-floor">1</b></span>
         <span>Best Gold <b id="rec-title-gold">0</b></span>
         <span>Best Rooms <b id="rec-title-rooms">0</b></span>
+        <span id="rec-title-wins-wrap" class="hidden">Wins <b id="rec-title-wins">0</b> (<b id="rec-title-rank">—</b>)</span>
+      </div>
+
+      <div id="title-mutators" class="mutators-box hidden" aria-label="Unlockable Kiln Mutators">
+        <div class="mutators-head">✦ KILN MUTATORS (POST-GAME)</div>
+        <div class="mutators-grid">
+          <button class="mutator-chip" type="button" data-mutator="ricochet_only" aria-pressed="false" title="Locks throw mode to continuous Wall-Bouncing Mode!">Ricochet Only</button>
+          <button class="mutator-chip" type="button" data-mutator="glass_alchemist" aria-pressed="false" title="3 Max VIT, but 2× Gold from all coins & gems!">Glass Alchemist</button>
+          <button class="mutator-chip" type="button" data-mutator="volatile_dungeon" aria-pressed="false" title="Extra volatile powder kegs on every floor!">Volatile Kilns</button>
+          <button class="mutator-chip" type="button" data-mutator="boss_practice" aria-pressed="false" title="Start directly on Floor 10 with a starter endgame satchel!">Floor 10 Finale</button>
+        </div>
       </div>
 
       <div class="seed-row">
@@ -126,6 +137,10 @@
         <div id="hud-overcharge" class="clay-pill stat-pill overcharge-pill hidden" title="Kiln Overcharge Active: +25% Blast Radius &amp; -25% Cooldowns">
           <span class="oc-spark">✦</span>
           <span>OVERCHARGED</span>
+        </div>
+        <div id="hud-overfired" class="clay-pill stat-pill overfired-pill hidden" title="Endless Overfired Mode — escalating kiln heat &amp; tougher foes!">
+          <span>🔥</span>
+          <span id="hud-overfired-label">OVERFIRED I</span>
         </div>
         <span id="hud-seed" class="hidden">—</span>
       </div>
@@ -323,7 +338,15 @@
             <small class="cost-row">25 Gold → +1 Scarce</small>
           </span>
         </button>
+        <button id="btn-craft-sovereign" class="clay-btn secondary craft-btn capstone-gold hidden" data-recipe="sovereign_draft" data-preview-slug="golden_relic" title="Floor 10 Capstone: 2 of each reagent — Full Heal, Overcharge, +2 all flasks &amp; +1 Ward Kit" type="button">
+          <span class="orb oc sm"></span>
+          <span class="craft-meta">
+            <b>👑 Sovereign Elixir</b>
+            <small class="cost-row"><img class="cost-icon" src="./icons/reagent_sulfur.png" alt="Sulfur" />2 <img class="cost-icon" src="./icons/reagent_moss.png" alt="Moss" />2 <img class="cost-icon" src="./icons/reagent_iron.png" alt="Iron" />2 <img class="cost-icon" src="./icons/reagent_aether.png" alt="Aether" />2</small>
+          </span>
+        </button>
       </div>
+      <div class="alchemy-gp-hints" aria-hidden="true"><kbd>D-Pad</kbd> Move &bull; <kbd>A</kbd> Craft &bull; <kbd>LB/RB</kbd> Affordable &bull; <kbd>B</kbd> Close</div>
     </div>
 
     <!-- Reusable Special Room Choice Modal -->
@@ -449,6 +472,7 @@
             <li><span class="dot-tag brute"></span><b>Keg Brute:</b> Lumbering deep-voiced heavy hauling explosive kegs. Pop him to trigger chain blasts!</li>
             <li><span class="dot-tag iron"></span><b>Patrol AI:</b> Goblins patrol calmly until they spot you, hear a blast, or take damage — then chain-alert nearby allies.</li>
             <li><span class="dot-tag thief"></span><b>Lone Goblin Thief:</b> One nimble bandit prowls each floor stealing loose gold into his growing loot sack. Defeat him to recover <b>EVERY coin he stole</b> plus a bonus gem!</li>
+            <li><span class="dot-tag ember"></span><b>Kiln-King Krag (Floor 10 Boss):</b> Royal goblin monarch piloting the Gilded Sovereign Crucible! Shatter the 4 Corner Keystones with <b>Breach [3]</b> to crack his Glaze Shield, trigger <b>Gas + Ember Backdrafts</b> in Phase II, and dodge wall-bouncing Magma Orbs in Phase III!</li>
           </ul>
         </div>
 
@@ -577,6 +601,14 @@
           </div>
           <span class="settings-hint">Floor 1 base (+25% per deeper floor). Applies on next floor or restart.</span>
         </div>
+        <div class="settings-row">
+          <span class="settings-label">Room Sizes</span>
+          <div id="room-size-group" class="settings-segmented" role="radiogroup" aria-label="Room Sizes">
+            <button id="btn-room-classic" class="seg-btn active" type="button" role="radio" aria-checked="true" data-room-size="classic">Classic 3×3</button>
+            <button id="btn-room-varied" class="seg-btn" type="button" role="radio" aria-checked="false" data-room-size="varied">Varied Sizes</button>
+          </div>
+          <span id="room-size-hint" class="settings-hint">Classic: Uniform 3×3 rooms. Applies on next floor or restart.</span>
+        </div>
         <label class="settings-toggle-row" for="chk-auto-turn-camera">
           <span>Slowly Turn Camera While Walking</span>
           <input id="chk-auto-turn-camera" type="checkbox" />
@@ -697,12 +729,20 @@
     <div id="end-overlay" class="overlay-card hidden">
       <div id="end-badge" class="clay-badge">RUN COMPLETE</div>
       <h2 id="end-title">Alchemist Toppled!</h2>
+      <div id="end-rank-wrap" class="end-rank-wrap hidden">
+        <div id="end-rank-grade" class="rank-seal">S</div>
+        <div class="end-rank-meta">
+          <div id="end-rank-title" class="end-rank-title">Master Alchemist</div>
+          <div id="end-relic-ribbon" class="end-relic-ribbon">👑 Golden Crucible Reclaimed Intact</div>
+        </div>
+      </div>
       <div id="end-records" class="records-strip" aria-label="Personal Bests">
         <span>Best Floor <b id="rec-end-floor">1</b></span>
         <span>Best Gold <b id="rec-end-gold">0</b></span>
         <span>Best Rooms <b id="rec-end-rooms">0</b></span>
       </div>
       <div id="end-stats" class="end-stats"></div>
+      <button id="btn-end-endless" class="clay-btn primary wide hidden" type="button">🔥 Continue to Overfired Floor 11+</button>
       <button id="restart-btn" class="clay-btn primary wide" type="button">Sculpt New Run</button>
       <div class="title-secondary-row">
         <button id="btn-end-quit" class="clay-btn secondary" type="button">Quit to Title</button>

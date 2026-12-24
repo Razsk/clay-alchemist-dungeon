@@ -7,6 +7,8 @@ const ARP_NOTES = [293.66, 329.63, 349.23, 440.0, 523.25, 587.33, 659.25, 739.99
 const CHIME_NOTES = [1174.66, 1318.51, 1479.98, 1760.0];
 const TRAP_PIZZ_NOTES = [146.83, 155.56, 146.83, 207.65]; // D3 - Eb3 - D3 - Ab3
 const EXPLORE_NOTES = [146.83, 220.0, 261.63, 293.66, 220.0, 174.61, 196.0, 220.0]; // Warm D-Dorian marimba pulse
+const BOSS_OSTINATO = [73.42, 77.78, 73.42, 110.0, 73.42, 87.31, 82.41, 77.78]; // Driving D-Phrygian brass-kiln bass
+const VICTORY_FANFARE = [293.66, 369.99, 440.0, 587.33, 739.99, 880.0]; // Radiant D-Lydian triumph arpeggio
 const FAR_DIST = 14.5;
 const NEAR_DIST = 4.5;
 const FAR_TRAP = 7.8;
@@ -29,10 +31,12 @@ export class PortalMusicManager {
     this._currentGain = 0;
     this._trapGainVal = 0;
     this._exploreGainVal = 0;
+    this._bossGainVal = 0;
     this._ctxRef = null;
     this._masterGain = null;
     this._trapGain = null;
     this._exploreGain = null;
+    this._bossGain = null;
     this._droneOscs = [];
     this._stepTimer = 0;
     this._arpIdx = 0;
@@ -41,6 +45,8 @@ export class PortalMusicManager {
     this._trapIdx = 0;
     this._exploreTimer = 0.35;
     this._exploreIdx = 0;
+    this._bossTimer = 0.2;
+    this._bossIdx = 0;
   }
 
   setVolume(v) {
@@ -55,6 +61,7 @@ export class PortalMusicManager {
         if (this._masterGain) this._masterGain.gain.setTargetAtTime(0, this._ctxRef.currentTime, 0.08);
         if (this._trapGain) this._trapGain.gain.setTargetAtTime(0, this._ctxRef.currentTime, 0.08);
         if (this._exploreGain) this._exploreGain.gain.setTargetAtTime(0, this._ctxRef.currentTime, 0.08);
+        if (this._bossGain) this._bossGain.gain.setTargetAtTime(0, this._ctxRef.currentTime, 0.08);
       } catch {
         // Ignore closed context
       }
@@ -89,6 +96,10 @@ export class PortalMusicManager {
       exploreBus.gain.setValueAtTime(0, ctx.currentTime);
       exploreBus.connect(ctx.destination);
 
+      const bossBus = ctx.createGain();
+      bossBus.gain.setValueAtTime(0, ctx.currentTime);
+      bossBus.connect(ctx.destination);
+
       const droneFilter = ctx.createBiquadFilter();
       droneFilter.type = 'lowpass';
       droneFilter.frequency.setValueAtTime(420, ctx.currentTime);
@@ -119,6 +130,7 @@ export class PortalMusicManager {
       this._masterGain = master;
       this._trapGain = trapBus;
       this._exploreGain = exploreBus;
+      this._bossGain = bossBus;
       this._droneOscs = oscs;
       return true;
     } catch {
@@ -277,12 +289,91 @@ export class PortalMusicManager {
     }
   }
 
-  update(dt, distToPortal, nearestTrap = null) {
+  _playBossPulse(ctx, freq, phase = 1, stepIdx = 0) {
+    if (!this._bossGain) return;
+    try {
+      const t = ctx.currentTime;
+      // Driving kiln-brass bass ostinato
+      const osc = ctx.createOscillator();
+      const lp = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, t);
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(phase >= 3 ? 520 : (phase === 2 ? 410 : 320), t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.32, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+      osc.connect(lp).connect(g).connect(this._bossGain);
+      osc.start(t);
+      osc.stop(t + 0.26);
+
+      // Rhythmic clay-kettle kick / anvil accent on downbeats
+      if (stepIdx % 2 === 0) {
+        const kick = ctx.createOscillator();
+        const kg = ctx.createGain();
+        kick.type = 'sine';
+        kick.frequency.setValueAtTime(stepIdx % 4 === 0 ? 115 : 88, t);
+        kick.frequency.exponentialRampToValueAtTime(38, t + 0.14);
+        kg.gain.setValueAtTime(0.36, t);
+        kg.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+        kick.connect(kg).connect(this._bossGain);
+        kick.start(t);
+        kick.stop(t + 0.17);
+      }
+      if (phase >= 2 && stepIdx % 4 === 2) {
+        const anvil = ctx.createOscillator();
+        const ag = ctx.createGain();
+        anvil.type = 'triangle';
+        anvil.frequency.setValueAtTime(phase >= 3 ? 880 : 660, t);
+        ag.gain.setValueAtTime(0.14, t);
+        ag.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+        anvil.connect(ag).connect(this._bossGain);
+        anvil.start(t);
+        anvil.stop(t + 0.14);
+      }
+    } catch {
+      // Ignore shutdown races
+    }
+  }
+
+  playVictoryFanfare() {
+    const ctx = this.audio?.ctx;
+    if (!ctx || ctx.state !== 'running' || this.audio?.muted || this.musicVolume <= 0) return;
+    if (!this._ensureGraph(ctx)) return;
+    try {
+      const t0 = ctx.currentTime;
+      VICTORY_FANFARE.forEach((freq, idx) => {
+        const start = t0 + idx * 0.12;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, start);
+        g.gain.setValueAtTime(0.0001, start);
+        g.gain.linearRampToValueAtTime(0.22 * this.musicVolume, start + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, start + 1.15);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 1.2);
+      });
+    } catch {
+      // Ignore shutdown races
+    }
+  }
+
+  update(dt, distToPortal, nearestTrap = null, bossPhase = 0) {
     const step = Number.isFinite(dt) ? Math.max(0, Math.min(0.25, dt)) : 0;
     const muted = Boolean(this.audio?.muted);
 
+    const bossActive = Number(bossPhase) > 0;
+    const bossTarget = (this.paused || muted || this.musicVolume <= 0 || !bossActive)
+      ? 0
+      : (bossPhase >= 3 ? 0.34 : (bossPhase === 2 ? 0.29 : 0.24)) * this.musicVolume;
+    this._bossGainVal += (bossTarget - this._bossGainVal) * (1 - Math.exp(-3.6 * step));
+    if (this._bossGainVal < 0.001 && bossTarget === 0) this._bossGainVal = 0;
+
     const rawProx = smoothstep01(distToPortal, NEAR_DIST, FAR_DIST);
-    const target = (this.paused || muted || this.musicVolume <= 0) ? 0 : rawProx * this.musicVolume;
+    const target = (this.paused || muted || this.musicVolume <= 0 || bossActive) ? 0 : rawProx * this.musicVolume;
     this._proximity = rawProx;
 
     const k = 1 - Math.exp(-3.4 * step);
@@ -293,14 +384,14 @@ export class PortalMusicManager {
     const rawTrap = nearestTrap && Number.isFinite(nearestTrap.dist)
       ? smoothstep01(nearestTrap.dist, NEAR_TRAP, FAR_TRAP)
       : 0;
-    const trapTarget = (this.paused || muted || this.musicVolume <= 0)
+    const trapTarget = (this.paused || muted || this.musicVolume <= 0 || bossActive)
       ? 0
       : rawTrap * (1 - rawProx * 0.55) * 0.26 * this.musicVolume;
     this._trapGainVal += (trapTarget - this._trapGainVal) * (1 - Math.exp(-4.2 * step));
     if (this._trapGainVal < 0.001 && trapTarget === 0) this._trapGainVal = 0;
 
-    // Quiet warm D-Dorian exploration underscore (crossfades smoothly down for portal/trap cues)
-    const exploreDuck = Math.max(0.20, 1 - rawProx * 0.78 - rawTrap * 0.35);
+    // Quiet warm D-Dorian exploration underscore (crossfades smoothly down for portal/trap/boss cues)
+    const exploreDuck = bossActive ? 0.0 : Math.max(0.20, 1 - rawProx * 0.78 - rawTrap * 0.35);
     const exploreTarget = (this.paused || muted || this.musicVolume <= 0)
       ? 0
       : exploreDuck * 0.16 * this.musicVolume;
@@ -309,7 +400,7 @@ export class PortalMusicManager {
 
     const ctx = this.audio?.ctx;
     if (!ctx || ctx.state !== 'running') return;
-    if (this._currentGain <= 0.002 && this._trapGainVal <= 0.002 && this._exploreGainVal <= 0.002 && !this._masterGain) return;
+    if (this._currentGain <= 0.002 && this._trapGainVal <= 0.002 && this._exploreGainVal <= 0.002 && this._bossGainVal <= 0.002 && !this._masterGain) return;
 
     if (!this._ensureGraph(ctx)) return;
 
@@ -317,11 +408,22 @@ export class PortalMusicManager {
       this._masterGain.gain.setTargetAtTime(this._currentGain * 0.24, ctx.currentTime, 0.08);
       this._trapGain.gain.setTargetAtTime(this._trapGainVal * 0.55, ctx.currentTime, 0.08);
       this._exploreGain.gain.setTargetAtTime(this._exploreGainVal * 0.65, ctx.currentTime, 0.12);
+      if (this._bossGain) this._bossGain.gain.setTargetAtTime(this._bossGainVal * 0.75, ctx.currentTime, 0.10);
     } catch {
       return;
     }
 
     if (this.paused || muted) return;
+
+    if (this._bossGainVal > 0.008) {
+      this._bossTimer -= step;
+      if (this._bossTimer <= 0) {
+        this._bossTimer = bossPhase >= 3 ? 0.24 : (bossPhase === 2 ? 0.29 : 0.34);
+        const note = BOSS_OSTINATO[this._bossIdx % BOSS_OSTINATO.length];
+        this._playBossPulse(ctx, note, bossPhase, this._bossIdx);
+        this._bossIdx++;
+      }
+    }
 
     if (this._exploreGainVal > 0.008) {
       this._exploreTimer -= step;
@@ -395,6 +497,14 @@ export class PortalMusicManager {
         // Ignore
       }
       this._exploreGain = null;
+    }
+    if (this._bossGain) {
+      try {
+        this._bossGain.disconnect();
+      } catch {
+        // Ignore
+      }
+      this._bossGain = null;
     }
     this._ctxRef = null;
   }

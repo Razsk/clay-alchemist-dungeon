@@ -258,6 +258,51 @@ const BANTER_BANK = {
     'Sluice wide open! Flame traps hate this one weird trick.',
     'Splash! Nothing beats enchanted municipal plumbing.',
   ],
+  // Floor 10 Finale: The Grand Sovereign Kiln & Kiln-King Krag
+  floor10_start: [
+    'Floor 10 — The Sovereign Kiln! Prepare at the anvil and reclaim my golden relic!',
+    'At last! The royal pottery-throne lies just ahead. Temper your flasks wisely!',
+  ],
+  king_spot: [
+    'WHO dares smudge my porcelain throne?! Guards — roast the bearded intruder!',
+    'Aha! Little Barnaby comes crawling for his shiny teapot! Come and take it!',
+  ],
+  king_glaze_hint: [
+    'Tough porcelain glaze! Those four glowing Corner Keystones must be powering it!',
+    'My flasks bounce off his glaze — shatter those Corner Keystones with Breach [3]!',
+  ],
+  king_keystone_crack: [
+    'MY ROYAL GLAZE! Do you know how long that kiln-bake took?!',
+    'STOP demolishing my throne room! My warranty is VOID!',
+  ],
+  king_phase2: [
+    'ENOUGH! Unleash the alchemical tantrum — guards, grab his potions!',
+    'You cracked my royal enamel! Let’s see how you dance in molten fire and runes!',
+  ],
+  king_backdraft: [
+    'GAAH! Swamp fumes in my royal furnace! MY CROWN IS SINGED!',
+    'A backdraft?! Unfair alchemy! My bellows are coughing smoke!',
+  ],
+  king_phase3: [
+    'MELTDOWN MODE! Catch my bouncing magma orbs, hat-man!',
+    'If my Sovereign Crucible goes down, I’m ricocheting the whole throne at you!',
+  ],
+  king_defeated: [
+    'CROWN TOPPLED! And there it gleams — my stolen Golden Crucible Relic!',
+    'Sovereign Kiln cooled! Now gently press [F] to claim the relic — NO blasting!',
+  ],
+  relic_clean: [
+    'NOT A SINGLE SCRATCH! My priceless Golden Crucible, safe and sound!',
+    'Immaculate recovery! The Pottery Quarter will sing of this day!',
+  ],
+  relic_blasted: [
+    'WAIT — ten floors of goblin mayhem and I VAPORIZED my own golden teapot?!',
+    'Oops! Well… it’s technically recovered. In forty-seven glittering pieces!',
+  ],
+  endless_start: [
+    'Overfired Floor {floor}! The kiln burns hotter than ever — onward!',
+    'Still hungry for mayhem on Floor {floor}? Let’s see how deep the clay goes!',
+  ],
 };
 
 const EVENT_THEMES = {
@@ -303,9 +348,20 @@ const EVENT_THEMES = {
   special_orrery_pulse: 'alchemist',
   special_floodgate_drain: 'alchemist',
   special_floodgate_flood: 'alchemist',
+  floor10_start: 'alchemist',
+  king_spot: 'king',
+  king_glaze_hint: 'alchemist',
+  king_keystone_crack: 'king',
+  king_phase2: 'king',
+  king_backdraft: 'king',
+  king_phase3: 'king',
+  king_defeated: 'alchemist',
+  relic_clean: 'alchemist',
+  relic_blasted: 'alchemist',
+  endless_start: 'alchemist',
 };
 
-const VALID_THEMES = ['alchemist', 'goblin', 'bomber', 'brute', 'thief'];
+const VALID_THEMES = ['alchemist', 'goblin', 'bomber', 'brute', 'thief', 'king'];
 
 const DEFAULT_HEIGHTS = {
   alchemist: 1.55,
@@ -313,10 +369,12 @@ const DEFAULT_HEIGHTS = {
   bomber: 1.20,
   brute: 1.82,
   thief: 1.28,
+  king: 2.65,
 };
 
 const HIGH_PRIORITY_EVENTS = new Set([
   'room_demo', 'thief_killed', 'wall_breach', 'floor_start', 'gas_ignite', 'pentagram_root', 'boss_spot', 'boss_defeated', 'special_kiln_temper', 'special_kiln_ignite', 'special_well_bless', 'special_well_curse', 'special_armory_clean', 'special_armory_blast', 'special_greenhouse_harvest', 'special_greenhouse_scorch', 'special_clockwork_jam', 'special_clockwork_relic', 'special_casino_win', 'special_casino_lose', 'special_orrery_harmonize', 'special_orrery_pulse', 'special_floodgate_drain', 'special_floodgate_flood',
+  'floor10_start', 'king_spot', 'king_glaze_hint', 'king_keystone_crack', 'king_phase2', 'king_backdraft', 'king_phase3', 'king_defeated', 'relic_clean', 'relic_blasted', 'endless_start',
 ]);
 const MAX_ACTIVE_BUBBLES = 4;
 const GLOBAL_COOLDOWN = 1.4;

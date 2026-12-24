@@ -22,6 +22,7 @@ export const MODEL_LIST = [
   'dice_table', 'gold_pile', 'velvet_stool',
   'clay_orrery', 'star_mosaic_tile', 'scroll_pedestal',
   'sluice_gate', 'moss_basin', 'pipe_spout',
+  'boss_kiln_king', 'golden_relic', 'sovereign_anvil', 'throne_banner',
 ];
 
 const TEXTURE_KEYS = [
@@ -305,10 +306,33 @@ export class AssetStore {
           mat.normalScale.set(0.28, 0.28);
         }
       } else if (name.includes('chest_gold_pile')) {
-        mat.color.setHex(0xdba832);
-        mat.roughness = 0.30;
-        mat.metalness = 0.78;
-        mat.envMapIntensity = 1.08;
+        mat.color.setHex(0xeba834);
+        mat.roughness = 0.28;
+        mat.metalness = 0.80;
+        mat.envMapIntensity = 1.12;
+      } else if (name.includes('porcelain_glaze')) {
+        mat.color.setHex(0xeee7d8);
+        mat.roughness = 0.34;
+        mat.metalness = 0.06;
+        mat.envMapIntensity = 0.92;
+        if (this.thumbprintNormal) {
+          mat.normalMap = this.thumbprintNormal;
+          mat.normalScale.set(0.14, 0.14);
+        }
+      } else if (name.includes('porcelain_cobalt')) {
+        mat.color.setHex(0x2d4da6);
+        mat.roughness = 0.36;
+        mat.metalness = 0.08;
+        mat.envMapIntensity = 0.88;
+        if (this.thumbprintNormal) {
+          mat.normalMap = this.thumbprintNormal;
+          mat.normalScale.set(0.14, 0.14);
+        }
+      } else if (name.includes('eye_bead_amber')) {
+        mat.color.setHex(0xffc933);
+        mat.emissive.setHex(0xffa818);
+        mat.emissiveIntensity = 1.85;
+        mat.roughness = 0.14;
       } else if (name.includes('brazier_iron')) {
         mat.color.setHex(0x28282d);
         mat.roughness = 0.58;
