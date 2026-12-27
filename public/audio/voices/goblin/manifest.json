@@ -1,0 +1,112 @@
+{
+  "profile": "goblin",
+  "profile_id": "780bc1c2",
+  "clips": {
+    "sample": {
+      "url": "audio/voices/goblin/sample.ogg",
+      "event": "sample",
+      "index": 0,
+      "text": "Hey! Keep your boots off our shiny clay pots!",
+      "duration_s": 1.99
+    },
+    "goblin_spot_0": {
+      "url": "audio/voices/goblin/goblin_spot_0.ogg",
+      "event": "goblin_spot",
+      "index": 0,
+      "text": "INTRUDER! Get the pointy beard!",
+      "duration_s": 2.59
+    },
+    "goblin_spot_1": {
+      "url": "audio/voices/goblin/goblin_spot_1.ogg",
+      "event": "goblin_spot",
+      "index": 1,
+      "text": "Wizard alert! Hide the shiny pots!",
+      "duration_s": 1.71
+    },
+    "goblin_spot_2": {
+      "url": "audio/voices/goblin/goblin_spot_2.ogg",
+      "event": "goblin_spot",
+      "index": 2,
+      "text": "Hey! He\u2019s melting our floorboards!",
+      "duration_s": 1.71
+    },
+    "goblin_spot_3": {
+      "url": "audio/voices/goblin/goblin_spot_3.ogg",
+      "event": "goblin_spot",
+      "index": 3,
+      "text": "Sound the clay-kazoo! Attack!",
+      "duration_s": 1.58
+    },
+    "goblin_patrol_0": {
+      "url": "audio/voices/goblin/goblin_patrol_0.ogg",
+      "event": "goblin_patrol",
+      "index": 0,
+      "text": "Same corridor, same moss\u2026",
+      "duration_s": 2.06
+    },
+    "goblin_patrol_1": {
+      "url": "audio/voices/goblin/goblin_patrol_1.ogg",
+      "event": "goblin_patrol",
+      "index": 1,
+      "text": "Did I leave the kiln on?",
+      "duration_s": 1.21
+    },
+    "goblin_patrol_2": {
+      "url": "audio/voices/goblin/goblin_patrol_2.ogg",
+      "event": "goblin_patrol",
+      "index": 2,
+      "text": "Left foot, right foot, guard the junk.",
+      "duration_s": 2.29
+    },
+    "goblin_patrol_3": {
+      "url": "audio/voices/goblin/goblin_patrol_3.ogg",
+      "event": "goblin_patrol",
+      "index": 3,
+      "text": "Quiet shift. Bet nothing explodes.",
+      "duration_s": 2.38
+    },
+    "goblin_panic_0": {
+      "url": "audio/voices/goblin/goblin_panic_0.ogg",
+      "event": "goblin_panic",
+      "index": 0,
+      "text": "SCATTER! The roof\u2019s coming down!",
+      "duration_s": 1.97
+    },
+    "goblin_panic_1": {
+      "url": "audio/voices/goblin/goblin_panic_1.ogg",
+      "event": "goblin_panic",
+      "index": 1,
+      "text": "Not the good urns! RUN!",
+      "duration_s": 1.88
+    },
+    "goblin_panic_2": {
+      "url": "audio/voices/goblin/goblin_panic_2.ogg",
+      "event": "goblin_panic",
+      "index": 2,
+      "text": "That\u2019s a BIG flask\u2014leggo, leggo!",
+      "duration_s": 3.49
+    },
+    "goblin_panic_3": {
+      "url": "audio/voices/goblin/goblin_panic_3.ogg",
+      "event": "goblin_panic",
+      "index": 3,
+      "text": "My eyebrows! Save the kegs!",
+      "duration_s": 1.54
+    }
+  },
+  "by_text": {
+    "hey keep your boots off our shiny clay pots": "sample",
+    "intruder get the pointy beard": "goblin_spot_0",
+    "wizard alert hide the shiny pots": "goblin_spot_1",
+    "hey he s melting our floorboards": "goblin_spot_2",
+    "sound the clay kazoo attack": "goblin_spot_3",
+    "same corridor same moss": "goblin_patrol_0",
+    "did i leave the kiln on": "goblin_patrol_1",
+    "left foot right foot guard the junk": "goblin_patrol_2",
+    "quiet shift bet nothing explodes": "goblin_patrol_3",
+    "scatter the roof s coming down": "goblin_panic_0",
+    "not the good urns run": "goblin_panic_1",
+    "that s a big flask leggo leggo": "goblin_panic_2",
+    "my eyebrows save the kegs": "goblin_panic_3"
+  }
+}

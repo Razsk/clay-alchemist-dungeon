@@ -1,0 +1,389 @@
+{
+  "version": 1,
+  "generator": "MOSS-SoundEffect-v2.0 (VoiceStudio)",
+  "generated_at": "2026-12-27T16:49:30Z",
+  "clip_count": 43,
+  "file_count": 55,
+  "clips": {
+    "urn_break": {
+      "files": [
+        "core/urn_break_0.ogg",
+        "core/urn_break_1.ogg",
+        "core/urn_break_2.ogg"
+      ],
+      "group": "core",
+      "gain": 0.85,
+      "pitchJitter": 0.08
+    },
+    "potion_bounce_wall": {
+      "files": [
+        "core/potion_bounce_wall_0.ogg",
+        "core/potion_bounce_wall_1.ogg"
+      ],
+      "group": "core",
+      "gain": 0.72,
+      "pitchJitter": 0.1
+    },
+    "potion_bounce_floor": {
+      "files": [
+        "core/potion_bounce_floor_0.ogg",
+        "core/potion_bounce_floor_1.ogg"
+      ],
+      "group": "core",
+      "gain": 0.65,
+      "pitchJitter": 0.1
+    },
+    "throw": {
+      "files": [
+        "core/throw_0.ogg",
+        "core/throw_1.ogg"
+      ],
+      "group": "core",
+      "gain": 0.72,
+      "pitchJitter": 0.08
+    },
+    "chest_clasp": {
+      "files": [
+        "core/chest_clasp.ogg"
+      ],
+      "group": "core",
+      "gain": 0.82,
+      "pitchJitter": 0.04
+    },
+    "ember_blast": {
+      "files": [
+        "core/ember_blast_0.ogg",
+        "core/ember_blast_1.ogg"
+      ],
+      "group": "core",
+      "gain": 0.88,
+      "pitchJitter": 0.07
+    },
+    "cluster_pop": {
+      "files": [
+        "core/cluster_pop.ogg"
+      ],
+      "group": "core",
+      "gain": 0.85,
+      "pitchJitter": 0.06
+    },
+    "breach_boom": {
+      "files": [
+        "core/breach_boom_0.ogg",
+        "core/breach_boom_1.ogg"
+      ],
+      "group": "core",
+      "gain": 0.92,
+      "pitchJitter": 0.05
+    },
+    "gas_hiss": {
+      "files": [
+        "core/gas_hiss.ogg"
+      ],
+      "group": "core",
+      "gain": 0.78,
+      "pitchJitter": 0.05
+    },
+    "gas_ignite": {
+      "files": [
+        "core/gas_ignite.ogg"
+      ],
+      "group": "core",
+      "gain": 0.9,
+      "pitchJitter": 0.05
+    },
+    "explosion": {
+      "files": [
+        "core/explosion_0.ogg",
+        "core/explosion_1.ogg"
+      ],
+      "group": "core",
+      "gain": 0.88,
+      "pitchJitter": 0.06
+    },
+    "room_collapse": {
+      "files": [
+        "core/room_collapse.ogg"
+      ],
+      "group": "core",
+      "gain": 0.95,
+      "pitchJitter": 0.03
+    },
+    "trap_snap": {
+      "files": [
+        "core/trap_snap_0.ogg",
+        "core/trap_snap_1.ogg"
+      ],
+      "group": "core",
+      "gain": 0.85,
+      "pitchJitter": 0.06
+    },
+    "flame_jet": {
+      "files": [
+        "core/flame_jet.ogg"
+      ],
+      "group": "core",
+      "gain": 0.8,
+      "pitchJitter": 0.05
+    },
+    "goo_squelch": {
+      "files": [
+        "core/goo_squelch_0.ogg",
+        "core/goo_squelch_1.ogg"
+      ],
+      "group": "core",
+      "gain": 0.75,
+      "pitchJitter": 0.08
+    },
+    "goo_crust": {
+      "files": [
+        "core/goo_crust.ogg"
+      ],
+      "group": "core",
+      "gain": 0.78,
+      "pitchJitter": 0.06
+    },
+    "pentagram_trap": {
+      "files": [
+        "core/pentagram_trap.ogg"
+      ],
+      "group": "core",
+      "gain": 0.82,
+      "pitchJitter": 0.04
+    },
+    "craft_brew": {
+      "files": [
+        "core/craft_brew.ogg"
+      ],
+      "group": "core",
+      "gain": 0.82,
+      "pitchJitter": 0.04
+    },
+    "reagent_pickup": {
+      "files": [
+        "core/reagent_pickup_0.ogg",
+        "core/reagent_pickup_1.ogg"
+      ],
+      "group": "core",
+      "gain": 0.74,
+      "pitchJitter": 0.07
+    },
+    "kiln_temper": {
+      "files": [
+        "special/kiln_temper.ogg"
+      ],
+      "group": "special",
+      "gain": 0.86,
+      "pitchJitter": 0.04,
+      "room": "master_kiln"
+    },
+    "kiln_grate_blast": {
+      "files": [
+        "special/kiln_grate_blast.ogg"
+      ],
+      "group": "special",
+      "gain": 0.92,
+      "pitchJitter": 0.04,
+      "room": "master_kiln"
+    },
+    "well_toss_splash": {
+      "files": [
+        "special/well_toss_splash.ogg"
+      ],
+      "group": "special",
+      "gain": 0.82,
+      "pitchJitter": 0.05,
+      "room": "wishing_well"
+    },
+    "well_bless": {
+      "files": [
+        "special/well_bless.ogg"
+      ],
+      "group": "special",
+      "gain": 0.82,
+      "pitchJitter": 0.03,
+      "room": "wishing_well"
+    },
+    "well_curse": {
+      "files": [
+        "special/well_curse.ogg"
+      ],
+      "group": "special",
+      "gain": 0.85,
+      "pitchJitter": 0.04,
+      "room": "wishing_well"
+    },
+    "armory_rack_claim": {
+      "files": [
+        "special/armory_rack_claim.ogg"
+      ],
+      "group": "special",
+      "gain": 0.84,
+      "pitchJitter": 0.04,
+      "room": "goblin_armory"
+    },
+    "armory_crate_boom": {
+      "files": [
+        "special/armory_crate_boom.ogg"
+      ],
+      "group": "special",
+      "gain": 0.9,
+      "pitchJitter": 0.05,
+      "room": "goblin_armory"
+    },
+    "greenhouse_harvest": {
+      "files": [
+        "special/greenhouse_harvest.ogg"
+      ],
+      "group": "special",
+      "gain": 0.8,
+      "pitchJitter": 0.06,
+      "room": "apothecary_greenhouse"
+    },
+    "greenhouse_belljar_break": {
+      "files": [
+        "special/greenhouse_belljar_break.ogg"
+      ],
+      "group": "special",
+      "gain": 0.84,
+      "pitchJitter": 0.07,
+      "room": "apothecary_greenhouse"
+    },
+    "greenhouse_scorch": {
+      "files": [
+        "special/greenhouse_scorch.ogg"
+      ],
+      "group": "special",
+      "gain": 0.82,
+      "pitchJitter": 0.05,
+      "room": "apothecary_greenhouse"
+    },
+    "clock_wind_telegraph": {
+      "files": [
+        "special/clock_wind_telegraph.ogg"
+      ],
+      "group": "special",
+      "gain": 0.8,
+      "pitchJitter": 0.04,
+      "room": "clockwork_chamber"
+    },
+    "clock_gear_pulse": {
+      "files": [
+        "special/clock_gear_pulse.ogg"
+      ],
+      "group": "special",
+      "gain": 0.86,
+      "pitchJitter": 0.04,
+      "room": "clockwork_chamber"
+    },
+    "clock_jam": {
+      "files": [
+        "special/clock_jam.ogg"
+      ],
+      "group": "special",
+      "gain": 0.88,
+      "pitchJitter": 0.04,
+      "room": "clockwork_chamber"
+    },
+    "clock_relic_claim": {
+      "files": [
+        "special/clock_relic_claim.ogg"
+      ],
+      "group": "special",
+      "gain": 0.84,
+      "pitchJitter": 0.03,
+      "room": "clockwork_chamber"
+    },
+    "casino_dice_roll": {
+      "files": [
+        "special/casino_dice_roll.ogg"
+      ],
+      "group": "special",
+      "gain": 0.84,
+      "pitchJitter": 0.06,
+      "room": "goblin_casino"
+    },
+    "casino_jackpot": {
+      "files": [
+        "special/casino_jackpot.ogg"
+      ],
+      "group": "special",
+      "gain": 0.88,
+      "pitchJitter": 0.03,
+      "room": "goblin_casino"
+    },
+    "casino_stool_smash": {
+      "files": [
+        "special/casino_stool_smash.ogg"
+      ],
+      "group": "special",
+      "gain": 0.82,
+      "pitchJitter": 0.07,
+      "room": "goblin_casino"
+    },
+    "orrery_telegraph": {
+      "files": [
+        "special/orrery_telegraph.ogg"
+      ],
+      "group": "special",
+      "gain": 0.78,
+      "pitchJitter": 0.04,
+      "room": "shattered_orrery"
+    },
+    "orrery_astral_wave": {
+      "files": [
+        "special/orrery_astral_wave.ogg"
+      ],
+      "group": "special",
+      "gain": 0.86,
+      "pitchJitter": 0.04,
+      "room": "shattered_orrery"
+    },
+    "orrery_crystal_shatter": {
+      "files": [
+        "special/orrery_crystal_shatter_0.ogg",
+        "special/orrery_crystal_shatter_1.ogg"
+      ],
+      "group": "special",
+      "gain": 0.84,
+      "pitchJitter": 0.03,
+      "room": "shattered_orrery"
+    },
+    "orrery_harmonize": {
+      "files": [
+        "special/orrery_harmonize.ogg"
+      ],
+      "group": "special",
+      "gain": 0.88,
+      "pitchJitter": 0.02,
+      "room": "shattered_orrery"
+    },
+    "floodgate_valve_turn": {
+      "files": [
+        "special/floodgate_valve_turn.ogg"
+      ],
+      "group": "special",
+      "gain": 0.85,
+      "pitchJitter": 0.05,
+      "room": "sunken_floodgate"
+    },
+    "floodgate_drain": {
+      "files": [
+        "special/floodgate_drain.ogg"
+      ],
+      "group": "special",
+      "gain": 0.84,
+      "pitchJitter": 0.04,
+      "room": "sunken_floodgate"
+    },
+    "floodgate_flood": {
+      "files": [
+        "special/floodgate_flood.ogg"
+      ],
+      "group": "special",
+      "gain": 0.84,
+      "pitchJitter": 0.04,
+      "room": "sunken_floodgate"
+    }
+  }
+}

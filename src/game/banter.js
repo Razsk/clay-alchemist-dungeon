@@ -448,21 +448,26 @@ export class BanterManager {
     return DEFAULT_HEIGHTS[theme] ?? 1.4;
   }
 
-  _pickLine(eventKey, context = {}) {
-    if (context.text) return String(context.text);
+  _pickLineEntry(eventKey, context = {}) {
+    if (context.text) return { text: String(context.text), index: -1 };
     const lines = BANTER_BANK[eventKey];
-    if (!lines || !lines.length) return '';
+    if (!lines || !lines.length) return { text: '', index: -1 };
     const last = this._lastLineByEvent.get(eventKey);
-    let choice = lines[Math.floor(Math.random() * lines.length)];
+    let idx = Math.floor(Math.random() * lines.length);
+    let choice = lines[idx];
     if (lines.length > 1 && choice === last) {
-      const idx = lines.indexOf(choice);
-      choice = lines[(idx + 1 + Math.floor(Math.random() * (lines.length - 1))) % lines.length];
+      idx = (idx + 1 + Math.floor(Math.random() * (lines.length - 1))) % lines.length;
+      choice = lines[idx];
     }
     this._lastLineByEvent.set(eventKey, choice);
     if (context.floor != null) {
       choice = choice.replace(/\{floor\}/g, String(context.floor));
     }
-    return choice;
+    return { text: choice, index: idx };
+  }
+
+  _pickLine(eventKey, context = {}) {
+    return this._pickLineEntry(eventKey, context).text;
   }
 
   say(speakerObj, text, theme = 'alchemist', opts = {}) {
@@ -519,7 +524,8 @@ export class BanterManager {
       const voiceProfile = opts.voiceProfile || validTheme;
       const priority = Number.isFinite(opts.priority) ? opts.priority : (HIGH_PRIORITY_EVENTS.has(opts.eventKey) ? 3 : 1);
       const speakerId = opts.speakerId ?? speakerObj?.speakerId ?? speakerObj?.id ?? null;
-      this.voice.speak(cleanText, voiceProfile, { priority, onEnd: opts.onEnd, speakerId });
+      const clipKey = opts.clipKey || null;
+      this.voice.speak(cleanText, voiceProfile, { priority, onEnd: opts.onEnd, speakerId, clipKey });
     }
 
     return true;
@@ -551,11 +557,13 @@ export class BanterManager {
       else if (speakerObj?.type === 'goblin_bomber') theme = 'bomber';
     }
 
-    const line = this._pickLine(eventKey, context);
+    const { text: line, index: lineIndex } = this._pickLineEntry(eventKey, context);
     if (!line) return false;
 
+    const clipKey = lineIndex >= 0 ? `${eventKey}_${lineIndex}` : null;
     const ok = this.say(speakerObj, line, theme, {
       eventKey,
+      clipKey,
       priority: isHigh ? 3 : 1,
       voiceProfile: context.voiceProfile || theme,
       speakerId: context.speakerId ?? speakerObj?.speakerId ?? speakerObj?.id ?? null,

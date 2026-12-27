@@ -54,6 +54,35 @@ const VOICE_PROFILES = {
 
 const PROFILE_ORDER = ['alchemist', 'goblin', 'bomber', 'brute', 'thief', 'king', 'narrator'];
 
+const STUDIO_CLIP_MANIFESTS = {
+  alchemist: 'audio/voices/alchemist/manifest.json',
+  goblin: 'audio/voices/goblin/manifest.json',
+  bomber: 'audio/voices/bomber/manifest.json',
+  brute: 'audio/voices/brute/manifest.json',
+  thief: 'audio/voices/thief/manifest.json',
+  king: 'audio/voices/king/manifest.json',
+  narrator: 'audio/voices/narrator/manifest.json',
+};
+
+function normalizeClipText(text) {
+  return String(text || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[\u2019\u2018]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/[\u2014\u2013\u2026]/g, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function resolveAssetUrl(relPath) {
+  const base = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || './';
+  const cleanBase = base.endsWith('/') ? base : `${base}/`;
+  const cleanRel = String(relPath || '').replace(/^\/+/, '');
+  return `${cleanBase}${cleanRel}`;
+}
+
 function scoreVoiceQuality(v) {
   let score = 0;
   const name = v?.name || '';
@@ -100,7 +129,43 @@ export class VoiceManager {
     this._noiseBuf = null;
     this._glottalWave = null;
     this._glottalCtx = null;
+    this._clipBanks = {};
+    this._activeAudio = null;
     this._initVoices();
+    this._loadClipManifests();
+  }
+
+  _loadClipManifests() {
+    if (typeof fetch !== 'function') return;
+    for (const [role, relPath] of Object.entries(STUDIO_CLIP_MANIFESTS)) {
+      const url = resolveAssetUrl(relPath);
+      fetch(url)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data && data.clips) {
+            this._clipBanks[role] = data;
+          }
+        })
+        .catch(() => {
+          // Graceful fallback to OS TTS / mumble if manifest is absent
+        });
+    }
+  }
+
+  _findStudioClip(roleKey, cleanText, clipKey) {
+    const bank = this._clipBanks[roleKey];
+    if (!bank || !bank.clips) return null;
+    if (clipKey && bank.clips[clipKey]) {
+      return bank.clips[clipKey];
+    }
+    if (bank.by_text) {
+      const norm = normalizeClipText(cleanText);
+      const matchedKey = bank.by_text[norm];
+      if (matchedKey && bank.clips[matchedKey]) {
+        return bank.clips[matchedKey];
+      }
+    }
+    return null;
   }
 
   _initVoices() {
@@ -190,6 +255,13 @@ export class VoiceManager {
   setVolume(v) {
     const num = Number(v);
     this.volume = Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 0;
+    if (this._activeAudio) {
+      try {
+        this._activeAudio.volume = this.volume;
+      } catch {
+        // Ignore audio element volume errors
+      }
+    }
   }
 
   isSpeaking() {
@@ -211,7 +283,7 @@ export class VoiceManager {
   previewVoice(role = 'alchemist') {
     const key = VOICE_PROFILES[role] ? role : 'alchemist';
     const line = VOICE_PROFILES[key].sampleLine;
-    return this.speak(line, key, { priority: 5 });
+    return this.speak(line, key, { priority: 5, clipKey: STUDIO_CLIP_MANIFESTS[key] ? 'sample' : null });
   }
 
   _clearTimers() {
@@ -237,6 +309,17 @@ export class VoiceManager {
     this._active = false;
     this._activePriority = -Infinity;
     this._activeOnEnd = null;
+    if (this._activeAudio) {
+      try {
+        this._activeAudio.onended = null;
+        this._activeAudio.onerror = null;
+        this._activeAudio.pause();
+        this._activeAudio.currentTime = 0;
+      } catch {
+        // Ignore media stop quirks
+      }
+      this._activeAudio = null;
+    }
     if (this._synth) {
       try {
         this._synth.cancel();
@@ -298,45 +381,85 @@ export class VoiceManager {
       this._playMumble(cleanText, spec, token, speakerJitter);
     };
 
-    if (this._synth && typeof SpeechSynthesisUtterance !== 'undefined') {
-      try {
-        const utter = new SpeechSynthesisUtterance(cleanText);
-        const chosenVoice = this._voiceByProfile[roleKey] || this._selectedVoice;
-        utter.pitch = Math.max(0.55, Math.min(1.65, spec.pitch + speakerJitter));
-        utter.rate = spec.rate;
-        utter.volume = Math.max(0, Math.min(1, this.volume));
-        utter.lang = chosenVoice?.lang || 'en-US';
-        if (chosenVoice) utter.voice = chosenVoice;
+    const startFallbackTts = () => {
+      if (token !== this._activeToken) return;
+      if (this._synth && typeof SpeechSynthesisUtterance !== 'undefined') {
+        try {
+          const utter = new SpeechSynthesisUtterance(cleanText);
+          const chosenVoice = this._voiceByProfile[roleKey] || this._selectedVoice;
+          utter.pitch = Math.max(0.55, Math.min(1.65, spec.pitch + speakerJitter));
+          utter.rate = spec.rate;
+          utter.volume = Math.max(0, Math.min(1, this.volume));
+          utter.lang = chosenVoice?.lang || 'en-US';
+          if (chosenVoice) utter.voice = chosenVoice;
 
-        utter.onstart = () => {
-          if (token !== this._activeToken) return;
-          ttsStarted = true;
-          if (this._ttsProbeTimer !== null) {
-            clearTimeout(this._ttsProbeTimer);
+          utter.onstart = () => {
+            if (token !== this._activeToken) return;
+            ttsStarted = true;
+            if (this._ttsProbeTimer !== null) {
+              clearTimeout(this._ttsProbeTimer);
+              this._ttsProbeTimer = null;
+            }
+          };
+          utter.onend = () => finish();
+          utter.onerror = () => {
+            if (token !== this._activeToken) return;
+            if (!ttsStarted) startMumble();
+          };
+
+          this._synth.speak(utter);
+
+          this._ttsProbeTimer = setTimeout(() => {
             this._ttsProbeTimer = null;
-          }
-        };
-        utter.onend = () => finish();
-        utter.onerror = () => {
-          if (token !== this._activeToken) return;
-          if (!ttsStarted) startMumble();
-        };
-
-        this._synth.speak(utter);
-
-        this._ttsProbeTimer = setTimeout(() => {
-          this._ttsProbeTimer = null;
-          if (token === this._activeToken && !ttsStarted) {
-            startMumble();
-          }
-        }, 170);
-      } catch {
+            if (token === this._activeToken && !ttsStarted) {
+              startMumble();
+            }
+          }, 170);
+        } catch {
+          startMumble();
+        }
+      } else {
         startMumble();
       }
-    } else {
-      startMumble();
+    };
+
+    // Prefer pre-rendered VoiceStudio audio clips when available for this role
+    const studioClip = this._findStudioClip(roleKey, cleanText, opts.clipKey);
+    if (studioClip && typeof Audio !== 'undefined') {
+      try {
+        if (studioClip.duration_s && this._fallbackTimer !== null) {
+          clearTimeout(this._fallbackTimer);
+          this._fallbackTimer = setTimeout(finish, Math.max(2200, Math.ceil(studioClip.duration_s * 1000) + 1800));
+        }
+        const audioEl = new Audio(resolveAssetUrl(studioClip.url));
+        audioEl.volume = Math.max(0, Math.min(1, this.volume));
+        this._activeAudio = audioEl;
+
+        let clipFailed = false;
+        const onClipFailure = () => {
+          if (clipFailed || token !== this._activeToken) return;
+          clipFailed = true;
+          if (this._activeAudio === audioEl) this._activeAudio = null;
+          startFallbackTts();
+        };
+
+        audioEl.onended = () => {
+          if (this._activeAudio === audioEl) this._activeAudio = null;
+          finish();
+        };
+        audioEl.onerror = onClipFailure;
+
+        const playPromise = audioEl.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(onClipFailure);
+        }
+        return true;
+      } catch {
+        // Fall through to OS TTS / mumble
+      }
     }
 
+    startFallbackTts();
     return true;
   }
 

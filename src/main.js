@@ -170,8 +170,9 @@ const dashPill = document.getElementById('dash-pill');
 const dashFill = document.getElementById('dash-fill');
 const dashKbd = document.getElementById('dash-kbd');
 const throwModePill = document.getElementById('throw-mode-pill');
+const btnModeLob = document.getElementById('btn-mode-lob');
+const btnModeBounce = document.getElementById('btn-mode-bounce');
 const throwModeKbd = document.getElementById('throw-mode-kbd');
-const throwModeLabel = document.getElementById('throw-mode-label');
 const throwModeSub = document.getElementById('throw-mode-sub');
 const potionCycleHint = document.getElementById('potion-cycle-hint');
 const compassHint = document.getElementById('compass-hint');
@@ -768,15 +769,22 @@ function syncThrowModeUi() {
     throwModePill.classList.toggle('is-bounce', isBounce);
     throwModePill.title = isGp
       ? (isBounce
-        ? 'Throw Mode: Bouncing (RT Bounce • LT Lob • B toggle)'
-        : 'Throw Mode: Standard Lob (RT Lob • LT Bounce • B toggle)')
+        ? 'Bounce Mode Active (RT Bounce • LT Lob • Press B to toggle)'
+        : 'Arc Lob Mode Active (RT Lob • LT Bounce • Press B to toggle)')
       : (isBounce
-        ? 'Throw Mode: Bouncing (LMB / MMB Bounce • Click pill to switch to Lob)'
-        : 'Throw Mode: Standard Lob (LMB Lob • MMB Bounce • Click pill to switch)');
+        ? 'Bounce Mode Active — Quick Right-Click, press B, or click Arc Lob to switch'
+        : 'Arc Lob Mode Active — Quick Right-Click, press B, or click Bounce to switch');
   }
-  if (throwModeKbd) throwModeKbd.textContent = isGp ? 'B' : 'MMB';
-  if (throwModeLabel) throwModeLabel.textContent = isBounce ? 'Bounce' : 'Lob';
-  if (throwModeSub) throwModeSub.textContent = isBounce ? 'Floor Ricochet' : 'Arc Throw';
+  if (btnModeLob) {
+    btnModeLob.classList.toggle('active', !isBounce);
+    btnModeLob.setAttribute('aria-pressed', String(!isBounce));
+  }
+  if (btnModeBounce) {
+    btnModeBounce.classList.toggle('active', isBounce);
+    btnModeBounce.setAttribute('aria-pressed', String(isBounce));
+  }
+  if (throwModeKbd) throwModeKbd.textContent = isGp ? 'B' : 'RMB';
+  if (throwModeSub) throwModeSub.textContent = isGp ? 'Press B to switch' : 'Tap or B to switch';
 }
 
 function syncControllerUi() {
@@ -1230,7 +1238,10 @@ function showAlchemyPreview(recipeId, fallbackSlug = 'potion_ember') {
   rp.mountTo(alchemy3dStage);
   rp.showSlug(slug);
   if (alchemyPreviewTitle && r) alchemyPreviewTitle.textContent = r.name;
-  if (alchemyPreviewDesc && r) alchemyPreviewDesc.textContent = r.desc;
+  if (alchemyPreviewDesc && r) {
+    const st = getRecipeStatus(r);
+    alchemyPreviewDesc.textContent = st.ok ? r.desc : `${r.desc} (${st.reasonText})`;
+  }
 }
 
 function showMaterialPreview(slug) {
@@ -1624,16 +1635,35 @@ function closeSettings() {
   syncUiBlocked();
 }
 
-function canAffordRecipeCost(cost) {
+const REAGENT_DISPLAY_NAMES = {
+  sulfur: 'Sulfur',
+  moss: 'Glow-Moss',
+  iron: 'Iron Scrap',
+  aether: 'Aether Shard',
+  gold: 'Gold',
+};
+
+function getRecipeStatus(rec) {
+  if (!rec) return { ok: false, reasonKind: 'missing', reasonText: 'Unknown recipe' };
   const r = entities.player?.reagents || {};
-  for (const [k, amt] of Object.entries(cost || {})) {
-    if (k === 'gold') {
-      if ((entities.stats?.coins || 0) < amt) return false;
-    } else if ((r[k] || 0) < amt) {
-      return false;
+  const coins = Number(entities.stats?.coins || 0);
+  if (rec.id === 'overcharge' && entities.player?.overcharged) {
+    return { ok: false, reasonKind: 'already_overcharged', reasonText: 'Already active on this floor' };
+  }
+  if (rec.id === 'heal_elixir' && entities.player?.carriedHeal && entities.player.hp >= entities.player.maxHp) {
+    return { ok: false, reasonKind: 'heal_full', reasonText: 'Full VIT & Elixir already pocketed' };
+  }
+  const missing = [];
+  for (const [k, amt] of Object.entries(rec.cost || {})) {
+    const have = k === 'gold' ? coins : Number(r[k] || 0);
+    if (have < amt) {
+      missing.push(`${amt - have} ${REAGENT_DISPLAY_NAMES[k] || k} (${have}/${amt})`);
     }
   }
-  return true;
+  if (missing.length > 0) {
+    return { ok: false, reasonKind: 'missing', reasonText: `Missing: ${missing.join(', ')}` };
+  }
+  return { ok: true, reasonKind: 'ok', reasonText: 'Ready to craft' };
 }
 
 function syncAlchemyInventory() {
@@ -1662,11 +1692,11 @@ function syncAlchemyInventory() {
     const id = btn.dataset.recipe;
     const rec = recipeMap.get(id);
     if (!rec) continue;
-    let affordable = canAffordRecipeCost(rec.cost);
-    if (id === 'overcharge' && entities.player?.overcharged) affordable = false;
-    if (id === 'heal_elixir' && entities.player?.carriedHeal && entities.player.hp >= entities.player.maxHp) affordable = false;
-    btn.setAttribute('aria-disabled', String(!affordable));
-    btn.classList.toggle('cant-afford', !affordable);
+    const status = getRecipeStatus(rec);
+    btn.setAttribute('aria-disabled', String(!status.ok));
+    btn.classList.toggle('cant-afford', status.reasonKind === 'missing');
+    btn.classList.toggle('already-active', status.reasonKind === 'already_overcharged' || status.reasonKind === 'heal_full');
+    btn.title = status.ok ? `${rec.name} — Click to craft` : `${rec.name} — ${status.reasonText}`;
   }
 }
 
@@ -1933,9 +1963,18 @@ controls.onMinimapToggle = () => {
   minimap.toggle();
   audio.playUiClick?.();
 };
-controls.onThrowModeChange = () => {
+controls.onThrowModeChange = (mode) => {
+  if (activeMutators.ricochet_only && mode !== 'bounce') {
+    controls.throwMode = 'bounce';
+    syncThrowModeUi();
+    if (started && !gameOver) showToast('Ricochet Only Mutator Active — Bounce Mode Locked!');
+    return;
+  }
   audio.playUiClick?.();
   syncThrowModeUi();
+  if (started && !gameOver && !paused) {
+    showToast(mode === 'bounce' ? 'BOUNCE MODE • Potions ricochet off walls!' : 'ARC LOB MODE • Potions lob over cover!');
+  }
 };
 controls.onInputModeChange = (mode, connected, name) => {
   syncControllerUi();
@@ -1998,6 +2037,24 @@ wardSlot?.addEventListener('click', () => {
   if (controls.uiBlocked) return;
   audio.unlock();
   if (entities.useWardKit?.()) updateHud(true);
+});
+
+btnModeLob?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (controls.uiBlocked) return;
+  if (activeMutators.ricochet_only) {
+    showToast('Ricochet Only Mutator Active — Bounce Mode Locked!');
+    return;
+  }
+  audio.unlock();
+  controls.setThrowMode?.('lob');
+});
+
+btnModeBounce?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (controls.uiBlocked) return;
+  audio.unlock();
+  controls.setThrowMode?.('bounce');
 });
 
 throwModePill?.addEventListener('click', () => {
@@ -2067,13 +2124,17 @@ for (const btn of recipeBtnEls) {
     showAlchemyPreview(rId, slug);
   });
   btn.addEventListener('click', () => {
+    syncAlchemyInventory();
+    const rec = recipeMap.get(rId);
+    const status = getRecipeStatus(rec);
     showAlchemyPreview(rId, slug);
-    if (btn.getAttribute('aria-disabled') === 'true') {
+    if (!status.ok) {
       audio.playPotionCooldownDenied?.();
       return;
     }
     entities.craftRecipe?.(rId, activeAlchemyStation);
     syncAlchemyInventory();
+    showAlchemyPreview(rId, slug);
     updateHud(true);
   });
 }
@@ -2923,6 +2984,10 @@ function animate(now) {
     : 0;
   music.setPaused(introActive || gameOver || !started);
   music.update(rawDt, distToPortal, nearestTrap, activeBossPhase);
+  const ambState = (entities.player && entities.specialRooms?.getAmbienceState)
+    ? entities.specialRooms.getAmbienceState(entities.player.x, entities.player.z)
+    : null;
+  audio.updateSpecialAmbience?.(ambState?.id || null, ambState?.intensity || 0, introActive || gameOver || !started);
   if (!portalBanterPlayed && started && !gameOver && !introActive && distToPortal < 12.5) {
     portalBanterPlayed = true;
     banter.trigger('portal_near', entities.player);

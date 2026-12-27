@@ -1,0 +1,74 @@
+{
+  "profile": "narrator",
+  "profile_id": "ef957f48",
+  "clips": {
+    "sample": {
+      "url": "audio/voices/narrator/sample.ogg",
+      "text": "Welcome back to the terracotta kiln, young alchemist.",
+      "duration_s": 3.22
+    },
+    "intro_0": {
+      "url": "audio/voices/narrator/intro_0.ogg",
+      "text": "Deep beneath the pottery quarter, Alchemist Barnaby fires his wildest elixirs\u2014until goblin powder-raiders made off with his golden relics.",
+      "duration_s": 8.23
+    },
+    "intro_1": {
+      "url": "audio/voices/narrator/intro_1.ogg",
+      "text": "Hurl Breach Mortars at glowing cracked walls to uncover secret vaults, or shatter a room\u2019s Keystone Pillar to bring the whole chamber crashing down!",
+      "duration_s": 9.33
+    },
+    "intro_2": {
+      "url": "audio/voices/narrator/intro_2.ogg",
+      "text": "Slip up to treasure chests and press [F] to pop the brass latch for full loot. Blasting them open spills half the sparkle!",
+      "duration_s": 6.87
+    },
+    "intro_3": {
+      "url": "audio/voices/narrator/intro_3.ogg",
+      "text": "Dodge spike plates, bake goo with Ember, snuff flame vents with Gas [4], break Pentagrams with Ward Kits [6], and catch the Lone Goblin Thief!",
+      "duration_s": 8.49
+    },
+    "epilogue_clean_0": {
+      "url": "audio/voices/narrator/epilogue_clean_0.ogg",
+      "text": "With a thunderous clatter of porcelain and brass, Kiln-King Krag\u2019s gilded throne toppled into a sparkling mound of royal shards.",
+      "duration_s": 7.26
+    },
+    "epilogue_clean_1": {
+      "url": "audio/voices/narrator/epilogue_clean_1.ogg",
+      "text": "Barnaby lifted his Golden Crucible Relic without a single scorch mark\u2014a triumph of precision alchemy over goblin chaos.",
+      "duration_s": 7.02
+    },
+    "epilogue_clean_2": {
+      "url": "audio/voices/narrator/epilogue_clean_2.ogg",
+      "text": "Back above ground, the great kilns burned bright again. Yet far below Floor 10, an even hotter Overfired cavern still hums\u2026",
+      "duration_s": 7.79
+    },
+    "epilogue_blasted_0": {
+      "url": "audio/voices/narrator/epilogue_blasted_0.ogg",
+      "text": "Kiln-King Krag\u2019s porcelain mech shattered in a glorious multi-wave detonation that rattled every shelf in the Pottery Quarter.",
+      "duration_s": 7.36
+    },
+    "epilogue_blasted_1": {
+      "url": "audio/voices/narrator/epilogue_blasted_1.ogg",
+      "text": "In the heat of celebration, Barnaby accidentally blasted his own Golden Crucible into forty-seven glittering souvenirs. Mostly intact!",
+      "duration_s": 8.15
+    },
+    "epilogue_blasted_2": {
+      "url": "audio/voices/narrator/epilogue_blasted_2.ogg",
+      "text": "The guild voted unanimously to name him Grand Demolitionist\u2014and strictly forbid him from brewing indoors ever again.",
+      "duration_s": 6.49
+    }
+  },
+  "by_text": {
+    "welcome back to the terracotta kiln young alchemist": "sample",
+    "deep beneath the pottery quarter alchemist barnaby fires his wildest elixirs until goblin powder raiders made off with his golden relics": "intro_0",
+    "hurl breach mortars at glowing cracked walls to uncover secret vaults or shatter a room s keystone pillar to bring the whole chamber crashing down": "intro_1",
+    "slip up to treasure chests and press f to pop the brass latch for full loot blasting them open spills half the sparkle": "intro_2",
+    "dodge spike plates bake goo with ember snuff flame vents with gas 4 break pentagrams with ward kits 6 and catch the lone goblin thief": "intro_3",
+    "with a thunderous clatter of porcelain and brass kiln king krag s gilded throne toppled into a sparkling mound of royal shards": "epilogue_clean_0",
+    "barnaby lifted his golden crucible relic without a single scorch mark a triumph of precision alchemy over goblin chaos": "epilogue_clean_1",
+    "back above ground the great kilns burned bright again yet far below floor 10 an even hotter overfired cavern still hums": "epilogue_clean_2",
+    "kiln king krag s porcelain mech shattered in a glorious multi wave detonation that rattled every shelf in the pottery quarter": "epilogue_blasted_0",
+    "in the heat of celebration barnaby accidentally blasted his own golden crucible into forty seven glittering souvenirs mostly intact": "epilogue_blasted_1",
+    "the guild voted unanimously to name him grand demolitionist and strictly forbid him from brewing indoors ever again": "epilogue_blasted_2"
+  }
+}

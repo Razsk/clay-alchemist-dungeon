@@ -1,0 +1,1262 @@
+{
+  "profile": "alchemist",
+  "profile_id": "7f787816",
+  "clips": {
+    "sample": {
+      "url": "audio/voices/alchemist/sample.ogg",
+      "event": "sample",
+      "index": 0,
+      "text": "Careful with that breach flask \u2014 freshly brewed and very opinionated!",
+      "duration_s": 4.06
+    },
+    "floor_start_0": {
+      "url": "audio/voices/alchemist/floor_start_0.ogg",
+      "event": "floor_start",
+      "index": 0,
+      "text": "Fresh clay, fresh mayhem. Mind the kiln cracks!",
+      "duration_s": 2.89
+    },
+    "floor_start_1": {
+      "url": "audio/voices/alchemist/floor_start_1.ogg",
+      "event": "floor_start",
+      "index": 1,
+      "text": "Floor {floor}! Smells like sulfur and poor masonry.",
+      "duration_s": 3.21
+    },
+    "floor_start_2": {
+      "url": "audio/voices/alchemist/floor_start_2.ogg",
+      "event": "floor_start",
+      "index": 2,
+      "text": "Time to turn ancient pottery into profitable rubble.",
+      "duration_s": 3.0
+    },
+    "floor_start_3": {
+      "url": "audio/voices/alchemist/floor_start_3.ogg",
+      "event": "floor_start",
+      "index": 3,
+      "text": "Keep the brew warm and the fuses shorter!",
+      "duration_s": 2.23
+    },
+    "wall_breach_0": {
+      "url": "audio/voices/alchemist/wall_breach_0.ogg",
+      "event": "wall_breach",
+      "index": 0,
+      "text": "Ooh, hollow mortar! My favorite kind of door.",
+      "duration_s": 2.54
+    },
+    "wall_breach_1": {
+      "url": "audio/voices/alchemist/wall_breach_1.ogg",
+      "event": "wall_breach",
+      "index": 1,
+      "text": "Knock knock \u2014 it\u2019s a breach flask!",
+      "duration_s": 2.49
+    },
+    "wall_breach_2": {
+      "url": "audio/voices/alchemist/wall_breach_2.ogg",
+      "event": "wall_breach",
+      "index": 2,
+      "text": "Secret vault spotted! Nobody tell the building inspector.",
+      "duration_s": 3.36
+    },
+    "wall_breach_3": {
+      "url": "audio/voices/alchemist/wall_breach_3.ogg",
+      "event": "wall_breach",
+      "index": 3,
+      "text": "One pinch of purple boom, and voil\u00e0 \u2014 a skylight!",
+      "duration_s": 3.32
+    },
+    "room_demo_0": {
+      "url": "audio/voices/alchemist/room_demo_0.ogg",
+      "event": "room_demo",
+      "index": 0,
+      "text": "Timber! Er\u2026 terracotta! Mind your hat!",
+      "duration_s": 2.17
+    },
+    "room_demo_1": {
+      "url": "audio/voices/alchemist/room_demo_1.ogg",
+      "event": "room_demo",
+      "index": 1,
+      "text": "I call that \"open-concept alchemy\"!",
+      "duration_s": 2.06
+    },
+    "room_demo_2": {
+      "url": "audio/voices/alchemist/room_demo_2.ogg",
+      "event": "room_demo",
+      "index": 2,
+      "text": "WHOOSH! That chamber had it coming!",
+      "duration_s": 2.34
+    },
+    "room_demo_3": {
+      "url": "audio/voices/alchemist/room_demo_3.ogg",
+      "event": "room_demo",
+      "index": 3,
+      "text": "Now THAT is how you remodel a dungeon!",
+      "duration_s": 3.46
+    },
+    "chest_clean_0": {
+      "url": "audio/voices/alchemist/chest_clean_0.ogg",
+      "event": "chest_clean",
+      "index": 0,
+      "text": "Gentle clasp, full stash. Proper gentleman\u2019s alchemy!",
+      "duration_s": 3.27
+    },
+    "chest_clean_1": {
+      "url": "audio/voices/alchemist/chest_clean_1.ogg",
+      "event": "chest_clean",
+      "index": 1,
+      "text": "Not a single coin singed. Splendid!",
+      "duration_s": 2.26
+    },
+    "chest_clean_2": {
+      "url": "audio/voices/alchemist/chest_clean_2.ogg",
+      "event": "chest_clean",
+      "index": 2,
+      "text": "Aha! Preserved in mint clay condition!",
+      "duration_s": 2.22
+    },
+    "chest_clean_3": {
+      "url": "audio/voices/alchemist/chest_clean_3.ogg",
+      "event": "chest_clean",
+      "index": 3,
+      "text": "Why blow it up when a brass latch works?",
+      "duration_s": 2.25
+    },
+    "chest_blast_0": {
+      "url": "audio/voices/alchemist/chest_blast_0.ogg",
+      "event": "chest_blast",
+      "index": 0,
+      "text": "Oops\u2014too much boom, half the sparkle!",
+      "duration_s": 2.28
+    },
+    "chest_blast_1": {
+      "url": "audio/voices/alchemist/chest_blast_1.ogg",
+      "event": "chest_blast",
+      "index": 1,
+      "text": "Well, it\u2019s open\u2026 mostly into dust.",
+      "duration_s": 1.86
+    },
+    "chest_blast_2": {
+      "url": "audio/voices/alchemist/chest_blast_2.ogg",
+      "event": "chest_blast",
+      "index": 2,
+      "text": "Note to self: try the latch next time.",
+      "duration_s": 2.22
+    },
+    "chest_blast_3": {
+      "url": "audio/voices/alchemist/chest_blast_3.ogg",
+      "event": "chest_blast",
+      "index": 3,
+      "text": "Crispy loot! Only mildly vaporized.",
+      "duration_s": 2.05
+    },
+    "heal_drink_0": {
+      "url": "audio/voices/alchemist/heal_drink_0.ogg",
+      "event": "heal_drink",
+      "index": 0,
+      "text": "Mmm, rose-petal ceramic fizz. Right as rain!",
+      "duration_s": 3.22
+    },
+    "heal_drink_1": {
+      "url": "audio/voices/alchemist/heal_drink_1.ogg",
+      "event": "heal_drink",
+      "index": 1,
+      "text": "Back together! Not even a hairline crack left.",
+      "duration_s": 3.23
+    },
+    "heal_drink_2": {
+      "url": "audio/voices/alchemist/heal_drink_2.ogg",
+      "event": "heal_drink",
+      "index": 2,
+      "text": "Ah, vintage healing clay. Delicious!",
+      "duration_s": 2.68
+    },
+    "heal_drink_3": {
+      "url": "audio/voices/alchemist/heal_drink_3.ogg",
+      "event": "heal_drink",
+      "index": 3,
+      "text": "Good as newly fired!",
+      "duration_s": 1.28
+    },
+    "heal_pocket_0": {
+      "url": "audio/voices/alchemist/heal_pocket_0.ogg",
+      "event": "heal_pocket",
+      "index": 0,
+      "text": "Already patched up\u2014saving this elixir for later!",
+      "duration_s": 2.94
+    },
+    "heal_pocket_1": {
+      "url": "audio/voices/alchemist/heal_pocket_1.ogg",
+      "event": "heal_pocket",
+      "index": 1,
+      "text": "One shiny rose-vial tucked snugly in the satchel.",
+      "duration_s": 3.02
+    },
+    "heal_pocket_2": {
+      "url": "audio/voices/alchemist/heal_pocket_2.ogg",
+      "event": "heal_pocket",
+      "index": 2,
+      "text": "Keep it corked until the goblins get spicy.",
+      "duration_s": 2.35
+    },
+    "heal_pocket_3": {
+      "url": "audio/voices/alchemist/heal_pocket_3.ogg",
+      "event": "heal_pocket",
+      "index": 3,
+      "text": "A spare mend-flask! Smart wizard.",
+      "duration_s": 2.06
+    },
+    "trap_hit_0": {
+      "url": "audio/voices/alchemist/trap_hit_0.ogg",
+      "event": "trap_hit",
+      "index": 0,
+      "text": "YOWCH! Who left floor-teeth in the hallway?!",
+      "duration_s": 2.82
+    },
+    "trap_hit_1": {
+      "url": "audio/voices/alchemist/trap_hit_1.ogg",
+      "event": "trap_hit",
+      "index": 1,
+      "text": "Hot boots! Hot boots! HOT BOOTS!"
+    },
+    "trap_hit_2": {
+      "url": "audio/voices/alchemist/trap_hit_2.ogg",
+      "event": "trap_hit",
+      "index": 2,
+      "text": "My poor clay toes! Watch the tiles!"
+    },
+    "trap_hit_3": {
+      "url": "audio/voices/alchemist/trap_hit_3.ogg",
+      "event": "trap_hit",
+      "index": 3,
+      "text": "Oof! That stung right through the glaze.",
+      "duration_s": 2.23
+    },
+    "thief_killed_0": {
+      "url": "audio/voices/alchemist/thief_killed_0.ogg",
+      "event": "thief_killed",
+      "index": 0,
+      "text": "Payday! Every last coin accounted for!",
+      "duration_s": 2.05
+    },
+    "thief_killed_1": {
+      "url": "audio/voices/alchemist/thief_killed_1.ogg",
+      "event": "thief_killed",
+      "index": 1,
+      "text": "Ha! Dropped the whole glistening fortune!",
+      "duration_s": 2.51
+    },
+    "thief_killed_2": {
+      "url": "audio/voices/alchemist/thief_killed_2.ogg",
+      "event": "thief_killed",
+      "index": 2,
+      "text": "Thank you kindly for holding my gold!",
+      "duration_s": 1.96
+    },
+    "thief_killed_3": {
+      "url": "audio/voices/alchemist/thief_killed_3.ogg",
+      "event": "thief_killed",
+      "index": 3,
+      "text": "Case closed \u2014 jacket pocketed!",
+      "duration_s": 2.49
+    },
+    "multi_kill_0": {
+      "url": "audio/voices/alchemist/multi_kill_0.ogg",
+      "event": "multi_kill",
+      "index": 0,
+      "text": "A tidy bouquet of kabooms!",
+      "duration_s": 1.79
+    },
+    "multi_kill_1": {
+      "url": "audio/voices/alchemist/multi_kill_1.ogg",
+      "event": "multi_kill",
+      "index": 1,
+      "text": "Two\u2026 three\u2026 kiln-tastic combo!",
+      "duration_s": 1.95
+    },
+    "multi_kill_2": {
+      "url": "audio/voices/alchemist/multi_kill_2.ogg",
+      "event": "multi_kill",
+      "index": 2,
+      "text": "Sweep the board! Encore!",
+      "duration_s": 1.65
+    },
+    "multi_kill_3": {
+      "url": "audio/voices/alchemist/multi_kill_3.ogg",
+      "event": "multi_kill",
+      "index": 3,
+      "text": "Boom goes the goblin choir!",
+      "duration_s": 1.62
+    },
+    "friendly_fire_0": {
+      "url": "audio/voices/alchemist/friendly_fire_0.ogg",
+      "event": "friendly_fire",
+      "index": 0,
+      "text": "BLAST! Note to self: stand FURTHER back!",
+      "duration_s": 4.09
+    },
+    "friendly_fire_1": {
+      "url": "audio/voices/alchemist/friendly_fire_1.ogg",
+      "event": "friendly_fire",
+      "index": 1,
+      "text": "Ack\u2014singed my own glorious beard!",
+      "duration_s": 1.99
+    },
+    "friendly_fire_2": {
+      "url": "audio/voices/alchemist/friendly_fire_2.ogg",
+      "event": "friendly_fire",
+      "index": 2,
+      "text": "Whoops! Forgot the safety radius again.",
+      "duration_s": 2.17
+    },
+    "friendly_fire_3": {
+      "url": "audio/voices/alchemist/friendly_fire_3.ogg",
+      "event": "friendly_fire",
+      "index": 3,
+      "text": "Self-toasted alchemist! Not the recipe!",
+      "duration_s": 2.37
+    },
+    "pentagram_root_0": {
+      "url": "audio/voices/alchemist/pentagram_root_0.ogg",
+      "event": "pentagram_root",
+      "index": 0,
+      "text": "Gah! My boots are glued by rude runes!",
+      "duration_s": 2.18
+    },
+    "pentagram_root_1": {
+      "url": "audio/voices/alchemist/pentagram_root_1.ogg",
+      "event": "pentagram_root",
+      "index": 1,
+      "text": "Can\u2019t move a toe \u2014 good thing my throwing arm works!",
+      "duration_s": 2.82
+    },
+    "pentagram_root_2": {
+      "url": "audio/voices/alchemist/pentagram_root_2.ogg",
+      "event": "pentagram_root",
+      "index": 2,
+      "text": "Stupid glowing geometry! Hold still, goblins!",
+      "duration_s": 2.7
+    },
+    "pentagram_root_3": {
+      "url": "audio/voices/alchemist/pentagram_root_3.ogg",
+      "event": "pentagram_root",
+      "index": 3,
+      "text": "Five seconds of staring at menacing stars!",
+      "duration_s": 2.64
+    },
+    "gas_cloud_0": {
+      "url": "audio/voices/alchemist/gas_cloud_0.ogg",
+      "event": "gas_cloud",
+      "index": 0,
+      "text": "Phew! Smells like pickled kiln socks!",
+      "duration_s": 2.16
+    },
+    "gas_cloud_1": {
+      "url": "audio/voices/alchemist/gas_cloud_1.ogg",
+      "event": "gas_cloud",
+      "index": 1,
+      "text": "Hold your breath\u2014and definitely skip the sparks!",
+      "duration_s": 2.75
+    },
+    "gas_cloud_2": {
+      "url": "audio/voices/alchemist/gas_cloud_2.ogg",
+      "event": "gas_cloud",
+      "index": 2,
+      "text": "Lovely green fog! Mind the open flames.",
+      "duration_s": 2.37
+    },
+    "gas_cloud_3": {
+      "url": "audio/voices/alchemist/gas_cloud_3.ogg",
+      "event": "gas_cloud",
+      "index": 3,
+      "text": "Aromatic chaos in a corked bottle!",
+      "duration_s": 1.97
+    },
+    "gas_ignite_0": {
+      "url": "audio/voices/alchemist/gas_ignite_0.ogg",
+      "event": "gas_ignite",
+      "index": 0,
+      "text": "FOOOM! That fog had a temper!",
+      "duration_s": 2.45
+    },
+    "gas_ignite_1": {
+      "url": "audio/voices/alchemist/gas_ignite_1.ogg",
+      "event": "gas_ignite",
+      "index": 1,
+      "text": "And THAT is why we keep sparks away from fumes!",
+      "duration_s": 3.93
+    },
+    "gas_ignite_2": {
+      "url": "audio/voices/alchemist/gas_ignite_2.ogg",
+      "event": "gas_ignite",
+      "index": 2,
+      "text": "Spectacular fireball! Zero eyebrows remaining.",
+      "duration_s": 2.61
+    },
+    "gas_ignite_3": {
+      "url": "audio/voices/alchemist/gas_ignite_3.ogg",
+      "event": "gas_ignite",
+      "index": 3,
+      "text": "Double alchemy! Gas plus flame equals fireworks!",
+      "duration_s": 2.52
+    },
+    "alchemy_craft_0": {
+      "url": "audio/voices/alchemist/alchemy_craft_0.ogg",
+      "event": "alchemy_craft",
+      "index": 0,
+      "text": "Stir, fizz, cork \u2014 good as studio-new!",
+      "duration_s": 3.09
+    },
+    "alchemy_craft_1": {
+      "url": "audio/voices/alchemist/alchemy_craft_1.ogg",
+      "event": "alchemy_craft",
+      "index": 1,
+      "text": "Fresh from the workbench! Handle recklessly.",
+      "duration_s": 2.41
+    },
+    "alchemy_craft_2": {
+      "url": "audio/voices/alchemist/alchemy_craft_2.ogg",
+      "event": "alchemy_craft",
+      "index": 2,
+      "text": "Crystal, moss, and a dash of elbow grease!",
+      "duration_s": 2.48
+    },
+    "alchemy_craft_3": {
+      "url": "audio/voices/alchemist/alchemy_craft_3.ogg",
+      "event": "alchemy_craft",
+      "index": 3,
+      "text": "Refilled the satchel! Back to controlled mayhem.",
+      "duration_s": 2.69
+    },
+    "trap_disarm_0": {
+      "url": "audio/voices/alchemist/trap_disarm_0.ogg",
+      "event": "trap_disarm",
+      "index": 0,
+      "text": "Click! One fewer rude floor surprise.",
+      "duration_s": 2.33
+    },
+    "trap_disarm_1": {
+      "url": "audio/voices/alchemist/trap_disarm_1.ogg",
+      "event": "trap_disarm",
+      "index": 1,
+      "text": "Warded shut! Smooth sailing ahead.",
+      "duration_s": 2.13
+    },
+    "trap_disarm_2": {
+      "url": "audio/voices/alchemist/trap_disarm_2.ogg",
+      "event": "trap_disarm",
+      "index": 2,
+      "text": "Hah! Outsmarted a slab of stone.",
+      "duration_s": 1.99
+    },
+    "trap_disarm_3": {
+      "url": "audio/voices/alchemist/trap_disarm_3.ogg",
+      "event": "trap_disarm",
+      "index": 3,
+      "text": "Trap tamed \u2014 spotless craftsmanship!",
+      "duration_s": 3.13
+    },
+    "wall_bounce_0": {
+      "url": "audio/voices/alchemist/wall_bounce_0.ogg",
+      "event": "wall_bounce",
+      "index": 0,
+      "text": "Bank shot off the brickwork!",
+      "duration_s": 1.67
+    },
+    "wall_bounce_1": {
+      "url": "audio/voices/alchemist/wall_bounce_1.ogg",
+      "event": "wall_bounce",
+      "index": 1,
+      "text": "Geometry! Wait till it lands around the corner.",
+      "duration_s": 2.39
+    },
+    "wall_bounce_2": {
+      "url": "audio/voices/alchemist/wall_bounce_2.ogg",
+      "event": "wall_bounce",
+      "index": 2,
+      "text": "Boing! Always mind the stone ricochet.",
+      "duration_s": 2.25
+    },
+    "wall_bounce_3": {
+      "url": "audio/voices/alchemist/wall_bounce_3.ogg",
+      "event": "wall_bounce",
+      "index": 3,
+      "text": "Corner-pocket potion delivery!",
+      "duration_s": 2.02
+    },
+    "portal_near_0": {
+      "url": "audio/voices/alchemist/portal_near_0.ogg",
+      "event": "portal_near",
+      "index": 0,
+      "text": "Listen\u2026 that sanctum hums like singing glass.",
+      "duration_s": 3.38
+    },
+    "portal_near_1": {
+      "url": "audio/voices/alchemist/portal_near_1.ogg",
+      "event": "portal_near",
+      "index": 1,
+      "text": "The portal calls! Ready for the next floor?",
+      "duration_s": 2.68
+    },
+    "portal_near_2": {
+      "url": "audio/voices/alchemist/portal_near_2.ogg",
+      "event": "portal_near",
+      "index": 2,
+      "text": "Warm glow ahead \u2014 the descent awaits!",
+      "duration_s": 3.16
+    },
+    "portal_near_3": {
+      "url": "audio/voices/alchemist/portal_near_3.ogg",
+      "event": "portal_near",
+      "index": 3,
+      "text": "Oooh, hear those chimes? Almost through!",
+      "duration_s": 3.03
+    },
+    "boss_spot_0": {
+      "url": "audio/voices/alchemist/boss_spot_0.ogg",
+      "event": "boss_spot",
+      "index": 0,
+      "text": "WHOA \u2014 that kiln has legs and very big fists!",
+      "duration_s": 3.48
+    },
+    "boss_spot_1": {
+      "url": "audio/voices/alchemist/boss_spot_1.ogg",
+      "event": "boss_spot",
+      "index": 1,
+      "text": "Meet the Kiln Overseer! Keep moving and lob big!",
+      "duration_s": 2.84
+    },
+    "boss_spot_2": {
+      "url": "audio/voices/alchemist/boss_spot_2.ogg",
+      "event": "boss_spot",
+      "index": 2,
+      "text": "By the fired heavens, it\u2019s a walking furnace!",
+      "duration_s": 2.5
+    },
+    "boss_spot_3": {
+      "url": "audio/voices/alchemist/boss_spot_3.ogg",
+      "event": "boss_spot",
+      "index": 3,
+      "text": "Heavy armor, hot temper. Mind the ground slam!",
+      "duration_s": 2.64
+    },
+    "boss_defeated_0": {
+      "url": "audio/voices/alchemist/boss_defeated_0.ogg",
+      "event": "boss_defeated",
+      "index": 0,
+      "text": "KILN COOLED! What a glorious pile of priceless shards!",
+      "duration_s": 3.54
+    },
+    "boss_defeated_1": {
+      "url": "audio/voices/alchemist/boss_defeated_1.ogg",
+      "event": "boss_defeated",
+      "index": 1,
+      "text": "Timber \u2014 er, terracotta avalanche! The Overseer is down!",
+      "duration_s": 3.23
+    },
+    "boss_defeated_2": {
+      "url": "audio/voices/alchemist/boss_defeated_2.ogg",
+      "event": "boss_defeated",
+      "index": 2,
+      "text": "Out-baked and out-blasted! Shower me in reagents!",
+      "duration_s": 2.9
+    },
+    "boss_defeated_3": {
+      "url": "audio/voices/alchemist/boss_defeated_3.ogg",
+      "event": "boss_defeated",
+      "index": 3,
+      "text": "Now that\u2019s what I call retiring a furnace!",
+      "duration_s": 2.46
+    },
+    "special_kiln_temper_0": {
+      "url": "audio/voices/alchemist/special_kiln_temper_0.ogg",
+      "event": "special_kiln_temper",
+      "index": 0,
+      "text": "Fresh glaze, hotter heart \u2014 those flasks sing now!",
+      "duration_s": 3.78
+    },
+    "special_kiln_temper_1": {
+      "url": "audio/voices/alchemist/special_kiln_temper_1.ogg",
+      "event": "special_kiln_temper",
+      "index": 1,
+      "text": "Proper kiln work! Feel that crisp ceramic bite.",
+      "duration_s": 2.67
+    },
+    "special_kiln_temper_2": {
+      "url": "audio/voices/alchemist/special_kiln_temper_2.ogg",
+      "event": "special_kiln_temper",
+      "index": 2,
+      "text": "Tempered to perfection! Let\u2019s test it on a goblin.",
+      "duration_s": 3.19
+    },
+    "special_kiln_temper_3": {
+      "url": "audio/voices/alchemist/special_kiln_temper_3.ogg",
+      "event": "special_kiln_temper",
+      "index": 3,
+      "text": "Hoo-hoo! Master craftsmanship right there.",
+      "duration_s": 2.79
+    },
+    "special_kiln_ignite_0": {
+      "url": "audio/voices/alchemist/special_kiln_ignite_0.ogg",
+      "event": "special_kiln_ignite",
+      "index": 0,
+      "text": "WHOA! Gas in the kiln flue \u2014 pure glittering genius!",
+      "duration_s": 4.28
+    },
+    "special_kiln_ignite_1": {
+      "url": "audio/voices/alchemist/special_kiln_ignite_1.ogg",
+      "event": "special_kiln_ignite",
+      "index": 1,
+      "text": "Slag grate blown clean off! Free iron and aether!",
+      "duration_s": 2.77
+    },
+    "special_kiln_ignite_2": {
+      "url": "audio/voices/alchemist/special_kiln_ignite_2.ogg",
+      "event": "special_kiln_ignite",
+      "index": 2,
+      "text": "Ha! Never feed a furnace swamp gas unless you want treasure!",
+      "duration_s": 3.4
+    },
+    "special_kiln_ignite_3": {
+      "url": "audio/voices/alchemist/special_kiln_ignite_3.ogg",
+      "event": "special_kiln_ignite",
+      "index": 3,
+      "text": "Now THAT is how you clean a chimney!",
+      "duration_s": 3.26
+    },
+    "special_well_bless_0": {
+      "url": "audio/voices/alchemist/special_well_bless_0.ogg",
+      "event": "special_well_bless",
+      "index": 0,
+      "text": "Sparkling water and suspiciously generous magic!",
+      "duration_s": 3.09
+    },
+    "special_well_bless_1": {
+      "url": "audio/voices/alchemist/special_well_bless_1.ogg",
+      "event": "special_well_bless",
+      "index": 1,
+      "text": "Best fifteen gold I ever chucked down a hole!",
+      "duration_s": 2.48
+    },
+    "special_well_bless_2": {
+      "url": "audio/voices/alchemist/special_well_bless_2.ogg",
+      "event": "special_well_bless",
+      "index": 2,
+      "text": "The well approves of reckless alchemists!",
+      "duration_s": 2.29
+    },
+    "special_well_bless_3": {
+      "url": "audio/voices/alchemist/special_well_bless_3.ogg",
+      "event": "special_well_bless",
+      "index": 3,
+      "text": "Hoo-hoo! Fresh blessings from the mossy depths!",
+      "duration_s": 2.89
+    },
+    "special_well_curse_0": {
+      "url": "audio/voices/alchemist/special_well_curse_0.ogg",
+      "event": "special_well_curse",
+      "index": 0,
+      "text": "A cheeky curse?! At least it threw coins first!",
+      "duration_s": 2.65
+    },
+    "special_well_curse_1": {
+      "url": "audio/voices/alchemist/special_well_curse_1.ogg",
+      "event": "special_well_curse",
+      "index": 1,
+      "text": "Well, that escalated splashily \u2014 incoming goblins!",
+      "duration_s": 3.36
+    },
+    "special_well_curse_2": {
+      "url": "audio/voices/alchemist/special_well_curse_2.ogg",
+      "event": "special_well_curse",
+      "index": 2,
+      "text": "Never trust a giggling bucket of glowing water!",
+      "duration_s": 2.58
+    },
+    "special_well_curse_3": {
+      "url": "audio/voices/alchemist/special_well_curse_3.ogg",
+      "event": "special_well_curse",
+      "index": 3,
+      "text": "Two free goblins and a pocket of gold. Deal!",
+      "duration_s": 2.62
+    },
+    "special_armory_clean_0": {
+      "url": "audio/voices/alchemist/special_armory_clean_0.ogg",
+      "event": "special_armory_clean",
+      "index": 0,
+      "text": "Untouched powder crates and a shiny ward kit! Immaculate!",
+      "duration_s": 3.41
+    },
+    "special_armory_clean_1": {
+      "url": "audio/voices/alchemist/special_armory_clean_1.ogg",
+      "event": "special_armory_clean",
+      "index": 1,
+      "text": "Not a single spark near the stash \u2014 goblin logistics wept.",
+      "duration_s": 3.87
+    },
+    "special_armory_clean_2": {
+      "url": "audio/voices/alchemist/special_armory_clean_2.ogg",
+      "event": "special_armory_clean",
+      "index": 2,
+      "text": "Intact armory bonus! Proper delicate alchemy.",
+      "duration_s": 2.87
+    },
+    "special_armory_clean_3": {
+      "url": "audio/voices/alchemist/special_armory_clean_3.ogg",
+      "event": "special_armory_clean",
+      "index": 3,
+      "text": "Ward kit, iron, and gold \u2014 clean sweep!",
+      "duration_s": 3.15
+    },
+    "special_armory_blast_0": {
+      "url": "audio/voices/alchemist/special_armory_blast_0.ogg",
+      "event": "special_armory_blast",
+      "index": 0,
+      "text": "KA-BLAM! Well, there goes the goblin defense budget!",
+      "duration_s": 3.49
+    },
+    "special_armory_blast_1": {
+      "url": "audio/voices/alchemist/special_armory_blast_1.ogg",
+      "event": "special_armory_blast",
+      "index": 1,
+      "text": "Scorched stash, free sulfur \u2014 I call that a fair trade!",
+      "duration_s": 3.51
+    },
+    "special_armory_blast_2": {
+      "url": "audio/voices/alchemist/special_armory_blast_2.ogg",
+      "event": "special_armory_blast",
+      "index": 2,
+      "text": "Oops, chain reaction! Mind the flying helmet.",
+      "duration_s": 2.55
+    },
+    "special_armory_blast_3": {
+      "url": "audio/voices/alchemist/special_armory_blast_3.ogg",
+      "event": "special_armory_blast",
+      "index": 3,
+      "text": "Who stacks blasting powder right beside the clubs?!",
+      "duration_s": 2.73
+    },
+    "special_greenhouse_harvest_0": {
+      "url": "audio/voices/alchemist/special_greenhouse_harvest_0.ogg",
+      "event": "special_greenhouse_harvest",
+      "index": 0,
+      "text": "Lush glow-moss and fresh sulfur \u2014 straight to the satchel!",
+      "duration_s": 3.44
+    },
+    "special_greenhouse_harvest_1": {
+      "url": "audio/voices/alchemist/special_greenhouse_harvest_1.ogg",
+      "event": "special_greenhouse_harvest",
+      "index": 1,
+      "text": "Gardening with gentle hands! A rare occasion for me.",
+      "duration_s": 2.95
+    },
+    "special_greenhouse_harvest_2": {
+      "url": "audio/voices/alchemist/special_greenhouse_harvest_2.ogg",
+      "event": "special_greenhouse_harvest",
+      "index": 2,
+      "text": "Smells like damp clay and dazzling alchemy!",
+      "duration_s": 2.58
+    },
+    "special_greenhouse_harvest_3": {
+      "url": "audio/voices/alchemist/special_greenhouse_harvest_3.ogg",
+      "event": "special_greenhouse_harvest",
+      "index": 3,
+      "text": "Harvested crisp and un-singed!",
+      "duration_s": 2.15
+    },
+    "special_greenhouse_scorch_0": {
+      "url": "audio/voices/alchemist/special_greenhouse_scorch_0.ogg",
+      "event": "special_greenhouse_scorch",
+      "index": 0,
+      "text": "Oops! Roasted the herb garden into crispy kiln-salad!",
+      "duration_s": 3.27
+    },
+    "special_greenhouse_scorch_1": {
+      "url": "audio/voices/alchemist/special_greenhouse_scorch_1.ogg",
+      "event": "special_greenhouse_scorch",
+      "index": 1,
+      "text": "Ember flasks and delicate ferns do NOT mix!",
+      "duration_s": 4.06
+    },
+    "special_greenhouse_scorch_2": {
+      "url": "audio/voices/alchemist/special_greenhouse_scorch_2.ogg",
+      "event": "special_greenhouse_scorch",
+      "index": 2,
+      "text": "Well\u2026 at least the soot smells faintly minty.",
+      "duration_s": 2.58
+    },
+    "special_greenhouse_scorch_3": {
+      "url": "audio/voices/alchemist/special_greenhouse_scorch_3.ogg",
+      "event": "special_greenhouse_scorch",
+      "index": 3,
+      "text": "Note to self: skip the fireball in the greenhouse!",
+      "duration_s": 3.03
+    },
+    "special_clockwork_jam_0": {
+      "url": "audio/voices/alchemist/special_clockwork_jam_0.ogg",
+      "event": "special_clockwork_jam",
+      "index": 0,
+      "text": "CLUNK! Silence at last \u2014 take that, ticking obelisk!",
+      "duration_s": 3.83
+    },
+    "special_clockwork_jam_1": {
+      "url": "audio/voices/alchemist/special_clockwork_jam_1.ogg",
+      "event": "special_clockwork_jam",
+      "index": 1,
+      "text": "Jam one brass cog and the whole room politely naps!",
+      "duration_s": 3.17
+    },
+    "special_clockwork_jam_2": {
+      "url": "audio/voices/alchemist/special_clockwork_jam_2.ogg",
+      "event": "special_clockwork_jam",
+      "index": 2,
+      "text": "Precision sabotage! My favorite clockwork repair.",
+      "duration_s": 3.23
+    },
+    "special_clockwork_jam_3": {
+      "url": "audio/voices/alchemist/special_clockwork_jam_3.ogg",
+      "event": "special_clockwork_jam",
+      "index": 3,
+      "text": "Stopped on the chime! Smooth sailing across the gears.",
+      "duration_s": 3.12
+    },
+    "special_clockwork_relic_0": {
+      "url": "audio/voices/alchemist/special_clockwork_relic_0.ogg",
+      "event": "special_clockwork_relic",
+      "index": 0,
+      "text": "A gilded clockwork heart! Plus extra bounce in my boots!",
+      "duration_s": 3.13
+    },
+    "special_clockwork_relic_1": {
+      "url": "audio/voices/alchemist/special_clockwork_relic_1.ogg",
+      "event": "special_clockwork_relic",
+      "index": 1,
+      "text": "Tick-tock treasure! Feeling sturdier already!",
+      "duration_s": 2.54
+    },
+    "special_clockwork_relic_2": {
+      "url": "audio/voices/alchemist/special_clockwork_relic_2.ogg",
+      "event": "special_clockwork_relic",
+      "index": 2,
+      "text": "Max vitality AND spare flasks \u2014 marvelous craftsmanship!",
+      "duration_s": 5.9
+    },
+    "special_clockwork_relic_3": {
+      "url": "audio/voices/alchemist/special_clockwork_relic_3.ogg",
+      "event": "special_clockwork_relic",
+      "index": 3,
+      "text": "Shiny relic pocketed! The pendulum approves.",
+      "duration_s": 2.57
+    },
+    "special_casino_win_0": {
+      "url": "audio/voices/alchemist/special_casino_win_0.ogg",
+      "event": "special_casino_win",
+      "index": 0,
+      "text": "JACKPOT! Somebody fetch a bigger clay satchel!",
+      "duration_s": 2.82
+    },
+    "special_casino_win_1": {
+      "url": "audio/voices/alchemist/special_casino_win_1.ogg",
+      "event": "special_casino_win",
+      "index": 1,
+      "text": "Golden sixes! House rules just lost to alchemy!",
+      "duration_s": 2.79
+    },
+    "special_casino_win_2": {
+      "url": "audio/voices/alchemist/special_casino_win_2.ogg",
+      "event": "special_casino_win",
+      "index": 2,
+      "text": "Coins raining like spring hail \u2014 oh, I love dice!",
+      "duration_s": 3.28
+    },
+    "special_casino_win_3": {
+      "url": "audio/voices/alchemist/special_casino_win_3.ogg",
+      "event": "special_casino_win",
+      "index": 3,
+      "text": "Cha-ching! Never doubt a lucky wizard\u2019s wrist!",
+      "duration_s": 2.58
+    },
+    "special_casino_lose_0": {
+      "url": "audio/voices/alchemist/special_casino_lose_0.ogg",
+      "event": "special_casino_lose",
+      "index": 0,
+      "text": "Snake eyes?! Who loaded these clay cubes?!",
+      "duration_s": 2.56
+    },
+    "special_casino_lose_1": {
+      "url": "audio/voices/alchemist/special_casino_lose_1.ogg",
+      "event": "special_casino_lose",
+      "index": 1,
+      "text": "Ah, the house sends its loudest green bouncers!",
+      "duration_s": 2.55
+    },
+    "special_casino_lose_2": {
+      "url": "audio/voices/alchemist/special_casino_lose_2.ogg",
+      "event": "special_casino_lose",
+      "index": 2,
+      "text": "Gambled twenty gold and won two grumpy goblins!",
+      "duration_s": 2.83
+    },
+    "special_casino_lose_3": {
+      "url": "audio/voices/alchemist/special_casino_lose_3.ogg",
+      "event": "special_casino_lose",
+      "index": 3,
+      "text": "Note to self: bring weighted flasks next time!",
+      "duration_s": 2.7
+    },
+    "special_orrery_harmonize_0": {
+      "url": "audio/voices/alchemist/special_orrery_harmonize_0.ogg",
+      "event": "special_orrery_harmonize",
+      "index": 0,
+      "text": "CHIME! Stars aligned, Kiln Overcharged, and two shiny aether shards!",
+      "duration_s": 4.5
+    },
+    "special_orrery_harmonize_1": {
+      "url": "audio/voices/alchemist/special_orrery_harmonize_1.ogg",
+      "event": "special_orrery_harmonize",
+      "index": 1,
+      "text": "Harmony through selective demolition \u2014 my favorite thesis!",
+      "duration_s": 4.14
+    },
+    "special_orrery_harmonize_2": {
+      "url": "audio/voices/alchemist/special_orrery_harmonize_2.ogg",
+      "event": "special_orrery_harmonize",
+      "index": 2,
+      "text": "Hush now, spinny brass spheres! Thank you for the power boost!",
+      "duration_s": 3.78
+    },
+    "special_orrery_harmonize_3": {
+      "url": "audio/voices/alchemist/special_orrery_harmonize_3.ogg",
+      "event": "special_orrery_harmonize",
+      "index": 3,
+      "text": "Orrery tuned to perfection! Mind the extra-large explosions!",
+      "duration_s": 3.51
+    },
+    "special_orrery_pulse_0": {
+      "url": "audio/voices/alchemist/special_orrery_pulse_0.ogg",
+      "event": "special_orrery_pulse",
+      "index": 0,
+      "text": "ZAP! Should\u2019ve hopped inside the scroll circle!",
+      "duration_s": 3.04
+    },
+    "special_orrery_pulse_1": {
+      "url": "audio/voices/alchemist/special_orrery_pulse_1.ogg",
+      "event": "special_orrery_pulse",
+      "index": 1,
+      "text": "Rude planet-rings gluing my boots down!",
+      "duration_s": 2.2
+    },
+    "special_orrery_pulse_2": {
+      "url": "audio/voices/alchemist/special_orrery_pulse_2.ogg",
+      "event": "special_orrery_pulse",
+      "index": 2,
+      "text": "Time to shatter those humming purple crystals!",
+      "duration_s": 2.51
+    },
+    "special_orrery_pulse_3": {
+      "url": "audio/voices/alchemist/special_orrery_pulse_3.ogg",
+      "event": "special_orrery_pulse",
+      "index": 3,
+      "text": "Note to self: glowing cyan circle = safe boots!",
+      "duration_s": 3.01
+    },
+    "special_floodgate_drain_0": {
+      "url": "audio/voices/alchemist/special_floodgate_drain_0.ogg",
+      "event": "special_floodgate_drain",
+      "index": 0,
+      "text": "GLUG-GLUG! Sunken treasure peeking through the moss!",
+      "duration_s": 3.21
+    },
+    "special_floodgate_drain_1": {
+      "url": "audio/voices/alchemist/special_floodgate_drain_1.ogg",
+      "event": "special_floodgate_drain",
+      "index": 1,
+      "text": "Drain the basin, nab the iron, and watch the gas sparks!",
+      "duration_s": 3.17
+    },
+    "special_floodgate_drain_2": {
+      "url": "audio/voices/alchemist/special_floodgate_drain_2.ogg",
+      "event": "special_floodgate_drain",
+      "index": 2,
+      "text": "Plumbing and alchemy \u2014 two proud pillars of wizardry!",
+      "duration_s": 3.36
+    },
+    "special_floodgate_drain_3": {
+      "url": "audio/voices/alchemist/special_floodgate_drain_3.ogg",
+      "event": "special_floodgate_drain",
+      "index": 3,
+      "text": "One crank of brass and look at that dry treasure bed!",
+      "duration_s": 2.76
+    },
+    "special_floodgate_flood_0": {
+      "url": "audio/voices/alchemist/special_floodgate_flood_0.ogg",
+      "event": "special_floodgate_flood",
+      "index": 0,
+      "text": "WHOOSH! Take a cold bath, fiery kiln vents!",
+      "duration_s": 2.93
+    },
+    "special_floodgate_flood_1": {
+      "url": "audio/voices/alchemist/special_floodgate_flood_1.ogg",
+      "event": "special_floodgate_flood",
+      "index": 1,
+      "text": "Back to canal mode \u2014 cool toes and fresh turquoise sheen.",
+      "duration_s": 3.65
+    },
+    "special_floodgate_flood_2": {
+      "url": "audio/voices/alchemist/special_floodgate_flood_2.ogg",
+      "event": "special_floodgate_flood",
+      "index": 2,
+      "text": "Sluice wide open! Flame traps hate this one weird trick.",
+      "duration_s": 3.05
+    },
+    "special_floodgate_flood_3": {
+      "url": "audio/voices/alchemist/special_floodgate_flood_3.ogg",
+      "event": "special_floodgate_flood",
+      "index": 3,
+      "text": "Splash! Nothing beats enchanted municipal plumbing.",
+      "duration_s": 3.13
+    },
+    "floor10_start_0": {
+      "url": "audio/voices/alchemist/floor10_start_0.ogg",
+      "event": "floor10_start",
+      "index": 0,
+      "text": "Floor 10 \u2014 The Sovereign Kiln! Prepare at the anvil and reclaim my golden relic!",
+      "duration_s": 5.69
+    },
+    "floor10_start_1": {
+      "url": "audio/voices/alchemist/floor10_start_1.ogg",
+      "event": "floor10_start",
+      "index": 1,
+      "text": "At last! The royal pottery-throne lies just ahead. Temper your flasks wisely!",
+      "duration_s": 4.86
+    },
+    "king_glaze_hint_0": {
+      "url": "audio/voices/alchemist/king_glaze_hint_0.ogg",
+      "event": "king_glaze_hint",
+      "index": 0,
+      "text": "Tough porcelain glaze! Those four glowing Corner Keystones must be powering it!",
+      "duration_s": 4.8
+    },
+    "king_glaze_hint_1": {
+      "url": "audio/voices/alchemist/king_glaze_hint_1.ogg",
+      "event": "king_glaze_hint",
+      "index": 1,
+      "text": "My flasks bounce off his glaze \u2014 shatter those Corner Keystones with Breach [3]!",
+      "duration_s": 4.93
+    },
+    "king_defeated_0": {
+      "url": "audio/voices/alchemist/king_defeated_0.ogg",
+      "event": "king_defeated",
+      "index": 0,
+      "text": "CROWN TOPPLED! And there it gleams \u2014 my stolen Golden Crucible Relic!",
+      "duration_s": 4.72
+    },
+    "king_defeated_1": {
+      "url": "audio/voices/alchemist/king_defeated_1.ogg",
+      "event": "king_defeated",
+      "index": 1,
+      "text": "Sovereign Kiln cooled! Now gently press [F] to claim the relic \u2014 NO blasting!",
+      "duration_s": 4.8
+    },
+    "relic_clean_0": {
+      "url": "audio/voices/alchemist/relic_clean_0.ogg",
+      "event": "relic_clean",
+      "index": 0,
+      "text": "NOT A SINGLE SCRATCH! My priceless Golden Crucible, safe and sound!",
+      "duration_s": 4.28
+    },
+    "relic_clean_1": {
+      "url": "audio/voices/alchemist/relic_clean_1.ogg",
+      "event": "relic_clean",
+      "index": 1,
+      "text": "Immaculate recovery! The Pottery Quarter will sing of this day!",
+      "duration_s": 3.35
+    },
+    "relic_blasted_0": {
+      "url": "audio/voices/alchemist/relic_blasted_0.ogg",
+      "event": "relic_blasted",
+      "index": 0,
+      "text": "WAIT \u2014 ten floors of goblin mayhem and I VAPORIZED my own golden teapot?!",
+      "duration_s": 5.53
+    },
+    "relic_blasted_1": {
+      "url": "audio/voices/alchemist/relic_blasted_1.ogg",
+      "event": "relic_blasted",
+      "index": 1,
+      "text": "Oops! Well\u2026 it\u2019s technically recovered. In forty-seven glittering pieces!",
+      "duration_s": 4.26
+    },
+    "endless_start_0": {
+      "url": "audio/voices/alchemist/endless_start_0.ogg",
+      "event": "endless_start",
+      "index": 0,
+      "text": "Overfired Floor {floor}! The kiln burns hotter than ever \u2014 onward!",
+      "duration_s": 4.5
+    },
+    "endless_start_1": {
+      "url": "audio/voices/alchemist/endless_start_1.ogg",
+      "event": "endless_start",
+      "index": 1,
+      "text": "Still hungry for mayhem on Floor {floor}? Let\u2019s see how deep the clay goes!",
+      "duration_s": 3.8
+    }
+  },
+  "by_text": {
+    "careful with that breach flask freshly brewed and very opinionated": "sample",
+    "fresh clay fresh mayhem mind the kiln cracks": "floor_start_0",
+    "floor floor smells like sulfur and poor masonry": "floor_start_1",
+    "time to turn ancient pottery into profitable rubble": "floor_start_2",
+    "keep the brew warm and the fuses shorter": "floor_start_3",
+    "ooh hollow mortar my favorite kind of door": "wall_breach_0",
+    "knock knock it s a breach flask": "wall_breach_1",
+    "secret vault spotted nobody tell the building inspector": "wall_breach_2",
+    "one pinch of purple boom and voil a skylight": "wall_breach_3",
+    "timber er terracotta mind your hat": "room_demo_0",
+    "i call that open concept alchemy": "room_demo_1",
+    "whoosh that chamber had it coming": "room_demo_2",
+    "now that is how you remodel a dungeon": "room_demo_3",
+    "gentle clasp full stash proper gentleman s alchemy": "chest_clean_0",
+    "not a single coin singed splendid": "chest_clean_1",
+    "aha preserved in mint clay condition": "chest_clean_2",
+    "why blow it up when a brass latch works": "chest_clean_3",
+    "oops too much boom half the sparkle": "chest_blast_0",
+    "well it s open mostly into dust": "chest_blast_1",
+    "note to self try the latch next time": "chest_blast_2",
+    "crispy loot only mildly vaporized": "chest_blast_3",
+    "mmm rose petal ceramic fizz right as rain": "heal_drink_0",
+    "back together not even a hairline crack left": "heal_drink_1",
+    "ah vintage healing clay delicious": "heal_drink_2",
+    "good as newly fired": "heal_drink_3",
+    "already patched up saving this elixir for later": "heal_pocket_0",
+    "one shiny rose vial tucked snugly in the satchel": "heal_pocket_1",
+    "keep it corked until the goblins get spicy": "heal_pocket_2",
+    "a spare mend flask smart wizard": "heal_pocket_3",
+    "yowch who left floor teeth in the hallway": "trap_hit_0",
+    "hot boots hot boots hot boots": "trap_hit_1",
+    "my poor clay toes watch the tiles": "trap_hit_2",
+    "oof that stung right through the glaze": "trap_hit_3",
+    "payday every last coin accounted for": "thief_killed_0",
+    "ha dropped the whole glistening fortune": "thief_killed_1",
+    "thank you kindly for holding my gold": "thief_killed_2",
+    "case closed jacket pocketed": "thief_killed_3",
+    "a tidy bouquet of kabooms": "multi_kill_0",
+    "two three kiln tastic combo": "multi_kill_1",
+    "sweep the board encore": "multi_kill_2",
+    "boom goes the goblin choir": "multi_kill_3",
+    "blast note to self stand further back": "friendly_fire_0",
+    "ack singed my own glorious beard": "friendly_fire_1",
+    "whoops forgot the safety radius again": "friendly_fire_2",
+    "self toasted alchemist not the recipe": "friendly_fire_3",
+    "gah my boots are glued by rude runes": "pentagram_root_0",
+    "can t move a toe good thing my throwing arm works": "pentagram_root_1",
+    "stupid glowing geometry hold still goblins": "pentagram_root_2",
+    "five seconds of staring at menacing stars": "pentagram_root_3",
+    "phew smells like pickled kiln socks": "gas_cloud_0",
+    "hold your breath and definitely skip the sparks": "gas_cloud_1",
+    "lovely green fog mind the open flames": "gas_cloud_2",
+    "aromatic chaos in a corked bottle": "gas_cloud_3",
+    "fooom that fog had a temper": "gas_ignite_0",
+    "and that is why we keep sparks away from fumes": "gas_ignite_1",
+    "spectacular fireball zero eyebrows remaining": "gas_ignite_2",
+    "double alchemy gas plus flame equals fireworks": "gas_ignite_3",
+    "stir fizz cork good as studio new": "alchemy_craft_0",
+    "fresh from the workbench handle recklessly": "alchemy_craft_1",
+    "crystal moss and a dash of elbow grease": "alchemy_craft_2",
+    "refilled the satchel back to controlled mayhem": "alchemy_craft_3",
+    "click one fewer rude floor surprise": "trap_disarm_0",
+    "warded shut smooth sailing ahead": "trap_disarm_1",
+    "hah outsmarted a slab of stone": "trap_disarm_2",
+    "trap tamed spotless craftsmanship": "trap_disarm_3",
+    "bank shot off the brickwork": "wall_bounce_0",
+    "geometry wait till it lands around the corner": "wall_bounce_1",
+    "boing always mind the stone ricochet": "wall_bounce_2",
+    "corner pocket potion delivery": "wall_bounce_3",
+    "listen that sanctum hums like singing glass": "portal_near_0",
+    "the portal calls ready for the next floor": "portal_near_1",
+    "warm glow ahead the descent awaits": "portal_near_2",
+    "oooh hear those chimes almost through": "portal_near_3",
+    "whoa that kiln has legs and very big fists": "boss_spot_0",
+    "meet the kiln overseer keep moving and lob big": "boss_spot_1",
+    "by the fired heavens it s a walking furnace": "boss_spot_2",
+    "heavy armor hot temper mind the ground slam": "boss_spot_3",
+    "kiln cooled what a glorious pile of priceless shards": "boss_defeated_0",
+    "timber er terracotta avalanche the overseer is down": "boss_defeated_1",
+    "out baked and out blasted shower me in reagents": "boss_defeated_2",
+    "now that s what i call retiring a furnace": "boss_defeated_3",
+    "fresh glaze hotter heart those flasks sing now": "special_kiln_temper_0",
+    "proper kiln work feel that crisp ceramic bite": "special_kiln_temper_1",
+    "tempered to perfection let s test it on a goblin": "special_kiln_temper_2",
+    "hoo hoo master craftsmanship right there": "special_kiln_temper_3",
+    "whoa gas in the kiln flue pure glittering genius": "special_kiln_ignite_0",
+    "slag grate blown clean off free iron and aether": "special_kiln_ignite_1",
+    "ha never feed a furnace swamp gas unless you want treasure": "special_kiln_ignite_2",
+    "now that is how you clean a chimney": "special_kiln_ignite_3",
+    "sparkling water and suspiciously generous magic": "special_well_bless_0",
+    "best fifteen gold i ever chucked down a hole": "special_well_bless_1",
+    "the well approves of reckless alchemists": "special_well_bless_2",
+    "hoo hoo fresh blessings from the mossy depths": "special_well_bless_3",
+    "a cheeky curse at least it threw coins first": "special_well_curse_0",
+    "well that escalated splashily incoming goblins": "special_well_curse_1",
+    "never trust a giggling bucket of glowing water": "special_well_curse_2",
+    "two free goblins and a pocket of gold deal": "special_well_curse_3",
+    "untouched powder crates and a shiny ward kit immaculate": "special_armory_clean_0",
+    "not a single spark near the stash goblin logistics wept": "special_armory_clean_1",
+    "intact armory bonus proper delicate alchemy": "special_armory_clean_2",
+    "ward kit iron and gold clean sweep": "special_armory_clean_3",
+    "ka blam well there goes the goblin defense budget": "special_armory_blast_0",
+    "scorched stash free sulfur i call that a fair trade": "special_armory_blast_1",
+    "oops chain reaction mind the flying helmet": "special_armory_blast_2",
+    "who stacks blasting powder right beside the clubs": "special_armory_blast_3",
+    "lush glow moss and fresh sulfur straight to the satchel": "special_greenhouse_harvest_0",
+    "gardening with gentle hands a rare occasion for me": "special_greenhouse_harvest_1",
+    "smells like damp clay and dazzling alchemy": "special_greenhouse_harvest_2",
+    "harvested crisp and un singed": "special_greenhouse_harvest_3",
+    "oops roasted the herb garden into crispy kiln salad": "special_greenhouse_scorch_0",
+    "ember flasks and delicate ferns do not mix": "special_greenhouse_scorch_1",
+    "well at least the soot smells faintly minty": "special_greenhouse_scorch_2",
+    "note to self skip the fireball in the greenhouse": "special_greenhouse_scorch_3",
+    "clunk silence at last take that ticking obelisk": "special_clockwork_jam_0",
+    "jam one brass cog and the whole room politely naps": "special_clockwork_jam_1",
+    "precision sabotage my favorite clockwork repair": "special_clockwork_jam_2",
+    "stopped on the chime smooth sailing across the gears": "special_clockwork_jam_3",
+    "a gilded clockwork heart plus extra bounce in my boots": "special_clockwork_relic_0",
+    "tick tock treasure feeling sturdier already": "special_clockwork_relic_1",
+    "max vitality and spare flasks marvelous craftsmanship": "special_clockwork_relic_2",
+    "shiny relic pocketed the pendulum approves": "special_clockwork_relic_3",
+    "jackpot somebody fetch a bigger clay satchel": "special_casino_win_0",
+    "golden sixes house rules just lost to alchemy": "special_casino_win_1",
+    "coins raining like spring hail oh i love dice": "special_casino_win_2",
+    "cha ching never doubt a lucky wizard s wrist": "special_casino_win_3",
+    "snake eyes who loaded these clay cubes": "special_casino_lose_0",
+    "ah the house sends its loudest green bouncers": "special_casino_lose_1",
+    "gambled twenty gold and won two grumpy goblins": "special_casino_lose_2",
+    "note to self bring weighted flasks next time": "special_casino_lose_3",
+    "chime stars aligned kiln overcharged and two shiny aether shards": "special_orrery_harmonize_0",
+    "harmony through selective demolition my favorite thesis": "special_orrery_harmonize_1",
+    "hush now spinny brass spheres thank you for the power boost": "special_orrery_harmonize_2",
+    "orrery tuned to perfection mind the extra large explosions": "special_orrery_harmonize_3",
+    "zap should ve hopped inside the scroll circle": "special_orrery_pulse_0",
+    "rude planet rings gluing my boots down": "special_orrery_pulse_1",
+    "time to shatter those humming purple crystals": "special_orrery_pulse_2",
+    "note to self glowing cyan circle safe boots": "special_orrery_pulse_3",
+    "glug glug sunken treasure peeking through the moss": "special_floodgate_drain_0",
+    "drain the basin nab the iron and watch the gas sparks": "special_floodgate_drain_1",
+    "plumbing and alchemy two proud pillars of wizardry": "special_floodgate_drain_2",
+    "one crank of brass and look at that dry treasure bed": "special_floodgate_drain_3",
+    "whoosh take a cold bath fiery kiln vents": "special_floodgate_flood_0",
+    "back to canal mode cool toes and fresh turquoise sheen": "special_floodgate_flood_1",
+    "sluice wide open flame traps hate this one weird trick": "special_floodgate_flood_2",
+    "splash nothing beats enchanted municipal plumbing": "special_floodgate_flood_3",
+    "floor 10 the sovereign kiln prepare at the anvil and reclaim my golden relic": "floor10_start_0",
+    "at last the royal pottery throne lies just ahead temper your flasks wisely": "floor10_start_1",
+    "tough porcelain glaze those four glowing corner keystones must be powering it": "king_glaze_hint_0",
+    "my flasks bounce off his glaze shatter those corner keystones with breach 3": "king_glaze_hint_1",
+    "crown toppled and there it gleams my stolen golden crucible relic": "king_defeated_0",
+    "sovereign kiln cooled now gently press f to claim the relic no blasting": "king_defeated_1",
+    "not a single scratch my priceless golden crucible safe and sound": "relic_clean_0",
+    "immaculate recovery the pottery quarter will sing of this day": "relic_clean_1",
+    "wait ten floors of goblin mayhem and i vaporized my own golden teapot": "relic_blasted_0",
+    "oops well it s technically recovered in forty seven glittering pieces": "relic_blasted_1",
+    "overfired floor floor the kiln burns hotter than ever onward": "endless_start_0",
+    "still hungry for mayhem on floor floor let s see how deep the clay goes": "endless_start_1"
+  }
+}

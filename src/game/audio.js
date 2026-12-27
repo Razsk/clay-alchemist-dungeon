@@ -3,11 +3,31 @@
  * Warm tactile cork pops, ceramic clay shatters, crackling fuses, coins, traps,
  * heals, crafting, wall bounces, distinct potion blasts, and tectonic room collapses.
  */
+function resolveAssetUrl(relPath) {
+  const base = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || './';
+  const cleanBase = base.endsWith('/') ? base : `${base}/`;
+  const cleanRel = String(relPath || '').replace(/^\/+/, '');
+  return `${cleanBase}${cleanRel}`;
+}
+
 export class ClayAudio {
   constructor() {
     this.ctx = null;
     this.muted = false;
     this.sfxVolume = 0.85;
+
+    // TangoFlux AudioBuffer sample bank (manifest-driven with procedural fallback)
+    this._manifest = null;
+    this._manifestPromise = null;
+    this._buffers = new Map();       // relPath -> AudioBuffer
+    this._loadingPaths = new Set();  // relPath currently fetching/decoding
+    this._lastVariantIdx = new Map();// clipId -> last played variant index
+
+    // Proximity ambient bed (special rooms)
+    this._ambId = null;
+    this._ambSource = null;
+    this._ambGain = null;
+    this._ambGainVal = 0;
   }
 
   unlock() {
@@ -19,15 +39,201 @@ export class ClayAudio {
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+    if (this.ctx) {
+      this._ensureManifestLoaded();
+    }
   }
 
   setMuted(m) {
     this.muted = Boolean(m);
+    if (this.muted) this._silenceAmbience(0.05);
   }
 
   setSfxVolume(v) {
     const num = Number(v);
     this.sfxVolume = Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 0;
+    if (this.sfxVolume <= 0) this._silenceAmbience(0.05);
+  }
+
+  _ensureManifestLoaded() {
+    if (this._manifestPromise) return this._manifestPromise;
+    const url = resolveAssetUrl('audio/sfx/manifest.json');
+    this._manifestPromise = fetch(url)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && data.clips && typeof data.clips === 'object') {
+          this._manifest = data;
+          this.preloadGroup('core');
+        }
+        return this._manifest;
+      })
+      .catch(() => null);
+    return this._manifestPromise;
+  }
+
+  preloadGroup(groupName) {
+    if (!this._manifest?.clips || !this.ctx) return;
+    for (const [id, entry] of Object.entries(this._manifest.clips)) {
+      if (groupName && entry.group !== groupName && entry.room !== groupName) continue;
+      this.preloadClip(id);
+    }
+  }
+
+  preloadClip(id) {
+    if (!this._manifest?.clips || !this.ctx) return;
+    const entry = this._manifest.clips[id];
+    if (!entry || !Array.isArray(entry.files)) return;
+    for (const file of entry.files) {
+      this._loadBuffer(`audio/sfx/${file}`);
+    }
+  }
+
+  _loadBuffer(relPath) {
+    if (!this.ctx || this._buffers.has(relPath) || this._loadingPaths.has(relPath)) return;
+    this._loadingPaths.add(relPath);
+    const url = resolveAssetUrl(relPath);
+    fetch(url)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((ab) => (ab && this.ctx ? this.ctx.decodeAudioData(ab.slice(0)) : null))
+      .then((buf) => {
+        if (buf) this._buffers.set(relPath, buf);
+      })
+      .catch(() => {})
+      .finally(() => {
+        this._loadingPaths.delete(relPath);
+      });
+  }
+
+  hasSample(id) {
+    const entry = this._manifest?.clips?.[id];
+    if (!entry || !Array.isArray(entry.files) || entry.files.length === 0) return false;
+    return entry.files.some((f) => this._buffers.has(`audio/sfx/${f}`));
+  }
+
+  playSample(id, opts = {}) {
+    if (!this._ready()) return false;
+    const entry = this._manifest?.clips?.[id];
+    if (!entry || !Array.isArray(entry.files) || entry.files.length === 0) return false;
+
+    const ready = [];
+    for (let i = 0; i < entry.files.length; i++) {
+      const rp = `audio/sfx/${entry.files[i]}`;
+      const buf = this._buffers.get(rp);
+      if (buf) ready.push({ idx: i, buf });
+      else this._loadBuffer(rp);
+    }
+    if (ready.length === 0) return false;
+
+    let pick = ready[0];
+    if (ready.length > 1) {
+      const last = this._lastVariantIdx.get(id);
+      const pool = ready.filter((r) => r.idx !== last);
+      const list = pool.length > 0 ? pool : ready;
+      pick = list[Math.floor(Math.random() * list.length)];
+    }
+    this._lastVariantIdx.set(id, pick.idx);
+
+    try {
+      const src = this.ctx.createBufferSource();
+      src.buffer = pick.buf;
+      const jitter = opts.pitchJitter ?? entry.pitchJitter ?? 0.04;
+      const baseRate = opts.rate ?? 1.0;
+      const rate = Math.max(0.5, Math.min(2.0, baseRate * (1 + (Math.random() * 2 - 1) * jitter)));
+      src.playbackRate.setValueAtTime(rate, this.ctx.currentTime);
+
+      const g = this.ctx.createGain();
+      const level = (entry.gain ?? 0.75) * (opts.gain ?? 1.0);
+      g.gain.setValueAtTime(this._v(level), this.ctx.currentTime);
+
+      src.connect(g).connect(this.ctx.destination);
+      src.start(this.ctx.currentTime);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  playSpecial(id, opts = {}) {
+    if (this.playSample(id, opts)) return true;
+    if (typeof opts.fallback === 'function') opts.fallback();
+    return false;
+  }
+
+  playBoss(id, opts = {}) {
+    if (this.playSample(id, opts)) return true;
+    if (typeof opts.fallback === 'function') opts.fallback();
+    return false;
+  }
+
+  _silenceAmbience(tau = 0.12) {
+    if (this._ambGain && this.ctx) {
+      try {
+        this._ambGain.gain.setTargetAtTime(0, this.ctx.currentTime, tau);
+      } catch {}
+    }
+    this._ambGainVal = 0;
+  }
+
+  stopSpecialAmbience() {
+    if (this._ambSource) {
+      try { this._ambSource.stop(); } catch {}
+      try { this._ambSource.disconnect(); } catch {}
+      this._ambSource = null;
+    }
+    if (this._ambGain) {
+      try { this._ambGain.disconnect(); } catch {}
+      this._ambGain = null;
+    }
+    this._ambId = null;
+    this._ambGainVal = 0;
+  }
+
+  updateSpecialAmbience(ambId, intensity = 0, paused = false) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const clamped = (this.muted || paused || this.sfxVolume <= 0 || !ambId)
+      ? 0
+      : Math.max(0, Math.min(1, intensity));
+
+    if (ambId !== this._ambId) {
+      if (this._ambSource) this.stopSpecialAmbience();
+      this._ambId = ambId || null;
+    }
+
+    if (!this._ambId || clamped <= 0.005) {
+      this._silenceAmbience(0.18);
+      return;
+    }
+
+    const entry = this._manifest?.clips?.[this._ambId];
+    if (!entry || !Array.isArray(entry.files) || entry.files.length === 0) return;
+    const rp = `audio/sfx/${entry.files[0]}`;
+    const buf = this._buffers.get(rp);
+    if (!buf) {
+      this._loadBuffer(rp);
+      return;
+    }
+
+    if (!this._ambSource) {
+      try {
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+        src.connect(g).connect(this.ctx.destination);
+        src.start(this.ctx.currentTime);
+        this._ambSource = src;
+        this._ambGain = g;
+      } catch {
+        return;
+      }
+    }
+
+    const target = clamped * (entry.gain ?? 0.28) * this.sfxVolume;
+    this._ambGainVal = target;
+    try {
+      this._ambGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.22);
+    } catch {}
   }
 
   _ready() {
@@ -48,6 +254,7 @@ export class ClayAudio {
 
   playThrow() {
     if (!this._ready()) return;
+    if (this.playSample('throw')) return;
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
@@ -79,6 +286,7 @@ export class ClayAudio {
 
   playExplosion(power = 1.0) {
     if (!this._ready()) return;
+    if (this.playSample('explosion', { gain: Math.min(1.25, 0.85 * power), rate: Math.max(0.75, 1.08 - power * 0.08) })) return;
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const og = this.ctx.createGain();
@@ -106,6 +314,7 @@ export class ClayAudio {
 
   playRoomCollapse() {
     if (!this._ready()) return;
+    if (this.playSample('room_collapse')) return;
     this.playExplosion(1.6);
     setTimeout(() => this.playExplosion(1.35), 140);
     setTimeout(() => this.playExplosion(1.5), 320);
@@ -113,6 +322,7 @@ export class ClayAudio {
 
   playUrnBreak() {
     if (!this._ready()) return;
+    if (this.playSample('urn_break')) return;
     const t = this.ctx.currentTime;
     for (let i = 0; i < 3; i++) {
       const osc = this.ctx.createOscillator();
@@ -205,6 +415,7 @@ export class ClayAudio {
 
   playChestClasp() {
     if (!this._ready()) return;
+    if (this.playSample('chest_clasp')) return;
     const t = this.ctx.currentTime;
     const thunk = this.ctx.createOscillator();
     const tg = this.ctx.createGain();
@@ -269,6 +480,7 @@ export class ClayAudio {
 
   playTrapSnap() {
     if (!this._ready()) return;
+    if (this.playSample('trap_snap')) return;
     const t = this.ctx.currentTime;
     const thud = this.ctx.createOscillator();
     const tg = this.ctx.createGain();
@@ -311,6 +523,7 @@ export class ClayAudio {
 
   playFlameJet() {
     if (!this._ready()) return;
+    if (this.playSample('flame_jet')) return;
     const t = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
     src.buffer = this._noiseBuffer(0.46);
@@ -345,6 +558,7 @@ export class ClayAudio {
 
   playGooSquelch() {
     if (!this._ready()) return;
+    if (this.playSample('goo_squelch')) return;
     const t = this.ctx.currentTime;
     for (let i = 0; i < 2; i++) {
       const start = t + i * 0.065;
@@ -407,6 +621,7 @@ export class ClayAudio {
 
   playPentagramTrap() {
     if (!this._ready()) return;
+    if (this.playSample('pentagram_trap')) return;
     const t = this.ctx.currentTime;
     // Eerie rising tritone chord + arcane bell
     const freqs = [146.83, 207.65, 293.66];
@@ -449,6 +664,7 @@ export class ClayAudio {
 
   playGooCrust() {
     if (!this._ready()) return;
+    if (this.playSample('goo_crust')) return;
     const t = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
     src.buffer = this._noiseBuffer(0.32);
@@ -479,6 +695,7 @@ export class ClayAudio {
 
   playPotionBounce(isFloor = false) {
     if (!this._ready()) return;
+    if (this.playSample(isFloor ? 'potion_bounce_floor' : 'potion_bounce_wall')) return;
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
@@ -506,6 +723,7 @@ export class ClayAudio {
 
   playEmberBlast() {
     if (!this._ready()) return;
+    if (this.playSample('ember_blast')) return;
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
@@ -533,6 +751,7 @@ export class ClayAudio {
 
   playClusterPop() {
     if (!this._ready()) return;
+    if (this.playSample('cluster_pop')) return;
     const t = this.ctx.currentTime;
     [0, 0.065, 0.13].forEach((off, i) => {
       const start = t + off;
@@ -552,6 +771,7 @@ export class ClayAudio {
 
   playBreachBoom() {
     if (!this._ready()) return;
+    if (this.playSample('breach_boom')) return;
     const t = this.ctx.currentTime;
     // Heavy seismic sub-bass drop
     const sub = this.ctx.createOscillator();
@@ -580,6 +800,7 @@ export class ClayAudio {
 
   playGasHiss() {
     if (!this._ready()) return;
+    if (this.playSample('gas_hiss')) return;
     const t = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
     src.buffer = this._noiseBuffer(0.55);
@@ -598,6 +819,7 @@ export class ClayAudio {
 
   playGasIgnite() {
     if (!this._ready()) return;
+    if (this.playSample('gas_ignite')) return;
     const t = this.ctx.currentTime;
     // Explosive sudden fireball swell
     const src = this.ctx.createBufferSource();
@@ -666,6 +888,7 @@ export class ClayAudio {
 
   playCraft() {
     if (!this._ready()) return;
+    if (this.playSample('craft_brew')) return;
     const t = this.ctx.currentTime;
     // Bubbling fizz
     const src = this.ctx.createBufferSource();
@@ -697,6 +920,7 @@ export class ClayAudio {
 
   playReagentPickup() {
     if (!this._ready()) return;
+    if (this.playSample('reagent_pickup')) return;
     const t = this.ctx.currentTime;
     [783.99, 1174.66].forEach((f, i) => {
       const start = t + i * 0.048;

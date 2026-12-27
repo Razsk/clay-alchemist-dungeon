@@ -25,6 +25,10 @@ export class TwinStickControls {
     this.draggingCam = false;
     this._draggingCamR = false;
     this._draggingCamM = false;
+    this._rightDown = false;
+    this._rightDragged = false;
+    this._rightStartX = 0;
+    this._rightStartY = 0;
     this._middleDown = false;
     this._middleScrolled = false;
     this._middleDragged = false;
@@ -142,6 +146,8 @@ export class TwinStickControls {
     this.draggingCam = false;
     this._draggingCamR = false;
     this._draggingCamM = false;
+    this._rightDown = false;
+    this._rightDragged = false;
     this._middleDown = false;
     this._middleScrolled = false;
     this._middleDragged = false;
@@ -261,6 +267,9 @@ export class TwinStickControls {
         this.onWardUse?.();
       }
       if (e.code === 'Tab') this.cyclePotion(1);
+      if (e.code === 'KeyB' && !e.repeat) {
+        this.toggleThrowMode();
+      }
       if (e.code === 'KeyR') {
         this.resetCamera();
       }
@@ -293,6 +302,15 @@ export class TwinStickControls {
         this._updateMouseNDC(e);
       }
 
+      if (this._rightDown && !this._rightDragged && !this.uiBlocked) {
+        if (Math.hypot(e.clientX - this._rightStartX, e.clientY - this._rightStartY) > 6) {
+          this._rightDragged = true;
+          this._draggingCamR = true;
+          this.draggingCam = true;
+          this.lastDragX = e.clientX;
+          this.lastDragY = e.clientY;
+        }
+      }
       if (this._middleDown && !this._middleDragged && !this.uiBlocked) {
         if (Math.hypot(e.clientX - this._middleStartX, e.clientY - this._middleStartY) > 6) {
           this._middleDragged = true;
@@ -345,8 +363,10 @@ export class TwinStickControls {
         this._suppressMouseHold = false;
       } else if (e.button === 2) {
         e.preventDefault();
-        this._draggingCamR = true;
-        this.draggingCam = true;
+        this._rightDown = true;
+        this._rightDragged = false;
+        this._rightStartX = e.clientX;
+        this._rightStartY = e.clientY;
         this.lastDragX = e.clientX;
         this.lastDragY = e.clientY;
       } else if (e.button === 1) {
@@ -367,6 +387,11 @@ export class TwinStickControls {
         this._suppressMouseHold = false;
       }
       if (e.button === 2) {
+        if (this._rightDown && !this._rightDragged && !this.uiBlocked) {
+          this.toggleThrowMode();
+        }
+        this._rightDown = false;
+        this._rightDragged = false;
         this._draggingCamR = false;
         this.draggingCam = this._draggingCamR || this._draggingCamM;
       }

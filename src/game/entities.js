@@ -818,11 +818,20 @@ export class EntityManager {
       this.urns.push({ mesh: m, x: p.x, z: p.z, type: u.type, hp: 20, radius: 0.36, broken: false });
     });
 
-    // 3. Treasure Chests (hollow cavity, separate Lid & Padlock nodes!)
+    // 3. Treasure Chests (hollow cavity, separate Lid, Padlock & Treasure nodes; snugged against adjacent walls!)
     for (const c of (layout.chests || [])) {
       const p = toWorld(c.tx, c.tz);
+      let cx = p.x;
+      let cz = p.z;
+      if (c.wallDist === 1 && c.wallDir) {
+        const snug = 0.24;
+        if (c.wallDir === 'n') cz -= snug;
+        else if (c.wallDir === 's') cz += snug;
+        else if (c.wallDir === 'w') cx -= snug;
+        else if (c.wallDir === 'e') cx += snug;
+      }
       const m = this.assets.clone(c.type);
-      m.position.set(p.x, 0, p.z);
+      m.position.set(cx, 0, cz);
       m.rotation.y = c.rotY || 0;
       m.add(this.effects.createContactShadow(0.68, 0.94));
       this.group.add(m);
@@ -833,8 +842,9 @@ export class EntityManager {
         mesh: m,
         lid: m.getObjectByName('Lid') || findNode(m, 'Lid'),
         padlock: m.getObjectByName('Padlock') || findNode(m, 'Padlock'),
+        treasure: m.getObjectByName('Treasure') || findNode(m, 'Treasure'),
         innerGlow,
-        x: p.x, z: p.z,
+        x: cx, z: cz,
         type: c.type,
         hp: c.type === 'chest_gilded' ? 36 : 24,
         radius: 0.54,
@@ -1116,6 +1126,7 @@ export class EntityManager {
 
     // 12. Kiln Overseer Mini-Boss (every 3rd floor!) OR Final Boss Kiln-King Krag (Floor 10!)
     if (layout.boss) {
+      this.audio?.preloadGroup?.('boss');
       const bp = toWorld(layout.boss.tx, layout.boss.tz);
       const isFinalBoss = Boolean(layout.boss.isFinalBoss || layout.boss.type === 'boss_kiln_king');
       const bMesh = this.assets.clone(layout.boss.type || 'boss_kiln_golem');
@@ -1216,12 +1227,13 @@ export class EntityManager {
     if (!c || c.opened) return false;
     c.opened = true;
     if (c.padlock) c.padlock.visible = false;
+    if (c.treasure) c.treasure.visible = false;
     c.lidAnimating = true;
     c.lidAnim = 0;
     c.lidDuration = isBlast ? 0.16 : 0.30;
     c.lidTarget = isBlast ? -2.10 : -1.95;
     c.wobble = isBlast ? 0.28 : 0.16;
-    if (c.innerGlow) c.innerGlow.material.opacity = isBlast ? 0.34 : 0.56;
+    if (c.innerGlow) c.innerGlow.material.opacity = 0.0;
 
     const isGilded = c.type === 'chest_gilded';
     if (isBlast) {
@@ -1334,10 +1346,10 @@ export class EntityManager {
 
   _canAffordCost(cost) {
     if (!this.player) return false;
-    for (const [k, amt] of Object.entries(cost)) {
+    for (const [k, amt] of Object.entries(cost || {})) {
       if (k === 'gold') {
-        if (this.stats.coins < amt) return false;
-      } else if ((this.player.reagents[k] || 0) < amt) {
+        if (Number(this.stats.coins || 0) < amt) return false;
+      } else if (Number(this.player.reagents[k] || 0) < amt) {
         return false;
       }
     }
@@ -1693,9 +1705,14 @@ export class EntityManager {
         }
       }
 
-      // Wall ricochet (never detonates on walls; preserves constant horizontal speed)
+      // Wall ricochet (detonates immediately on destructible secret walls; otherwise bounces)
       const hit = this.dungeon.testProjectileWallHit?.(prevX, prevZ, nx, nz, 0.16);
       if (hit && hit.hit) {
+        if (hit.kind === 'cracked_wall') {
+          pr.x = hit.x;
+          pr.z = hit.z;
+          return true;
+        }
         const dot = pr.vx * hit.nx + pr.vz * hit.nz;
         if (dot < 0) {
           pr.vx -= 2 * dot * hit.nx;
@@ -1806,6 +1823,7 @@ export class EntityManager {
         const bd = Math.hypot(this.boss.x - c.x, this.boss.z - c.z);
         if (bd <= 4.6) {
           this.boss.stunTimer = Math.max(this.boss.stunTimer || 0, 1.5);
+          this.audio?.playBoss?.('boss_backdraft');
           this._tmpVec.set(this.boss.x, this.boss.height + 0.5, this.boss.z);
           this.effects.spawnPopup('KILN BACKDRAFT! +65', this._tmpVec, '#ffe066');
           this._triggerBanter('king_backdraft', this.boss);
@@ -2079,6 +2097,7 @@ export class EntityManager {
         '#e59eff',
       );
       this._triggerBanter('king_keystone_crack', b);
+      this.audio?.playBoss?.('boss_keystone_crack');
       this.damageGoblin(b, 75, b.x - ks.x, b.z - ks.z, true);
     }
   }
@@ -2209,6 +2228,7 @@ export class EntityManager {
         if (g.bossPhase === 1 && frac <= 0.65) {
           g.bossPhase = 2;
           g.tantrumTimer = 1.4;
+          this.audio?.playBoss?.('boss_phase_shift');
           this.effects.shakeTrauma = Math.min(1, this.effects.shakeTrauma + 0.55);
           this._tmpVec.set(g.x, g.height + 0.6, g.z);
           this.effects.spawnPopup('PHASE II: ALCHEMICAL TANTRUM!', this._tmpVec, '#ff9842');
@@ -2217,6 +2237,7 @@ export class EntityManager {
           g.bossPhase = 3;
           if (g.glazeShield) g.glazeShield.visible = false;
           g.magmaOrbTimer = 1.2;
+          this.audio?.playBoss?.('boss_phase_shift');
           this.effects.shakeTrauma = Math.min(1, this.effects.shakeTrauma + 0.72);
           this._tmpVec.set(g.x, g.height + 0.6, g.z);
           this.effects.spawnPopup('PHASE III: KILN MELTDOWN!', this._tmpVec, '#ff4a6e');
@@ -2243,6 +2264,7 @@ export class EntityManager {
           this.effects.shakeTrauma = 1.0;
           this._tmpVec.set(bx, 1.1, bz);
           this.effects.spawnExplosion(this._tmpVec, 5.2, 'breach', this.lighting.flashLight);
+          this.audio?.playBoss?.('boss_defeat', { fallback: () => this.audio?.playRoomCollapse?.() });
           this.effects.spawnDebris('rubble_chunk_a', this._tmpVec, 10, 9.2);
           this.effects.spawnDebris('urn_shard_a', this._tmpVec, 10, 8.8);
           this._schedule(() => {
@@ -2500,7 +2522,7 @@ export class EntityManager {
 
       const hit = this.dungeon.testProjectileWallHit?.(prevX, prevZ, nx, nz, 0.16);
       if (hit && hit.hit) {
-        if ((spec.breach && (hit.kind === 'cracked_wall' || hit.kind === 'keystone')) || bounces >= 3) {
+        if (hit.kind === 'cracked_wall' || (spec.breach && hit.kind === 'keystone') || bounces >= 3) {
           px = hit.x;
           pz = hit.z;
           py = Math.max(0.1, ny);
@@ -2589,6 +2611,15 @@ export class EntityManager {
 
       const hit = this.dungeon.testProjectileWallHit?.(prevX, prevZ, nx, nz, 0.16);
       if (hit && hit.hit) {
+        if (hit.kind === 'cracked_wall') {
+          px = hit.x;
+          pz = hit.z;
+          py = Math.max(BOUNCE_FLOOR_Y, ny);
+          path.push({ x: px, y: py, z: pz });
+          endX = px;
+          endZ = pz;
+          break;
+        }
         const dot = vx * hit.nx + vz * hit.nz;
         if (dot < 0) {
           vx -= 2 * dot * hit.nx;
@@ -3260,7 +3291,7 @@ export class EntityManager {
 
         const hit = this.dungeon.testProjectileWallHit?.(prevX, prevZ, nx, nz, 0.16);
         if (hit && hit.hit) {
-          if ((pr.spec.breach && (hit.kind === 'cracked_wall' || hit.kind === 'keystone')) || pr.bounces >= 3) {
+          if (hit.kind === 'cracked_wall' || (pr.spec.breach && hit.kind === 'keystone') || pr.bounces >= 3) {
             pr.x = hit.x;
             pr.z = hit.z;
             detonated = true;
@@ -3533,6 +3564,7 @@ export class EntityManager {
         if (b.slamRing) b.slamRing.visible = false;
         this._tmpVec.set(b.x, b.height + 0.35, b.z);
         this.effects.spawnPopup(b.isFinalBoss ? 'SOVEREIGN SLAM!' : 'KILN SLAM!', this._tmpVec, '#ff8e3c');
+        this.audio?.playBoss?.('boss_slam');
         this.detonateAt(b.x, b.z, b.isFinalBoss ? 4.4 : 3.8, b.isFinalBoss ? 40 : 36, 'ember', false, true);
         b.slamTimer = b.isFinalBoss ? (b.bossPhase === 3 ? 3.2 : 4.2) : 4.5;
       }

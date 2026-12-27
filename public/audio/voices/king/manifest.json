@@ -1,0 +1,96 @@
+{
+  "profile": "king",
+  "profile_id": "ed3b6c91",
+  "clips": {
+    "sample": {
+      "url": "audio/voices/king/sample.ogg",
+      "event": "sample",
+      "index": 0,
+      "text": "Bow before Kiln-King Krag! Your golden teapot is MY throne now!",
+      "duration_s": 3.95
+    },
+    "king_spot_0": {
+      "url": "audio/voices/king/king_spot_0.ogg",
+      "event": "king_spot",
+      "index": 0,
+      "text": "WHO dares smudge my porcelain throne?! Guards \u2014 roast the bearded intruder!",
+      "duration_s": 5.41
+    },
+    "king_spot_1": {
+      "url": "audio/voices/king/king_spot_1.ogg",
+      "event": "king_spot",
+      "index": 1,
+      "text": "Aha! Little Barnaby comes crawling for his shiny teapot! Come and take it!",
+      "duration_s": 4.03
+    },
+    "king_keystone_crack_0": {
+      "url": "audio/voices/king/king_keystone_crack_0.ogg",
+      "event": "king_keystone_crack",
+      "index": 0,
+      "text": "MY ROYAL GLAZE! Do you know how long that kiln-bake took?!",
+      "duration_s": 3.33
+    },
+    "king_keystone_crack_1": {
+      "url": "audio/voices/king/king_keystone_crack_1.ogg",
+      "event": "king_keystone_crack",
+      "index": 1,
+      "text": "STOP demolishing my throne room! My warranty is VOID!",
+      "duration_s": 3.42
+    },
+    "king_phase2_0": {
+      "url": "audio/voices/king/king_phase2_0.ogg",
+      "event": "king_phase2",
+      "index": 0,
+      "text": "ENOUGH! Unleash the alchemical tantrum \u2014 guards, grab his potions!",
+      "duration_s": 4.23
+    },
+    "king_phase2_1": {
+      "url": "audio/voices/king/king_phase2_1.ogg",
+      "event": "king_phase2",
+      "index": 1,
+      "text": "You cracked my royal enamel! Let\u2019s see how you dance in molten fire and runes!",
+      "duration_s": 3.85
+    },
+    "king_backdraft_0": {
+      "url": "audio/voices/king/king_backdraft_0.ogg",
+      "event": "king_backdraft",
+      "index": 0,
+      "text": "GAAH! Swamp fumes in my royal furnace! MY CROWN IS SINGED!",
+      "duration_s": 3.75
+    },
+    "king_backdraft_1": {
+      "url": "audio/voices/king/king_backdraft_1.ogg",
+      "event": "king_backdraft",
+      "index": 1,
+      "text": "A backdraft?! Unfair alchemy! My bellows are coughing smoke!",
+      "duration_s": 2.9
+    },
+    "king_phase3_0": {
+      "url": "audio/voices/king/king_phase3_0.ogg",
+      "event": "king_phase3",
+      "index": 0,
+      "text": "MELTDOWN MODE! Catch my bouncing magma orbs, hat-man!",
+      "duration_s": 3.28
+    },
+    "king_phase3_1": {
+      "url": "audio/voices/king/king_phase3_1.ogg",
+      "event": "king_phase3",
+      "index": 1,
+      "text": "If my Sovereign Crucible goes down, I\u2019m ricocheting the whole throne at you!",
+      "duration_s": 4.02
+    }
+  },
+  "by_text": {
+    "bow before kiln king krag your golden teapot is my throne now": "sample",
+    "who dares smudge my porcelain throne guards roast the bearded intruder": "king_spot_0",
+    "aha little barnaby comes crawling for his shiny teapot come and take it": "king_spot_1",
+    "my royal glaze do you know how long that kiln bake took": "king_keystone_crack_0",
+    "stop demolishing my throne room my warranty is void": "king_keystone_crack_1",
+    "enough unleash the alchemical tantrum guards grab his potions": "king_phase2_0",
+    "you cracked my royal enamel let s see how you dance in molten fire and runes": "king_phase2_1",
+    "gaah swamp fumes in my royal furnace my crown is singed": "king_backdraft_0",
+    "a backdraft unfair alchemy my bellows are coughing smoke": "king_backdraft_1",
+    "meltdown mode catch my bouncing magma orbs hat man": "king_phase3_0",
+    "if my sovereign crucible goes down i m ricocheting the whole throne at you": "king_phase3_1"
+  }
+}

@@ -1235,6 +1235,42 @@ function shuffleInPlace(arr, rng) {
   return arr;
 }
 
+const WALL_DIRS_FOR_CHEST = [
+  { key: 'n', dx: 0, dz: -1, rotY: 0, camPref: 2 },
+  { key: 'w', dx: -1, dz: 0, rotY: Math.PI * 0.5, camPref: 2 },
+  { key: 's', dx: 0, dz: 1, rotY: Math.PI, camPref: 1 },
+  { key: 'e', dx: 1, dz: 0, rotY: -Math.PI * 0.5, camPref: 1 },
+];
+
+/**
+ * Orient a chest so its back (hinge side, local -Z) faces an adjacent or nearby wall
+ * (distance 1 or 2 tiles) while its front (padlock side, local +Z) opens into walkable floor.
+ */
+function orientChestAgainstWall(tx, tz, tiles, W, H, rng = null) {
+  const isWallTile = (x, z) => x < 0 || z < 0 || x >= W || z >= H || tiles[z][x] === 0;
+  const isFloorTile = (x, z) => x >= 0 && z >= 0 && x < W && z < H && tiles[z][x] > 0;
+
+  for (const dist of [1, 2]) {
+    const candidates = [];
+    for (const wd of WALL_DIRS_FOR_CHEST) {
+      const wx = tx + wd.dx * dist;
+      const wz = tz + wd.dz * dist;
+      if (!isWallTile(wx, wz)) continue;
+      // For dist === 2, make sure the intermediate tile isn't already a wall
+      if (dist === 2 && isWallTile(tx + wd.dx, tz + wd.dz)) continue;
+      const frontOpen = isFloorTile(tx - wd.dx, tz - wd.dz);
+      const score = (frontOpen ? 10 : 0) + wd.camPref + (rng ? rng() * 0.4 : 0);
+      candidates.push({ rotY: wd.rotY, wallDir: wd.key, wallDist: dist, score });
+    }
+    if (candidates.length > 0) {
+      candidates.sort((a, b) => b.score - a.score);
+      const best = candidates[0];
+      return { rotY: best.rotY, wallDir: best.wallDir, wallDist: best.wallDist };
+    }
+  }
+  return { rotY: 0, wallDir: null, wallDist: 0 };
+}
+
 /**
  * Bespoke seeded Floor 10 Endgame layout: The Grand Sovereign Kiln.
  * Features:
@@ -1322,12 +1358,12 @@ function buildFloor10SovereignKiln(floorSeedStr, rng, options = {}) {
   ];
 
   const chests = [
-    { tx: 1, tz: 8, type: 'chest_gilded', rotY: 0 },
-    { tx: 1, tz: 11, type: 'chest_gilded', rotY: Math.PI },
-    { tx: 7, tz: 2, type: 'chest_gilded', rotY: 0 },
-    { tx: 9, tz: 2, type: 'chest_gilded', rotY: 0 },
-    { tx: 9, tz: 17, type: 'chest_gilded', rotY: Math.PI },
-  ];
+    { tx: 1, tz: 8, type: 'chest_gilded' },
+    { tx: 1, tz: 11, type: 'chest_gilded' },
+    { tx: 7, tz: 2, type: 'chest_gilded' },
+    { tx: 9, tz: 2, type: 'chest_gilded' },
+    { tx: 9, tz: 17, type: 'chest_gilded' },
+  ].map((c) => ({ ...c, ...orientChestAgainstWall(c.tx, c.tz, tiles, W, H, rng) }));
 
   const tables = [
     { tx: 3, tz: 8, rotY: 0 },
@@ -2127,41 +2163,46 @@ export function generateWfcFloor(floorNum = 1, seed = null, options = {}) {
     }
   }
 
-  // 6. Treasure Chests (gilded in secret vaults & volatile chambers; scaled by room area)
+  // 6. Treasure Chests (gilded in secret vaults & volatile chambers; back placed against nearby walls!)
   const chests = [];
+  const pushChest = (tx, tz, type) => {
+    const orient = orientChestAgainstWall(tx, tz, tiles, W, H, null);
+    chests.push({ tx, tz, type, ...orient });
+    reserve(tx, tz);
+  };
   for (const r of rooms) {
     const area = roomArea(r);
-    const free = shuffleInPlace(interiorTilesOf(r).filter((t) => !isReserved(t.tx, t.tz)), rng);
+    const shuffled = shuffleInPlace(interiorTilesOf(r).filter((t) => !isReserved(t.tx, t.tz)), rng);
+    // Prefer tiles directly adjacent to a wall (wallDist === 1), then close to a wall (2), then interior
+    const free = shuffled
+      .map((t) => ({ ...t, _wd: orientChestAgainstWall(t.tx, t.tz, tiles, W, H, null).wallDist || 9 }))
+      .sort((a, b) => a._wd - b._wd);
     if (r.secret) {
       const maxSecretChests = area <= 4 ? 1 : 2;
       let placed = 0;
       for (const t of free) {
         if (placed >= maxSecretChests) break;
         if (!canReserveInRoom(r, t.tx, t.tz)) continue;
-        chests.push({ tx: t.tx, tz: t.tz, type: 'chest_gilded', rotY: 0 });
-        reserve(t.tx, t.tz);
+        pushChest(t.tx, t.tz, 'chest_gilded');
         placed++;
       }
     } else if (r.destructible && free.length > 0) {
       const spot = free.find((t) => canReserveInRoom(r, t.tx, t.tz));
       if (spot) {
-        chests.push({ tx: spot.tx, tz: spot.tz, type: 'chest_gilded', rotY: (rng() - 0.5) * 0.5 });
-        reserve(spot.tx, spot.tz);
+        pushChest(spot.tx, spot.tz, 'chest_gilded');
       }
     } else if (r._isEntry) {
-      // 1 welcoming wooden chest off to a corner in Entry Antechamber
+      // 1 welcoming wooden chest tucked against a wall in Entry Antechamber
       const corner = free.find((t) => distToSpawn(t.tx, t.tz) >= 1.2 && canReserveInRoom(r, t.tx, t.tz));
       if (corner) {
-        chests.push({ tx: corner.tx, tz: corner.tz, type: 'chest_wood', rotY: -Math.PI * 0.25 });
-        reserve(corner.tx, corner.tz);
+        pushChest(corner.tx, corner.tz, 'chest_wood');
       }
     } else if (area <= 4) {
       if (free.length >= 2 && rng() < 0.55) {
         const spot = free.find((t) => canReserveInRoom(r, t.tx, t.tz));
         if (spot) {
           const cType = rng() < 0.42 ? 'chest_gilded' : 'chest_wood';
-          chests.push({ tx: spot.tx, tz: spot.tz, type: cType, rotY: Math.floor(rng() * 4) * Math.PI * 0.5 });
-          reserve(spot.tx, spot.tz);
+          pushChest(spot.tx, spot.tz, cType);
         }
       }
     } else if (area >= 24) {
@@ -2169,16 +2210,14 @@ export function generateWfcFloor(floorNum = 1, seed = null, options = {}) {
       for (const t of free) {
         if (placed >= 2) break;
         const cType = placed === 0 ? 'chest_gilded' : 'chest_wood';
-        chests.push({ tx: t.tx, tz: t.tz, type: cType, rotY: Math.floor(rng() * 4) * Math.PI * 0.5 });
-        reserve(t.tx, t.tz);
+        pushChest(t.tx, t.tz, cType);
         placed++;
       }
     } else if (free.length > 0 && rng() < 0.78) {
       const spot = free.find((t) => canReserveInRoom(r, t.tx, t.tz));
       if (spot) {
         const cType = rng() < 0.42 ? 'chest_gilded' : 'chest_wood';
-        chests.push({ tx: spot.tx, tz: spot.tz, type: cType, rotY: Math.floor(rng() * 4) * Math.PI * 0.5 });
-        reserve(spot.tx, spot.tz);
+        pushChest(spot.tx, spot.tz, cType);
       }
     }
   }

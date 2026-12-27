@@ -160,6 +160,8 @@ export class SpecialRoomManager {
     this.room = layout.specialRoom;
     const { toWorld } = layout;
     this.centerWorld = toWorld(this.room.centerTx, this.room.centerTz);
+    this.audio?.preloadGroup?.(this.room.type);
+    this.audio?.preloadGroup?.('ambience');
 
     if (this.room.type === 'master_kiln') {
       this._spawnMasterKiln(this.room, toWorld);
@@ -282,8 +284,8 @@ export class SpecialRoomManager {
     this.floodgateToggles++;
     this._wheelSpin = 0.65;
     this._syncFloodgateVisuals();
-    this.audio?.playTrapClick?.();
-    this.audio?.playGooSquelch?.();
+    this.audio?.playSpecial?.('floodgate_valve_turn', { fallback: () => this.audio?.playTrapClick?.() });
+    this.audio?.playSpecial?.(this.flooded ? 'floodgate_flood' : 'floodgate_drain', { fallback: () => this.audio?.playGooSquelch?.() });
 
     const bx = this.mossBasin.x;
     const bz = this.mossBasin.z;
@@ -952,7 +954,7 @@ export class SpecialRoomManager {
           }
           if (this._clockTimer <= 0) {
             this._clockTelegraph = 0.7;
-            this.audio?.playTrapClick?.();
+            this.audio?.playSpecial?.('clock_wind_telegraph', { fallback: () => this.audio?.playTrapClick?.() });
           }
         }
       } else {
@@ -1021,7 +1023,7 @@ export class SpecialRoomManager {
           if (this.orrery.glow) this.orrery.glow.material.opacity = 0.30 + Math.sin(stepT * 4.0) * 0.09;
           if (this._orreryTimer <= 0) {
             this._orreryTelegraph = 0.7;
-            this.audio?.playTrapClick?.();
+            this.audio?.playSpecial?.('orrery_telegraph', { fallback: () => this.audio?.playTrapClick?.() });
           }
         }
       } else {
@@ -1055,7 +1057,7 @@ export class SpecialRoomManager {
     const ox = this.orrery.x;
     const oz = this.orrery.z;
     const r = 3.2;
-    this.audio?.playPentagramTrap?.();
+    this.audio?.playSpecial?.('orrery_astral_wave', { fallback: () => this.audio?.playPentagramTrap?.() });
     this._tmpVec.set(ox, 0.35, oz);
     this.effects.spawnPentagramFlare(this._tmpVec, 6);
 
@@ -1113,7 +1115,7 @@ export class SpecialRoomManager {
       this.effects.spawnPopup('PUSH! +1 REAGENT', this._tmpVec, '#75ffe8');
       this.entities.banter?.trigger('special_well_bless', player);
     } else {
-      this.audio?.playChestOpen?.();
+      this.audio?.playSpecial?.('casino_jackpot', { fallback: () => this.audio?.playChestOpen?.() });
       this._tmpVec.set(tx, 0.9, tz);
       this.effects.spawnHealSparkles(this._tmpVec, 10);
       for (let i = 0; i < 10; i++) {
@@ -1132,7 +1134,7 @@ export class SpecialRoomManager {
     const gx = this.gearPlate.x;
     const gz = this.gearPlate.z;
     const r = 2.6;
-    this.audio?.playTrapSnap?.();
+    this.audio?.playSpecial?.('clock_gear_pulse', { fallback: () => this.audio?.playTrapSnap?.() });
     this._tmpVec.set(gx, 0.28, gz);
     this.effects.spawnFlameJetPuff(this._tmpVec, 6);
 
@@ -1157,7 +1159,7 @@ export class SpecialRoomManager {
     this._clockTelegraph = 0;
     if (this.gearPlate?.warnRing) this.gearPlate.warnRing.visible = false;
     if (this.obelisk?.glow) this.obelisk.glow.material.opacity = 0.06;
-    this.audio?.playTrapDisarm?.();
+    this.audio?.playSpecial?.('clock_jam', { fallback: () => this.audio?.playTrapDisarm?.() });
     const ox = this.obelisk ? this.obelisk.x : this.centerWorld.x;
     const oz = this.obelisk ? this.obelisk.z : this.centerWorld.z;
     this._tmpVec.set(ox, 2.1, oz);
@@ -1303,7 +1305,7 @@ export class SpecialRoomManager {
         return false;
       }
       this.entities.stats.coins -= 15;
-      this.audio?.playCoin?.();
+      this.audio?.playSpecial?.('well_toss_splash', { fallback: () => this.audio?.playCoin?.() });
       this._triggerWish('coin');
       return true;
     }
@@ -1311,7 +1313,7 @@ export class SpecialRoomManager {
       this.armoryClaimed = true;
       const player = this.entities.player;
       const intact = this.cratesDetonated === 0;
-      this.audio?.playChestOpen?.();
+      this.audio?.playSpecial?.('armory_rack_claim', { fallback: () => this.audio?.playChestOpen?.() });
       if (intact) {
         if (player) {
           player.wardKits = (player.wardKits || 0) + 1;
@@ -1355,7 +1357,7 @@ export class SpecialRoomManager {
         this.entities.onReagentsChange?.(player.reagents, player.wardKits);
         this.entities.onPotionsChange?.(this.entities.getPotionsState());
       }
-      this.audio?.playReagentPickup?.();
+      this.audio?.playSpecial?.('greenhouse_harvest', { fallback: () => this.audio?.playReagentPickup?.() });
       this._tmpVec.set(p.x, 0.85, p.z);
       this.effects.spawnHealSparkles(this._tmpVec, 7);
       this._tmpVec.set(p.x, 1.5, p.z);
@@ -1386,8 +1388,12 @@ export class SpecialRoomManager {
           player.potions[id].charges += 1;
           this.entities._potionCharges[id] = player.potions[id].charges;
         }
-        this.audio?.playHeal?.();
-        this.audio?.playChestOpen?.();
+        this.audio?.playSpecial?.('clock_relic_claim', {
+          fallback: () => {
+            this.audio?.playHeal?.();
+            this.audio?.playChestOpen?.();
+          },
+        });
         this._tmpVec.set(this.pendulumArch.x, 1.1, this.pendulumArch.z);
         this.effects.spawnHealSparkles(this._tmpVec, 10);
         this._tmpVec.set(this.pendulumArch.x, 2.05, this.pendulumArch.z);
@@ -1409,8 +1415,12 @@ export class SpecialRoomManager {
       this.lastDieRoll = rollCycle[(Math.abs(this.room.id || 0) + this.casinoRollsUsed) % rollCycle.length];
       this.casinoRollsUsed++;
       this._dieRollTimer = 0.55;
-      this.audio?.playTrapClick?.();
-      this.audio?.playCoin?.();
+      this.audio?.playSpecial?.('casino_dice_roll', {
+        fallback: () => {
+          this.audio?.playTrapClick?.();
+          this.audio?.playCoin?.();
+        },
+      });
       return true;
     }
     if (this.room.type === 'shattered_orrery' && this.scrollPedestal) {
@@ -1439,7 +1449,7 @@ export class SpecialRoomManager {
       this.entities.player.temperBuff = choiceId;
     }
 
-    this.audio?.playCraft?.();
+    this.audio?.playSpecial?.('kiln_temper', { fallback: () => this.audio?.playCraft?.() });
     if (this.kiln) {
       this._tmpVec.set(this.kiln.x, 1.35, this.kiln.z);
       this.effects.spawnHealSparkles(this._tmpVec, 10);
@@ -1466,6 +1476,7 @@ export class SpecialRoomManager {
           c.collider.active = false;
           this.group.remove(c.mesh);
           this.cratesDetonated++;
+          this.audio?.playSpecial?.('armory_crate_boom');
           this._tmpVec.set(c.x, 0.55, c.z);
           this.effects.spawnDebris('chest_plank', this._tmpVec, 5, 6.8);
           this.entities._spawnSingleLoot(c.x, c.z, 'iron', 1, 2.1);
@@ -1491,6 +1502,7 @@ export class SpecialRoomManager {
             if (p.herbNode) p.herbNode.visible = false;
             if (p.glow) p.glow.material.opacity = 0;
             p.mesh.scale.set(1.0, 0.86, 1.0);
+            this.audio?.playSpecial?.('greenhouse_scorch');
             this._tmpVec.set(p.x, 1.45, p.z);
             this.effects.spawnPopup('SCORCHED HERBS!', this._tmpVec, '#ff8e52');
             if (this.plantersScorched === 1) {
@@ -1506,7 +1518,7 @@ export class SpecialRoomManager {
           b.collider.active = false;
           this.bellJarsBroken++;
           this.group.remove(b.mesh);
-          this.audio?.playUrnBreak?.();
+          this.audio?.playSpecial?.('greenhouse_belljar_break', { fallback: () => this.audio?.playUrnBreak?.() });
           this._tmpVec.set(b.x, 0.55, b.z);
           this.effects.spawnDebris('urn_shard_a', this._tmpVec, 3, 5.2);
           this.entities._spawnSingleLoot(b.x, b.z, 'aether', 1, 1.8);
@@ -1527,6 +1539,7 @@ export class SpecialRoomManager {
           s.collider.active = false;
           this.stoolsBroken++;
           this.group.remove(s.mesh);
+          this.audio?.playSpecial?.('casino_stool_smash');
           this._tmpVec.set(s.x, 0.4, s.z);
           this.effects.spawnDebris('chest_plank', this._tmpVec, 3, 5.2);
           this.entities._spawnSingleLoot(s.x, s.z, 'coin', 5 + (this.stoolsBroken % 2) * 5, 1.9);
@@ -1541,7 +1554,10 @@ export class SpecialRoomManager {
           c.collider.active = false;
           this.crystalsBroken++;
           this.group.remove(c.mesh);
-          this.audio?.playUrnBreak?.();
+          this.audio?.playSpecial?.('orrery_crystal_shatter', {
+            rate: 0.90 + this.crystalsBroken * 0.12,
+            fallback: () => this.audio?.playUrnBreak?.(),
+          });
           this._tmpVec.set(c.x, 0.45, c.z);
           this.effects.spawnPentagramFlare(this._tmpVec, 5);
           if (this.crystalsBroken >= 3) {
@@ -1558,7 +1574,7 @@ export class SpecialRoomManager {
             }
             const ox = this.orrery ? this.orrery.x : this.centerWorld.x;
             const oz = this.orrery ? this.orrery.z : this.centerWorld.z;
-            this.audio?.playCraft?.();
+            this.audio?.playSpecial?.('orrery_harmonize', { fallback: () => this.audio?.playCraft?.() });
             this._tmpVec.set(ox, 1.2, oz);
             this.effects.spawnHealSparkles(this._tmpVec, 12);
             this._tmpVec.set(ox, 2.35, oz);
@@ -1574,7 +1590,7 @@ export class SpecialRoomManager {
       } else if (!this.flooded && palette === 'gas' && this.mossBasin && Math.hypot(this.mossBasin.x - x, this.mossBasin.z - z) <= radius + 4.0) {
         this._tmpVec.set(this.mossBasin.x, 1.85, this.mossBasin.z);
         this.effects.spawnPopup('DRAINED GAS SURGE!', this._tmpVec, '#ffae42');
-        this.audio?.playGasIgnite?.();
+        this.audio?.playSpecial?.('floodgate_gas_surge', { fallback: () => this.audio?.playGasIgnite?.() });
         this.effects.spawnFlameJetPuff(this._tmpVec, 6);
         const bx = this.mossBasin.x;
         const bz = this.mossBasin.z;
@@ -1593,6 +1609,7 @@ export class SpecialRoomManager {
     }
     if (this.room?.type === 'wishing_well' && this.well && this.wishesUsed < this.maxWishes) {
       if (Math.hypot(x - this.well.x, z - this.well.z) <= 1.65) {
+        this.audio?.playSpecial?.('well_toss_splash');
         this._triggerWish('flask');
       }
     }
@@ -1615,7 +1632,7 @@ export class SpecialRoomManager {
       player.hp = player.maxHp;
       player.carriedHeal = true;
       this.entities._carriedHeal = true;
-      this.audio?.playHeal?.();
+      this.audio?.playSpecial?.('well_bless', { fallback: () => this.audio?.playHeal?.() });
       this._tmpVec.set(wx, 2.4, wz);
       this.effects.spawnPopup('BLESSED: FULL HEAL!', this._tmpVec, '#75ffe8');
       this.entities.banter?.trigger('special_well_bless', player);
@@ -1646,7 +1663,7 @@ export class SpecialRoomManager {
       this.entities.banter?.trigger('special_well_bless', player);
     } else {
       // Cheeky Curse: 2 lively grunts + 20 gold burst!
-      this.audio?.playGoblinSqueal?.();
+      this.audio?.playSpecial?.('well_curse', { fallback: () => this.audio?.playGoblinSqueal?.() });
       for (let i = 0; i < 4; i++) {
         this.entities._spawnSingleLoot(wx, wz, 'coin', 5, 2.4);
       }
@@ -1672,8 +1689,12 @@ export class SpecialRoomManager {
     this._tmpVec.set(kx, 0.8, kz);
     this.effects.spawnExplosion(this._tmpVec, 3.6, 'ember', this.entities.lighting?.flashLight);
     this.effects.spawnDebris('rubble_chunk_a', this._tmpVec, 4, 6.2);
-    this.audio?.playGasIgnite?.();
-    this.audio?.playExplosion?.(1.3);
+    this.audio?.playSpecial?.('kiln_grate_blast', {
+      fallback: () => {
+        this.audio?.playGasIgnite?.();
+        this.audio?.playExplosion?.(1.3);
+      },
+    });
 
     this._tmpVec.set(kx, 2.55, kz);
     this.effects.spawnPopup('SLAG GRATE BLASTED!', this._tmpVec, '#ffcf48');
@@ -1686,6 +1707,36 @@ export class SpecialRoomManager {
     }
 
     this.entities.banter?.trigger('special_kiln_ignite', this.entities.player);
+  }
+
+  getAmbienceState(px, pz) {
+    if (!this.room || !Number.isFinite(px) || !Number.isFinite(pz)) return null;
+    const ambMap = {
+      master_kiln: 'amb_master_kiln',
+      wishing_well: 'amb_wishing_well',
+      goblin_armory: 'amb_armory',
+      apothecary_greenhouse: 'amb_greenhouse',
+      clockwork_chamber: 'amb_clockwork',
+      goblin_casino: 'amb_casino',
+      shattered_orrery: 'amb_orrery',
+      sunken_floodgate: 'amb_floodgate',
+    };
+    const id = ambMap[this.room.type];
+    if (!id) return null;
+
+    // Live state reactivity
+    if (this.room.type === 'clockwork_chamber' && this.clockworkJammed) return { id, intensity: 0 };
+    if (this.room.type === 'sunken_floodgate' && !this.flooded) return { id, intensity: 0 };
+
+    const anchor = this.kiln || this.well || this.weaponRack || this.planters[0] || this.gearPlate || this.diceTable || this.orrery || this.mossBasin || this.centerWorld;
+    const dist = Math.hypot(px - anchor.x, pz - anchor.z);
+    const far = 11.5;
+    const near = 3.5;
+    if (dist >= far) return { id, intensity: 0 };
+    let u = dist <= near ? 1 : 1 - (dist - near) / (far - near);
+    let intensity = u * u * (3 - 2 * u);
+    if (this.room.type === 'shattered_orrery' && this.orreryHarmonized) intensity *= 0.55;
+    return { id, intensity };
   }
 
   getDebugState() {

@@ -244,15 +244,17 @@ def build_chest(slug, is_gilded=False):
         sculpt_clay(add_prim("WallBack", 'box', loc=(0, 0.34 - wall_t * 0.5, 0.285), size=(1.02, wall_t, 0.39), mat=m["wood"], parent=root), bevel_width=0.018, subsurf=0, lump_amp=0.007, seed=86),
         sculpt_clay(add_prim("WallLeft", 'box', loc=(-0.51 + wall_t * 0.5, 0, 0.285), size=(wall_t, 0.68 - wall_t * 1.4, 0.39), mat=m["wood"], parent=root), bevel_width=0.018, subsurf=0, lump_amp=0.007, seed=87),
         sculpt_clay(add_prim("WallRight", 'box', loc=(0.51 - wall_t * 0.5, 0, 0.285), size=(wall_t, 0.68 - wall_t * 1.4, 0.39), mat=m["wood"], parent=root), bevel_width=0.018, subsurf=0, lump_amp=0.007, seed=88),
-        # Dark plush velvet inner floor + side wall lining
-        sculpt_clay(add_prim("VelvetFloor", 'box', loc=(0, 0, 0.115), size=(0.84, 0.50, 0.03), mat=m["chest_velvet"], parent=root), subsurf=0, lump_amp=0.004, seed=111),
-        sculpt_clay(add_prim("VelvetRim", 'box', loc=(0, 0, 0.255), size=(0.84, 0.50, 0.26), mat=m["chest_velvet"], parent=root), bevel_width=0.01, subsurf=0, lump_amp=0.003, seed=112),
+        # Dark plush velvet inner floor lining (leaves deep hollow cavity once Treasure is emptied!)
+        sculpt_clay(add_prim("VelvetFloor", 'box', loc=(0, 0, 0.125), size=(0.84, 0.50, 0.04), mat=m["chest_velvet"], parent=root), subsurf=0, lump_amp=0.004, seed=111),
         # Lower metal base trim frame
         sculpt_clay(add_prim("TrimBot", 'box', loc=(0, 0, 0.048), size=(1.06, 0.72, 0.092), mat=trim, parent=root), bevel_width=0.018, subsurf=0, lump_amp=0.005, seed=91),
     ]
-    # Sculpted gold coin mound overflowing softly inside the velvet cavity + bold coins resting ON TOP!
+
+    # Separate Treasure sibling node under Root so Three.js empties the chest when opened or blown up!
+    treasure_pivot = make_empty("Treasure", (0, 0, 0), parent=root)
+    treasure_parts = []
     pile_h = 0.18 if is_gilded else 0.14
-    base_parts.append(sculpt_clay(add_prim("GoldMound", 'sphere', loc=(0, 0, 0.28 + (0.03 if is_gilded else 0.0)), scale=(0.40, 0.24, pile_h * 0.65), u_seg=14, v_seg=10, mat=m["chest_gold_pile"], parent=root), subsurf=0, lump_amp=0.018, lump_freq=10.5, seed=113))
+    treasure_parts.append(sculpt_clay(add_prim("GoldMound", 'sphere', loc=(0, 0, 0.28 + (0.03 if is_gilded else 0.0)), scale=(0.40, 0.24, pile_h * 0.65), u_seg=14, v_seg=10, mat=m["chest_gold_pile"], parent=treasure_pivot), subsurf=0, lump_amp=0.018, lump_freq=10.5, seed=113))
     coin_offsets = [
         (-0.24, -0.10, 0.425, 0.32, 0.24), (-0.10, 0.08, 0.450, -0.25, 0.40), (0.05, -0.06, 0.460, 0.20, -0.35),
         (0.18, 0.07, 0.445, -0.38, -0.20), (0.28, -0.09, 0.420, 0.45, 0.18), (-0.02, 0.0, 0.472, 0.12, 0.22),
@@ -260,10 +262,11 @@ def build_chest(slug, is_gilded=False):
         (-0.30, 0.02, 0.410, -0.20, 0.52), (0.31, 0.04, 0.415, 0.25, -0.48), (-0.09, -0.12, 0.442, 0.18, -0.22),
     ]
     for ci, (cx, cy, cz, rx, ry) in enumerate(coin_offsets):
-        base_parts.append(sculpt_clay(add_prim(f"PileCoin_{ci}", 'cylinder', loc=(cx, cy, cz if is_gilded else cz - 0.03), rot=(rx, ry, ci * 0.4), r1=0.060, r2=0.060, depth=0.022, segments=10, mat=m["gold"], parent=root), bevel_width=0.005, bevel_segments=1, subsurf=0, lump_amp=0.001, seed=114 + ci))
+        treasure_parts.append(sculpt_clay(add_prim(f"PileCoin_{ci}", 'cylinder', loc=(cx, cy, cz if is_gilded else cz - 0.03), rot=(rx, ry, ci * 0.4), r1=0.060, r2=0.060, depth=0.022, segments=10, mat=m["gold"], parent=treasure_pivot), bevel_width=0.005, bevel_segments=1, subsurf=0, lump_amp=0.001, seed=114 + ci))
     if is_gilded:
-        base_parts.append(sculpt_clay(add_prim("PileGemA", 'icosphere', loc=(-0.14, -0.02, 0.475), sub=1, radius=0.052, mat=m["ruby"], parent=root), subsurf=0, lump_amp=0.003, seed=128))
-        base_parts.append(sculpt_clay(add_prim("PileGemB", 'icosphere', loc=(0.15, 0.02, 0.468), sub=1, radius=0.046, mat=m["reagent_crystal"], parent=root), subsurf=0, lump_amp=0.003, seed=129))
+        treasure_parts.append(sculpt_clay(add_prim("PileGemA", 'icosphere', loc=(-0.14, -0.02, 0.475), sub=1, radius=0.052, mat=m["ruby"], parent=treasure_pivot), subsurf=0, lump_amp=0.003, seed=128))
+        treasure_parts.append(sculpt_clay(add_prim("PileGemB", 'icosphere', loc=(0.15, 0.02, 0.468), sub=1, radius=0.046, mat=m["reagent_crystal"], parent=treasure_pivot), subsurf=0, lump_amp=0.003, seed=129))
+    join_objects(treasure_parts, "TreasureMesh")
 
     # Horizontal sculpted plank groove slats along front & back
     for pz in (0.16, 0.31):

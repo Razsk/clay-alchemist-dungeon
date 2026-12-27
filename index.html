@@ -217,13 +217,16 @@
           <span id="potion-cycle-hint" class="potion-cycle-hint hidden" title="Switch Potions on Controller: D-Pad Left/Right or Y">◀ Y ▶</span>
         </div>
 
-        <button id="throw-mode-pill" class="throw-mode-pill" type="button" title="Throw Mode: Standard Lob vs Bouncing Mode — Mouse: LMB Lob / MMB Bounce • Controller: RT / LT or press B to toggle">
-          <div class="throw-mode-top">
-            <kbd id="throw-mode-kbd">MMB</kbd>
-            <span id="throw-mode-label">Lob</span>
+        <div id="throw-mode-pill" class="throw-mode-pill" role="group" aria-label="Throw Mode: Arc Lob or Bounce" title="Right-Click (quick tap), press B, or click a mode to switch between Arc Lob and Wall-Bouncing potions">
+          <div class="throw-mode-seg">
+            <button id="btn-mode-lob" class="throw-seg-btn active" type="button" data-throw-mode="lob" aria-pressed="true">Arc Lob</button>
+            <button id="btn-mode-bounce" class="throw-seg-btn" type="button" data-throw-mode="bounce" aria-pressed="false">Bounce</button>
           </div>
-          <span id="throw-mode-sub" class="throw-mode-sub">Arc Throw</span>
-        </button>
+          <div class="throw-mode-top">
+            <kbd id="throw-mode-kbd">RMB</kbd>
+            <span id="throw-mode-sub" class="throw-mode-sub">Tap or B to switch</span>
+          </div>
+        </div>
 
         <div id="dash-pill" class="dash-pill ready" title="Clay Roll Dash [Space / Shift / A] — dodges spikes &amp; self-blasts">
           <div class="dash-pill-top">
@@ -296,11 +299,11 @@
             <small class="cost-row"><img class="cost-icon" src="./icons/reagent_sulfur.png" alt="Sulfur" />1 Sul <img class="cost-icon" src="./icons/reagent_iron.png" alt="Iron" />1 Irn</small>
           </span>
         </button>
-        <button class="clay-btn secondary craft-btn" data-recipe="breach_charge" data-preview-slug="potion_breach" title="Requires: 1 Brimstone Sulfur, 1 Iron Scrap, 1 Aether Shard" type="button">
+        <button class="clay-btn secondary craft-btn" data-recipe="breach_charge" data-preview-slug="potion_breach" title="Requires: 1 Brimstone Sulfur + 1 Iron Scrap + 1 Aether Shard" type="button">
           <span class="orb breach sm"></span>
           <span class="craft-meta">
             <b>+1 Breach Charge</b>
-            <small class="cost-row"><img class="cost-icon" src="./icons/reagent_sulfur.png" alt="Sulfur" />1 <img class="cost-icon" src="./icons/reagent_iron.png" alt="Iron" />1 <img class="cost-icon" src="./icons/reagent_aether.png" alt="Aether" />1 (Sul/Irn/Aet)</small>
+            <small class="cost-row"><img class="cost-icon" src="./icons/reagent_sulfur.png" alt="Sulfur" />1 Sul + <img class="cost-icon" src="./icons/reagent_iron.png" alt="Iron" />1 Irn + <img class="cost-icon" src="./icons/reagent_aether.png" alt="Aether" />1 Aet</small>
           </span>
         </button>
         <button class="clay-btn secondary craft-btn" data-recipe="gas_pack" data-preview-slug="potion_gas" title="Requires: 2 Glow-Moss" type="button">
@@ -324,11 +327,11 @@
             <small class="cost-row"><img class="cost-icon" src="./icons/reagent_moss.png" alt="Moss" />2 Mos <img class="cost-icon" src="./icons/reagent_aether.png" alt="Aether" />1 Aet</small>
           </span>
         </button>
-        <button class="clay-btn secondary craft-btn highlight-gold" data-recipe="overcharge" data-preview-slug="brazier" title="Requires: 1 Sulfur, 1 Glow-Moss, 1 Iron Scrap, 1 Aether Shard" type="button">
+        <button class="clay-btn secondary craft-btn highlight-gold" data-recipe="overcharge" data-preview-slug="brazier" title="Requires: 1 Sulfur + 1 Glow-Moss + 1 Iron Scrap + 1 Aether Shard" type="button">
           <span class="orb oc sm"></span>
           <span class="craft-meta">
             <b>Kiln Overcharge</b>
-            <small class="cost-row"><img class="cost-icon" src="./icons/reagent_sulfur.png" alt="Sulfur" />1 <img class="cost-icon" src="./icons/reagent_moss.png" alt="Moss" />1 <img class="cost-icon" src="./icons/reagent_iron.png" alt="Iron" />1 <img class="cost-icon" src="./icons/reagent_aether.png" alt="Aether" />1 (All 4)</small>
+            <small class="cost-row"><img class="cost-icon" src="./icons/reagent_sulfur.png" alt="Sulfur" />1 + <img class="cost-icon" src="./icons/reagent_moss.png" alt="Moss" />1 + <img class="cost-icon" src="./icons/reagent_iron.png" alt="Iron" />1 + <img class="cost-icon" src="./icons/reagent_aether.png" alt="Aether" />1</small>
           </span>
         </button>
         <button class="clay-btn secondary craft-btn highlight-gold" data-recipe="transmute_gold" data-preview-slug="reagent_crystal" title="Requires: 25 Gold Coins — grants +1 scarcest reagent" type="button">
@@ -410,8 +413,8 @@
             <div class="guide-grid">
               <div class="guide-item"><kbd>WASD</kbd><span>Camera-relative move (blocked when rooted)</span></div>
               <div class="guide-item"><kbd>Mouse</kbd> + <kbd>LMB</kbd><span>360° aim &amp; throw in active mode (reflects off walls!)</span></div>
-              <div class="guide-item"><kbd>MMB Click</kbd><span>Quick-throw in <b>Bouncing Mode</b> (without scrolling — hops &amp; ricochets until hitting a foe, you, urn, or chest!)</span></div>
-              <div class="guide-item"><kbd>Throw Mode Pill</kbd><span>Click the HUD <b>Lob / Bounce</b> pill to switch active throw mode &amp; 3D preview</span></div>
+              <div class="guide-item"><kbd>RMB Tap</kbd> / <kbd>B</kbd><span><b>Toggle Throw Mode (Arc Lob ↔ Bounce):</b> Quick Right-Click (without dragging), press <kbd>B</kbd>, or click <b>Arc Lob / Bounce</b> on the HUD</span></div>
+              <div class="guide-item"><kbd>MMB Click</kbd><span>Quick-throw in <b>Bouncing Mode</b> (hops &amp; ricochets off walls until hitting a foe, cracked wall, urn, chest, or you!)</span></div>
               <div class="guide-item"><kbd>Arrows</kbd><span>Keyboard aim &amp; auto-throw</span></div>
               <div class="guide-item"><kbd>Q</kbd><kbd>E</kbd> / <kbd>RMB Drag</kbd> / <kbd>R</kbd><span>Orbit diorama camera • <kbd>R</kbd> resets to 45°</span></div>
               <div class="guide-item"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> / <kbd>Wheel</kbd> / <kbd>Tab</kbd><span>Select Ember, Cluster, Breach, or Gas flask</span></div>

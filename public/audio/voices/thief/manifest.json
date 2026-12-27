@@ -1,0 +1,80 @@
+{
+  "profile": "thief",
+  "profile_id": "c6bb7cb5",
+  "clips": {
+    "sample": {
+      "url": "audio/voices/thief/sample.ogg",
+      "event": "sample",
+      "index": 0,
+      "text": "Dropped a coin? Shame if someone pocketed it!",
+      "duration_s": 2.35
+    },
+    "thief_steal_0": {
+      "url": "audio/voices/thief/thief_steal_0.ogg",
+      "event": "thief_steal",
+      "index": 0,
+      "text": "Yoink! Mine now, butterfingers!",
+      "duration_s": 2.78
+    },
+    "thief_steal_1": {
+      "url": "audio/voices/thief/thief_steal_1.ogg",
+      "event": "thief_steal",
+      "index": 1,
+      "text": "Ooh, unattended shinies! Don\u2019t mind if I do!",
+      "duration_s": 2.41
+    },
+    "thief_steal_2": {
+      "url": "audio/voices/thief/thief_steal_2.ogg",
+      "event": "thief_steal",
+      "index": 2,
+      "text": "Finder\u2019s keepers, slowpoke!",
+      "duration_s": 1.77
+    },
+    "thief_steal_3": {
+      "url": "audio/voices/thief/thief_steal_3.ogg",
+      "event": "thief_steal",
+      "index": 3,
+      "text": "Cha-ching! Into the sack it goes!",
+      "duration_s": 2.58
+    },
+    "thief_flee_0": {
+      "url": "audio/voices/thief/thief_flee_0.ogg",
+      "event": "thief_flee",
+      "index": 0,
+      "text": "Can\u2019t catch these nimble clay toes!",
+      "duration_s": 1.98
+    },
+    "thief_flee_1": {
+      "url": "audio/voices/thief/thief_flee_1.ogg",
+      "event": "thief_flee",
+      "index": 1,
+      "text": "Too slow, bearded boom-man!",
+      "duration_s": 1.7
+    },
+    "thief_flee_2": {
+      "url": "audio/voices/thief/thief_flee_2.ogg",
+      "event": "thief_flee",
+      "index": 2,
+      "text": "Hehe, try keeping up with the bag!",
+      "duration_s": 1.75
+    },
+    "thief_flee_3": {
+      "url": "audio/voices/thief/thief_flee_3.ogg",
+      "event": "thief_flee",
+      "index": 3,
+      "text": "Nope! Not sharing a single pebble!",
+      "duration_s": 1.75
+    }
+  },
+  "by_text": {
+    "dropped a coin shame if someone pocketed it": "sample",
+    "yoink mine now butterfingers": "thief_steal_0",
+    "ooh unattended shinies don t mind if i do": "thief_steal_1",
+    "finder s keepers slowpoke": "thief_steal_2",
+    "cha ching into the sack it goes": "thief_steal_3",
+    "can t catch these nimble clay toes": "thief_flee_0",
+    "too slow bearded boom man": "thief_flee_1",
+    "hehe try keeping up with the bag": "thief_flee_2",
+    "nope not sharing a single pebble": "thief_flee_3"
+  }
+}
